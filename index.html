@@ -1330,6 +1330,26 @@
                     <span id="landing_badge_pondPage" class="font-mono font-bold text-blue-600 dark:text-blue-400 truncate">Ready</span>
                 </div>
             </button>
+
+            <button data-module-id="openChannelPage" onclick="switchView('openChannelPage')" class="group text-left bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 hover:shadow-md hover:border-sky-300 dark:hover:border-sky-500 transition-all duration-200 flex flex-col justify-between">
+                <div>
+                <div
+                    class="w-12 h-12 bg-sky-100 dark:bg-sky-900/50 text-sky-600 dark:text-sky-400 rounded-xl flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 6h18" />
+                        <path d="M4 6v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6" />
+                        <path d="M7 13c1.5-1 3.5-1 5 0s3.5 1 5 0" />
+                    </svg>
+                </div>
+                <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2 transition-colors">Open Channel &amp; Roof Gutter</h3>
+                <p class="text-sm text-slate-500 dark:text-slate-400 transition-colors">Step-by-step roof gutter, downspout, overflow scupper &amp; open channel sizer (EIT, IPC, ASPE, BS EN 12056-3).</p>
+            </div>
+                <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-700/70 flex items-center justify-between gap-2 text-[11px]">
+                    <span class="std-card-slot"></span>
+                    <span id="landing_badge_openChannelPage" class="font-mono font-bold text-sky-600 dark:text-sky-400 truncate">Ready</span>
+                </div>
+            </button>
         </div>
         </section>
 
@@ -6365,6 +6385,424 @@
                     </div>
                 </div>
             </div>
+        </div>
+
+        <!-- ================= PAGE 15B: OPEN CHANNEL & ROOF GUTTER SIZER ================= -->
+        <div id="openChannelPage" class="max-w-[1400px] mx-auto space-y-4 hidden py-4 page-container">
+            <nav class="flex flex-wrap items-center justify-between gap-3 bg-white/80 dark:bg-slate-800/90 backdrop-blur-sm px-4 py-2.5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 mb-3">
+                <div class="flex flex-wrap items-center gap-3">
+                    <button onclick="switchView('mainMenuPage')"
+                        class="flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-slate-100 hover:bg-blue-600 dark:bg-slate-700/80 dark:hover:bg-blue-600 text-slate-700 hover:text-white dark:text-slate-100 dark:hover:text-white font-semibold text-sm transition-all shadow-xs cursor-pointer">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6" /></svg>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1" /><rect width="7" height="5" x="14" y="3" rx="1" /><rect width="7" height="9" x="14" y="12" rx="1" /><rect width="7" height="5" x="3" y="16" rx="1" /></svg>
+                        <span>Main Menu</span>
+                    </button>
+                    <span class="hidden sm:inline-block px-2.5 py-1 rounded-full text-xs font-bold border bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/25">Plumbing &amp; Sanitary</span>
+                    <span class="hidden md:inline-block text-xs text-slate-400">/</span>
+                    <span class="hidden md:inline-block text-xs font-semibold text-slate-600 dark:text-slate-300 truncate max-w-[220px]">Open Channel &amp; Roof Gutter</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <label class="text-xs font-bold text-slate-400 hidden lg:inline">Switch Tool:</label>
+                    <select onchange="if(this.value) switchView(this.value)"
+                        class="p-1.5 text-xs border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 font-semibold outline-none focus:ring-2 focus:ring-sky-500 cursor-pointer max-w-[210px]">
+                        <option value="mainMenuPage">Dashboard (All Tools)</option>
+                        <optgroup label="Plumbing &amp; Sanitary">
+                            <option value="waterDemandPage">Water Demand &amp; Tank Sizer</option>
+                            <option value="stormPage">Storm Drainage Sizer</option>
+                            <option value="pondPage">Retention Pond Volume</option>
+                            <option value="openChannelPage" selected>Open Channel &amp; Roof Gutter</option>
+                        </optgroup>
+                        <optgroup label="Fire Protection">
+                            <option value="sprinklerPage">Building Sprinkler Designer</option>
+                            <option value="fireWaterPage">Fire Water Consumption</option>
+                        </optgroup>
+                    </select>
+                </div>
+            </nav>
+
+            <header class="bg-white dark:bg-slate-800 p-5 sm:p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h1 class="text-2xl sm:text-3xl font-bold">Open Channel &amp; Roof Gutter Sizer</h1>
+                        <p class="text-slate-500 dark:text-slate-400 text-sm mt-1">Guided 5-step storm channel, eaves/box gutter, downspout &amp; overflow design (EIT Thailand, IPC, UPC, ASPE, BS EN 12056-3).</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" id="oc_mode_roof" onclick="setOpenChannelMode('roof_gutter')" class="px-3 py-2 rounded-lg text-xs font-bold border bg-sky-600 text-white border-sky-600 cursor-pointer">Roof Gutter &amp; Leaders</button>
+                        <button type="button" id="oc_mode_channel" onclick="setOpenChannelMode('open_channel')" class="px-3 py-2 rounded-lg text-xs font-bold border bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-600 cursor-pointer">Site Open Channel / U-Drain</button>
+                    </div>
+                </div>
+
+                <!-- Persistent 5-Card Live KPI Strip -->
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mt-4 pt-4 border-t border-slate-200 dark:border-slate-700">
+                    <div class="stat-card border-l-4 border-l-sky-500 !p-3">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Design Runoff (Q)</div>
+                        <div id="oc_kpi_flow" class="text-lg font-black text-sky-600 dark:text-sky-400 tabular-nums">-- L/s</div>
+                        <div id="oc_kpi_flow_sub" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">-- m&sup3;/h</div>
+                    </div>
+                    <div class="stat-card border-l-4 border-l-blue-600 !p-3">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Channel / Gutter Size</div>
+                        <div id="oc_kpi_size" class="text-lg font-black text-slate-900 dark:text-white tabular-nums truncate">-- mm</div>
+                        <div id="oc_kpi_size_sub" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Cap -- L/s</div>
+                    </div>
+                    <div class="stat-card border-l-4 border-l-cyan-500 !p-3">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Water Depth &amp; Fill</div>
+                        <div id="oc_kpi_depth" class="text-lg font-black text-cyan-600 dark:text-cyan-400 tabular-nums">-- mm</div>
+                        <div id="oc_kpi_depth_sub" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Freeboard -- mm</div>
+                    </div>
+                    <div class="stat-card border-l-4 border-l-amber-500 !p-3">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Velocity &amp; Regime</div>
+                        <div id="oc_kpi_vel" class="text-lg font-black text-amber-600 dark:text-amber-400 tabular-nums">-- m/s</div>
+                        <div id="oc_kpi_vel_sub" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Fr --</div>
+                    </div>
+                    <div class="stat-card border-l-4 border-l-emerald-500 !p-3 col-span-2 sm:col-span-1">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Outlets / Status</div>
+                        <div id="oc_kpi_status" class="text-lg font-black text-emerald-600 dark:text-emerald-400 tabular-nums">--</div>
+                        <div id="oc_kpi_status_sub" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">--</div>
+                    </div>
+                </div>
+
+                <!-- 5-Step Stepper -->
+                <div class="flex items-center gap-2 overflow-x-auto mt-4 pt-3 border-t border-slate-100 dark:border-slate-700/70 pb-1">
+                    <button type="button" id="oc_step_btn_1" onclick="setOpenChannelStep(1)">1. Mode &amp; Rainfall</button>
+                    <span class="text-slate-300 dark:text-slate-600 text-xs">/</span>
+                    <button type="button" id="oc_step_btn_2" onclick="setOpenChannelStep(2)">2. Catchment Areas</button>
+                    <span class="text-slate-300 dark:text-slate-600 text-xs">/</span>
+                    <button type="button" id="oc_step_btn_3" onclick="setOpenChannelStep(3)">3. Section &amp; SVG</button>
+                    <span class="text-slate-300 dark:text-slate-600 text-xs">/</span>
+                    <button type="button" id="oc_step_btn_4" onclick="setOpenChannelStep(4)">4. Outlets &amp; Standards</button>
+                    <span class="text-slate-300 dark:text-slate-600 text-xs">/</span>
+                    <button type="button" id="oc_step_btn_5" onclick="setOpenChannelStep(5)">5. Final Report</button>
+                </div>
+            </header>
+
+            <!-- STEP 1: Presets, Standard & Provincial IDF Rainfall -->
+            <section id="oc_step_1" class="space-y-6">
+                <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
+                    <h2 class="text-lg font-bold mb-1">1. Starter Templates</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Load a common roof gutter or open drainage channel in 1 click, or customize rainfall and geometry below.</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                        <button type="button" data-preset="factory_box" onclick="applyOpenChannelPreset('factory_box')" class="oc-preset-card text-left p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-sky-400 transition cursor-pointer">
+                            <div class="font-bold text-sm">Factory Box Gutter</div>
+                            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Pitched metal roof, sloped galvanized rect. gutter</div>
+                        </button>
+                        <button type="button" data-preset="commercial_eaves" onclick="applyOpenChannelPreset('commercial_eaves')" class="oc-preset-card text-left p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-sky-400 transition cursor-pointer">
+                            <div class="font-bold text-sm">Flat Roof + Parapet (0%)</div>
+                            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Level gutter (BS EN 12056-3) + vertical wall load</div>
+                        </button>
+                        <button type="button" data-preset="villa_halfround" onclick="applyOpenChannelPreset('villa_halfround')" class="oc-preset-card text-left p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-sky-400 transition cursor-pointer">
+                            <div class="font-bold text-sm">Half-Round Eaves</div>
+                            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">uPVC semicircular gutter on steep tile roof</div>
+                        </button>
+                        <button type="button" data-preset="site_udrain" onclick="applyOpenChannelPreset('site_udrain')" class="oc-preset-card text-left p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-sky-400 transition cursor-pointer">
+                            <div class="font-bold text-sm">Site Concrete U-Drain</div>
+                            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Driveway &amp; perimeter rectangular trench drain</div>
+                        </button>
+                        <button type="button" data-preset="storm_trap" onclick="applyOpenChannelPreset('storm_trap')" class="oc-preset-card text-left p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-sky-400 transition cursor-pointer">
+                            <div class="font-bold text-sm">Trapezoidal Channel</div>
+                            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Open trapezoidal storm canal for site runoff</div>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 space-y-5">
+                    <div>
+                        <h2 class="text-lg font-bold mb-2">Governing Standard &amp; Rainfall Intensity (IDF)</h2>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" data-std="EIT" onclick="setOpenChannelStandard('EIT')" class="oc-std-btn">EIT Thailand (Default)</button>
+                            <button type="button" data-std="IPC_UPC" onclick="setOpenChannelStandard('IPC_UPC')" class="oc-std-btn">IPC / UPC (Ch. 11)</button>
+                            <button type="button" data-std="ASPE" onclick="setOpenChannelStandard('ASPE')" class="oc-std-btn">ASPE Handbook</button>
+                            <button type="button" data-std="BS_EN" onclick="setOpenChannelStandard('BS_EN')" class="oc-std-btn">BS EN 12056-3</button>
+                            <button type="button" data-std="CONSERVATIVE" onclick="setOpenChannelStandard('CONSERVATIVE')" class="oc-std-btn">Conservative Max</button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Channel / Gutter Run Name</label>
+                            <input type="text" id="oc_title" oninput="updateOpenChannelProjectField('projectTitle', this.value)"
+                                class="w-full p-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 outline-none focus:ring-2 focus:ring-sky-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Thailand Province (77-Prov IDF)</label>
+                            <select id="oc_province" onchange="updateOpenChannelProjectField('province', this.value)"
+                                class="w-full p-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 outline-none focus:ring-2 focus:ring-sky-500">
+                                <option value="Bangkok">Bangkok (Base 120 mm/h)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Design Return Period</label>
+                            <select id="oc_return_yr" onchange="updateOpenChannelProjectField('returnPeriodYr', this.value)"
+                                class="w-full p-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 outline-none focus:ring-2 focus:ring-sky-500">
+                                <option value="2">2-Year Storm (&times;0.85)</option>
+                                <option value="5">5-Year Site Drain (&times;1.00)</option>
+                                <option value="10">10-Year EIT Std (&times;1.15)</option>
+                                <option value="25">25-Year Roof (&times;1.32)</option>
+                                <option value="50">50-Year Critical (&times;1.45)</option>
+                                <option value="100">100-Year Severe/IPC (&times;1.60)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Rainfall Intensity (mm/hr)</label>
+                            <input type="number" id="oc_intensity" min="10" max="400" step="5" oninput="updateOpenChannelProjectField('intensityMmHr', this.value)"
+                                class="w-full p-2 text-sm font-mono font-bold border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 outline-none focus:ring-2 focus:ring-sky-500">
+                            <div id="oc_intensity_inhr" class="text-[11px] text-slate-400 mt-1">-- in/hr</div>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end">
+                        <button type="button" onclick="setOpenChannelStep(2)" class="px-5 py-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-xs cursor-pointer">Next: Add Catchment / Roof Areas &rarr;</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- STEP 2: Catchment / Roof Zones -->
+            <section id="oc_step_2" class="hidden space-y-5">
+                <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-lg font-bold">2. Catchment / Roof Zones Feeding This Channel</h2>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">Add one or more roof slopes, parapet walls, or site paved/green zones.</p>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button type="button" onclick="addOpenChannelZone('pitched_roof')" class="px-2.5 py-1 rounded-md text-xs font-bold bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/25 cursor-pointer">+ Pitched Roof</button>
+                            <button type="button" onclick="addOpenChannelZone('flat_roof')" class="px-2.5 py-1 rounded-md text-xs font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/25 cursor-pointer">+ Flat Roof / Wall</button>
+                            <button type="button" onclick="addOpenChannelZone('paved_area')" class="px-2.5 py-1 rounded-md text-xs font-bold bg-slate-500/10 text-slate-600 dark:text-slate-300 border border-slate-500/25 cursor-pointer">+ Paved Area</button>
+                            <button type="button" onclick="addOpenChannelZone('gravel_area')" class="px-2.5 py-1 rounded-md text-xs font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25 cursor-pointer">+ Gravel Yard</button>
+                            <button type="button" onclick="addOpenChannelZone('lawn_area')" class="px-2.5 py-1 rounded-md text-xs font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 cursor-pointer">+ Landscape</button>
+                        </div>
+                    </div>
+
+                    <div id="oc_zone_list" class="space-y-3"></div>
+
+                    <div class="p-3.5 rounded-xl bg-sky-600 text-white flex flex-wrap justify-between items-center gap-2 text-xs">
+                        <span class="font-bold uppercase tracking-wider">Total Effective Catchment &amp; Peak Flow</span>
+                        <span id="oc_catchment_tot_out" class="font-mono font-black text-sm">--</span>
+                    </div>
+
+                    <div class="flex justify-between items-center pt-2">
+                        <button type="button" onclick="setOpenChannelStep(1)" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-xs font-bold cursor-pointer">&larr; Back</button>
+                        <button type="button" onclick="setOpenChannelStep(3)" class="px-5 py-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-xs cursor-pointer">Next: Section Geometry &amp; Visual SVG &rarr;</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- STEP 3: Section Geometry, Manning/BS EN Solver & Scaled SVG -->
+            <section id="oc_step_3" class="hidden space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div class="lg:col-span-5 bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 space-y-4">
+                        <div class="flex items-center justify-between gap-2">
+                            <h2 class="text-base font-bold">Channel / Gutter Geometry</h2>
+                            <button type="button" onclick="autoSizeOpenChannelSection()" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer">Auto-Size Section</button>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3 text-xs">
+                            <div>
+                                <label class="block font-semibold text-slate-500 mb-1">Profile Shape</label>
+                                <select id="oc_shape" onchange="updateOpenChannelProjectField('shape', this.value)" class="w-full p-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                    <option value="rect">Rectangular (Box / U-Drain)</option>
+                                    <option value="half_round">Semicircular (Half-Round)</option>
+                                    <option value="trapezoid">Trapezoidal Open Channel</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-500 mb-1">Material &amp; Roughness (n)</label>
+                                <select id="oc_material" onchange="updateOpenChannelProjectField('material', this.value)" class="w-full p-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                    <option value="upvc">uPVC / Smooth (n=0.009)</option>
+                                    <option value="stainless">Stainless Steel (n=0.010)</option>
+                                    <option value="galv_steel">Galv. Steel (n=0.011)</option>
+                                    <option value="concrete_smooth">Smooth Concrete (n=0.013)</option>
+                                    <option value="concrete_trowel">Troweled / Masonry (n=0.015)</option>
+                                    <option value="earth_swale">Earth / Grass Swale (n=0.025)</option>
+                                    <option value="custom">Custom Manning n</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-500 mb-1">Width B / Dia D (mm)</label>
+                                <input type="number" id="oc_width_mm" min="50" max="5000" step="10" oninput="updateOpenChannelProjectField('widthMm', this.value)" class="w-full p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-500 mb-1">Total Depth H (mm)</label>
+                                <input type="number" id="oc_depth_mm" min="40" max="3000" step="10" oninput="updateOpenChannelProjectField('depthMm', this.value)" class="w-full p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                            </div>
+                            <div id="oc_side_z_wrap" class="hidden col-span-2">
+                                <label class="block font-semibold text-slate-500 mb-1">Trapezoidal Side Slope z (zH : 1V)</label>
+                                <input type="number" id="oc_side_z" min="0.25" max="4.0" step="0.25" oninput="updateOpenChannelProjectField('sideSlopeZ', this.value)" class="w-full p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-500 mb-1">Slope S (% • 0 = BS EN Flat)</label>
+                                <div class="flex gap-1">
+                                    <input type="number" id="oc_slope_pct" min="0" max="15" step="0.1" oninput="updateOpenChannelProjectField('slopePct', this.value)" class="w-full p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                    <button type="button" onclick="updateOpenChannelProjectField('slopePct', 0)" class="px-2 rounded bg-slate-100 dark:bg-slate-700 text-[10px] font-bold hover:bg-sky-600 hover:text-white cursor-pointer" title="Flat / Level Gutter per BS EN 12056-3">0%</button>
+                                    <button type="button" onclick="updateOpenChannelProjectField('slopePct', 0.5)" class="px-2 rounded bg-slate-100 dark:bg-slate-700 text-[10px] font-bold hover:bg-sky-600 hover:text-white cursor-pointer">0.5%</button>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-500 mb-1">Run Length (m)</label>
+                                <input type="number" id="oc_length_m" min="1" max="2000" step="1" oninput="updateOpenChannelProjectField('lengthM', this.value)" class="w-full p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-500 mb-1">Manning's n</label>
+                                <input type="number" id="oc_manning_n" min="0.007" max="0.08" step="0.001" oninput="updateOpenChannelProjectField('manningN', this.value)" class="w-full p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-500 mb-1">Max Fill % / Min FB (mm)</label>
+                                <div class="grid grid-cols-2 gap-1.5">
+                                    <input type="number" id="oc_max_fill" min="40" max="95" step="5" oninput="updateOpenChannelProjectField('maxFillPct', this.value)" class="p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                    <input type="number" id="oc_min_fb" min="5" max="500" step="5" oninput="updateOpenChannelProjectField('minFreeboardMm', this.value)" class="p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-7 space-y-4">
+                        <div class="bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 space-y-4">
+                            <div id="oc_svg_wrap" class="w-full"></div>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                                <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700">
+                                    <div class="text-[10px] font-bold uppercase text-slate-400">Allowable Design Cap</div>
+                                    <div id="oc_res_cap_allow" class="font-bold text-sky-600 dark:text-sky-400 mt-0.5 tabular-nums">--</div>
+                                </div>
+                                <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700">
+                                    <div class="text-[10px] font-bold uppercase text-slate-400">Full Bore / BS EN Cap</div>
+                                    <div id="oc_res_cap_full" class="font-bold text-slate-900 dark:text-white mt-0.5 tabular-nums">--</div>
+                                </div>
+                                <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700">
+                                    <div class="text-[10px] font-bold uppercase text-slate-400">Velocity &amp; Froude</div>
+                                    <div id="oc_res_vel_fr" class="font-bold text-amber-600 dark:text-amber-400 mt-0.5 tabular-nums">--</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <button type="button" onclick="setOpenChannelStep(2)" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-xs font-bold cursor-pointer">&larr; Back</button>
+                            <button type="button" onclick="setOpenChannelStep(4)" class="px-5 py-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-xs cursor-pointer">Next: Outlets, Overflow &amp; Standards &rarr;</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- STEP 4: Downspouts / Overflow, Channel Checks, Conflict Comparison & Rating Curve -->
+            <section id="oc_step_4" class="hidden space-y-6">
+                <div id="oc_conflict_box" class="bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm border border-amber-500/40"></div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div class="lg:col-span-5 space-y-4">
+                        <!-- Roof Gutter Outlets & Emergency Overflow -->
+                        <div id="oc_roof_checks_card" class="bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 border-t-4 border-t-sky-500 space-y-4">
+                            <h3 class="text-base font-bold">Downspout Leaders &amp; Emergency Scuppers</h3>
+                            <div class="grid grid-cols-3 gap-2.5 text-xs">
+                                <div>
+                                    <label class="block font-semibold text-slate-500 mb-1">Leader Size</label>
+                                    <select id="oc_outlet_dn" onchange="updateOpenChannelProjectField('outletDn', this.value)" class="w-full p-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                        <option value="75">DN75 (3")</option>
+                                        <option value="100">DN100 (4")</option>
+                                        <option value="125">DN125 (5")</option>
+                                        <option value="150">DN150 (6")</option>
+                                        <option value="200">DN200 (8")</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block font-semibold text-slate-500 mb-1">Qty (0=Auto)</label>
+                                    <input type="number" id="oc_outlet_count" min="0" max="50" step="1" oninput="updateOpenChannelProjectField('outletCount', this.value)" class="w-full p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                </div>
+                                <div>
+                                    <label class="block font-semibold text-slate-500 mb-1">Scupper Ht (mm)</label>
+                                    <input type="number" id="oc_scupper_h" min="40" max="400" step="10" oninput="updateOpenChannelProjectField('scupperHeightMm', this.value)" class="w-full p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                </div>
+                            </div>
+                            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 space-y-2 text-xs">
+                                <div><span class="text-slate-500 block">Primary Rainwater Leaders:</span><strong id="oc_outlet_rec_out" class="text-sky-600 dark:text-sky-400">--</strong></div>
+                                <div id="oc_outlet_cap_out" class="text-[11px] text-slate-500">--</div>
+                                <div class="pt-2 border-t border-slate-200 dark:border-slate-700">
+                                    <span class="text-slate-500 block">Secondary Overflow Scuppers (100% Backup):</span>
+                                    <strong id="oc_scupper_out" class="text-amber-600 dark:text-amber-400">--</strong>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Open Channel Velocity, Scour & Grating Checks -->
+                        <div id="oc_channel_checks_card" class="hidden bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 border-t-4 border-t-emerald-500 space-y-4">
+                            <h3 class="text-base font-bold">Open Channel Velocity &amp; Trench Grating</h3>
+                            <div class="text-xs">
+                                <label class="block font-semibold text-slate-500 mb-1">Top Trench Grating Open Area (%)</label>
+                                <input type="number" id="oc_grating_pct" min="15" max="85" step="5" oninput="updateOpenChannelProjectField('gratingOpenPct', this.value)" class="w-full p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                            </div>
+                            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 space-y-2 text-xs">
+                                <div><span class="text-slate-500">Self-Cleansing (&ge;0.60 m/s):</span> <strong id="oc_chan_selfclean">--</strong></div>
+                                <div><span class="text-slate-500">Erosion / Scour Limit:</span> <strong id="oc_chan_scour">--</strong></div>
+                                <div><span class="text-slate-500">Grating Capture Check:</span> <strong id="oc_chan_grating">--</strong></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-7 space-y-4">
+                        <div class="bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
+                            <div class="mb-3">
+                                <h3 class="font-bold text-sm">Depth vs. Discharge (Q) &amp; Velocity (V) Rating Curve</h3>
+                                <p class="text-[11px] text-slate-400">Blue: Capacity Q (L/s) &bull; Amber: Flow Velocity V (m/s) &bull; Dashed Red: Max Allowable Fill Depth</p>
+                            </div>
+                            <div class="relative h-[340px] bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg">
+                                <canvas id="openChannelChart" width="680" height="340" class="w-full h-full"></canvas>
+                            </div>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <button type="button" onclick="setOpenChannelStep(3)" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-xs font-bold cursor-pointer">&larr; Back</button>
+                            <button type="button" onclick="setOpenChannelStep(5)" class="px-5 py-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer">Next: Final Report &amp; Export &rarr;</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- STEP 5: Final Report & Export -->
+            <section id="oc_step_5" class="hidden space-y-6">
+                <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                        <div>
+                            <h2 class="text-lg font-bold">Final Open Channel / Roof Gutter Engineering Report</h2>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">Complete catchment runoff table, cross-section sizing, outlet/overflow schedule, and EIT / IPC / ASPE / BS EN 12056-3 comparison.</p>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="printOpenChannelReport()" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 cursor-pointer">Print / Save PDF Report</button>
+                            <button type="button" onclick="exportOpenChannelExcel()" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">Export Excel (.xlsx)</button>
+                            <button type="button" onclick="syncOpenChannelToStorm(true)" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/30 cursor-pointer">Sync &amp; Open Storm Drainage</button>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs border-collapse">
+                            <thead>
+                                <tr class="border-b-2 border-slate-200 dark:border-slate-700 text-[10px] uppercase text-slate-500">
+                                    <th class="py-2 pr-2 text-left">Catchment Zone</th>
+                                    <th class="py-2 px-2 text-left">Type</th>
+                                    <th class="py-2 px-2 text-right">EIT/IPC Area</th>
+                                    <th class="py-2 px-2 text-right">BS EN Eff. Area</th>
+                                    <th class="py-2 px-2 text-right">Runoff C</th>
+                                    <th class="py-2 pl-2 text-right">Runoff Flow</th>
+                                </tr>
+                            </thead>
+                            <tbody id="oc_report_zones_body"></tbody>
+                        </table>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-5 text-xs">
+                        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700">
+                            <div class="text-[10px] font-bold uppercase text-slate-400">Section Geometry &amp; Flow</div>
+                            <div id="oc_rep_geom_summary" class="font-bold mt-1">--</div>
+                        </div>
+                        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700">
+                            <div class="text-[10px] font-bold uppercase text-slate-400">Outlets / Channel Checks</div>
+                            <div id="oc_rep_outlet_summary" class="font-bold text-sky-600 dark:text-sky-400 mt-1">--</div>
+                        </div>
+                        <div class="p-4 rounded-xl bg-amber-500/5 border border-amber-500/30">
+                            <div class="text-[10px] font-bold uppercase text-amber-600 dark:text-amber-400">Standards Comparison</div>
+                            <div id="oc_rep_std_summary" class="font-semibold mt-1">--</div>
+                        </div>
+                    </div>
+
+                    <div class="mt-5 flex justify-start">
+                        <button type="button" onclick="setOpenChannelStep(4)" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-xs font-bold cursor-pointer">&larr; Back to Outlets &amp; Standards</button>
+                    </div>
+                </div>
+            </section>
         </div>
 
         <!-- ================= PAGE 16: SPRINKLER CALCULATOR ================= -->

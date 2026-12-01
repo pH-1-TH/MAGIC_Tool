@@ -3351,3 +3351,281 @@ function drawFirePumpCurve(canvasId, res) {
     ctx.restore();
 }
 
+function drawOpenChannelChart(canvasId, res) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas || !res || !isCanvasVisible(canvas)) return;
+    bindCanvasTouchBridge(canvas);
+
+    const rect = canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    const width = rect.width > 120 ? rect.width : 680;
+    const height = rect.height > 120 ? rect.height : 330;
+    if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+    }
+
+    const ctx = canvas.getContext('2d');
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, width, height);
+
+    const isDark = document.documentElement.classList.contains('dark');
+    const margins = { left: 66, right: 60, top: 30, bottom: 48 };
+    const w = width - margins.left - margins.right;
+    const h = height - margins.top - margins.bottom;
+
+    const p = res.project;
+    const widthM = p.widthMm / 1000;
+    const depthM = p.depthMm / 1000;
+    const isLevel = res.hydraulics.isLevelGutter;
+
+    const pts = [];
+    let maxQ = Math.max(5, res.rainfall.qDesignLps * 1.15, res.hydraulics.qFullLps * 1.1);
+    let maxV = Math.max(1.2, res.hydraulics.velMs * 1.2);
+
+    for (let i = 1; i <= 40; i++) {
+        const pct = (i / 40) * 100;
+        const yM = (pct / 100) * depthM;
+        const geom = typeof calcSectionGeomAtDepth === 'function' ? calcSectionGeomAtDepth(p.shape, widthM, depthM, p.sideSlopeZ, yM) : { areaM2: 0.01 };
+        let q = 0;
+        if (isLevel) {
+            if (typeof calcBsEnLevelGutterCap === 'function') {
+                q = calcBsEnLevelGutterCap(p.shape, p.widthMm, p.depthMm, p.sideSlopeZ, p.lengthM, yM * 1000).QL;
+            }
+        } else if (typeof calcManningFlowLps === 'function') {
+            q = calcManningFlowLps(p.shape, widthM, depthM, p.sideSlopeZ, yM, p.slopePct, p.manningN);
+        }
+        const v = geom.areaM2 > 0 ? (q / 1000) / geom.areaM2 : 0;
+        maxQ = Math.max(maxQ, q * 1.08);
+        maxV = Math.max(maxV, v * 1.15);
+        pts.push({ pct, depthMm: yM * 1000, q, v });
+    }
+
+    const getX = (pct) => margins.left + (Math.min(100, Math.max(0, pct)) / 100) * w;
+    const getYQ = (q) => margins.top + h - (Math.min(maxQ, Math.max(0, q)) / maxQ) * h;
+    const getYV = (v) => margins.top + h - (Math.min(maxV, Math.max(0, v)) / maxV) * h;
+
+    // 1. Gridlines
+    ctx.strokeStyle = isDark ? 'rgba(51, 65, 85, 0.55)' : 'rgba(226, 232, 240, 0.9)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i <= 5; i++) {
+        const qv = (maxQ / 5) * i;
+        const vv = (maxV / 5) * i;
+        const py = getYQ(qv);
+        ctx.moveTo(margins.left, py);
+        ctx.lineTo(margins.left + w, py);
+
+        ctx.font = '600 10.5px Inter, sans-serif';
+        ctx.fillStyle = '#0ea5e9';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`${qv >= 100 ? Math.round(qv) : qv.toFixed(1)}`, margins.left - 8, py);
+
+        ctx.fillStyle = '#f59e0b';
+        ctx.textAlign = 'left';
+        ctx.fillText(`${vv.toFixed(2)}`, margins.left + w + 8, py);
+    }
+    for (let pct = 0; pct <= 100; pct += 20) {
+        const px = getX(pct);
+        ctx.moveTo(px, margins.top);
+        ctx.lineTo(px, margins.top + h);
+        ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
+        ctx.font = '600 10.5px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText(`${pct}%`, px, margins.top + h + 7);
+    }
+    ctx.stroke();
+
+    ctx.strokeStyle = isDark ? '#64748b' : '#475569';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(margins.left, margins.top, w, h);
+
+    // Axis Titles
+    ctx.font = 'bold 11px Inter, sans-serif';
+    ctx.fillStyle = isDark ? '#cbd5e1' : '#334155';
+    ctx.textAlign = 'center';
+    ctx.fillText('Water Fill Depth Ratio (y / H %)', margins.left + w / 2, margins.top + h + 27);
+
+    ctx.save();
+    ctx.fillStyle = '#0ea5e9';
+    ctx.translate(16, margins.top + h / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillText('Discharge Capacity Q (L/s)', 0, 0);
+    ctx.restore();
+
+    ctx.save();
+    ctx.fillStyle = '#f59e0b';
+    ctx.translate(width - 14, margins.top + h / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillText('Velocity V (m/s)', 0, 0);
+    ctx.restore();
+
+    // 2. Vertical Allowable Fill Limit
+    const allowPct = Math.min(100, (res.hydraulics.yAllowLimitMm / p.depthMm) * 100);
+    const allowX = getX(allowPct);
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(allowX, margins.top);
+    ctx.lineTo(allowX, margins.top + h);
+    ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = '#ef4444';
+    ctx.font = 'bold 10px Inter, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'top';
+    ctx.fillText(`Max Fill (${Math.round(allowPct)}%)`, Math.max(margins.left + 80, allowX - 4), margins.top + 5);
+
+    // 3. Self-Cleansing Velocity Reference (0.60 m/s)
+    if (!isLevel && 0.60 <= maxV) {
+        const vMinY = getYV(0.60);
+        ctx.save();
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(margins.left, vMinY);
+        ctx.lineTo(margins.left + w, vMinY);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    // 4. Velocity Curve (Amber)
+    ctx.beginPath();
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 2.4;
+    pts.forEach((pt, idx) => {
+        const x = getX(pt.pct);
+        const y = getYV(pt.v);
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+
+    // 5. Discharge Q Curve (Cyan)
+    ctx.beginPath();
+    ctx.strokeStyle = '#0ea5e9';
+    ctx.lineWidth = 3;
+    pts.forEach((pt, idx) => {
+        const x = getX(pt.pct);
+        const y = getYQ(pt.q);
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+
+    // 6. Active Operating Point
+    const actPct = Math.min(100, Math.max(0, res.hydraulics.fillPct));
+    const ax = getX(actPct);
+    const ayQ = getYQ(res.rainfall.qDesignLps);
+    const ayV = getYV(res.hydraulics.velMs);
+
+    ctx.beginPath();
+    ctx.arc(ax, ayV, 4.5, 0, 2 * Math.PI);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(ax, ayQ, 6, 0, 2 * Math.PI);
+    ctx.fillStyle = '#0ea5e9';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = isDark ? '#ffffff' : '#0f172a';
+    ctx.stroke();
+
+    // Active Callout Pill (clamped safely inside plot bounds)
+    const activeTxt = `Design: ${Math.round(actPct)}% (${Math.round(res.hydraulics.yNormalMm)} mm) • ${res.rainfall.qDesignLps.toFixed(1)} L/s • ${res.hydraulics.velMs.toFixed(2)} m/s`;
+    ctx.font = 'bold 10.5px Inter, sans-serif';
+    const aw = ctx.measureText(activeTxt).width + 14;
+    const axBox = Math.max(margins.left + 6, Math.min(margins.left + w - aw - 6, ax - aw / 2));
+    const ayBox = margins.top + h - 28;
+    ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.92)' : 'rgba(255, 255, 255, 0.95)';
+    ctx.strokeStyle = '#0ea5e9';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(axBox, ayBox, aw, 22, 5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(activeTxt, axBox + 7, ayBox + 11);
+
+    // 7. Interactive Hover Tooltip
+    window._openChannelChartState = { res, pts, margins, w, h, maxQ, maxV, hoverPct: window._openChannelChartState?.hoverPct ?? null };
+    if (!canvas.dataset.ocBound) {
+        canvas.dataset.ocBound = 'true';
+        canvas.style.cursor = 'crosshair';
+        canvas.addEventListener('mousemove', (e) => {
+            const st = window._openChannelChartState;
+            if (!st) return;
+            const r = canvas.getBoundingClientRect();
+            const mx = e.clientX - r.left;
+            const my = e.clientY - r.top;
+            const cw = r.width - st.margins.left - st.margins.right;
+            if (mx < st.margins.left || mx > r.width - st.margins.right || my < st.margins.top || my > r.height - st.margins.bottom) {
+                if (st.hoverPct !== null) {
+                    st.hoverPct = null;
+                    drawOpenChannelChart(canvasId, st.res);
+                }
+                return;
+            }
+            st.hoverPct = Math.max(2.5, Math.min(100, ((mx - st.margins.left) / cw) * 100));
+            drawOpenChannelChart(canvasId, st.res);
+        });
+        canvas.addEventListener('mouseleave', () => {
+            const st = window._openChannelChartState;
+            if (st && st.hoverPct !== null) {
+                st.hoverPct = null;
+                drawOpenChannelChart(canvasId, st.res);
+            }
+        });
+    }
+
+    const hp = window._openChannelChartState?.hoverPct;
+    if (hp !== null && hp !== undefined) {
+        const nearest = pts.reduce((a, b) => Math.abs(b.pct - hp) < Math.abs(a.pct - hp) ? b : a, pts[0]);
+        if (nearest) {
+            const hx = getX(nearest.pct);
+            const hy = getYQ(nearest.q);
+            ctx.save();
+            ctx.setLineDash([3, 3]);
+            ctx.strokeStyle = isDark ? '#94a3b8' : '#475569';
+            ctx.beginPath();
+            ctx.moveTo(hx, margins.top);
+            ctx.lineTo(hx, margins.top + h);
+            ctx.stroke();
+            ctx.restore();
+
+            const t1 = `Fill: ${Math.round(nearest.pct)}% (y = ${Math.round(nearest.depthMm)} mm)`;
+            const t2 = `Q = ${nearest.q.toFixed(1)} L/s (${(nearest.q * 3.6).toFixed(1)} m³/h) | V = ${nearest.v.toFixed(2)} m/s`;
+            ctx.font = '600 10.5px Inter, sans-serif';
+            const bw = Math.max(ctx.measureText(t1).width, ctx.measureText(t2).width) + 16;
+            const bh = 38;
+            let bx = hx + 10;
+            if (bx + bw > margins.left + w) bx = hx - bw - 10;
+            const by = Math.max(margins.top + 6, Math.min(margins.top + h - bh - 34, hy - 20));
+            ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.94)' : 'rgba(255, 255, 255, 0.96)';
+            ctx.strokeStyle = '#0ea5e9';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.roundRect(bx, by, bw, bh, 6);
+            ctx.fill();
+            ctx.stroke();
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'top';
+            ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
+            ctx.fillText(t1, bx + 8, by + 5);
+            ctx.fillStyle = '#0ea5e9';
+            ctx.fillText(t2, bx + 8, by + 20);
+        }
+    }
+
+    ctx.restore();
+}
+
+

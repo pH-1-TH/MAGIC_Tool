@@ -64,6 +64,7 @@ window.addEventListener('load', () => {
             () => typeof calcWater === 'function' && calcWater(),
             () => typeof calcStorm === 'function' && calcStorm(),
             () => typeof calcPond === 'function' && calcPond(),
+            () => typeof calcOpenChannel === 'function' && calcOpenChannel(),
             () => typeof calcFire === 'function' && calcFire(),
             () => typeof calcFireWater === 'function' && calcFireWater(),
             () => typeof calcESFR === 'function' && calcESFR(),

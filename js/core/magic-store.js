@@ -54,6 +54,10 @@
         stormFlowLps: 50.0,
         stormPipeMm: 200,
         pondVolumeM3: 120.0,
+        openChannelFlowLps: 15.2,
+        openChannelSizeText: '300×200 mm',
+        openChannelVelMs: 0.95,
+        openChannelFillPct: 58,
 
         // Fire Protection shared outputs
         sprinklerHeadGpm: 14.8,
@@ -356,6 +360,35 @@
                             kwEl.value = state.motorPowerKw || 7.5;
                             if (typeof syncMotorCatalogFromInput === 'function') syncMotorCatalogFromInput('sim');
                             if (typeof calcStarter === 'function') calcStarter();
+                        }
+                    }
+                }
+            ],
+            stormPage: [
+                {
+                    label: "Pull Catchment Flow from Open Channel / Roof Gutter",
+                    getDesc: () => `${(state.openChannelFlowLps || 15.2).toFixed(1)} L/s`,
+                    apply: () => {
+                        if (typeof syncOpenChannelToStorm === 'function') syncOpenChannelToStorm(false);
+                    }
+                }
+            ],
+            openChannelPage: [
+                {
+                    label: "Pull Catchment Runoff from Storm Drainage Sizer",
+                    getDesc: () => `${(state.stormFlowLps || 50).toFixed(1)} L/s`,
+                    apply: () => {
+                        const areaEl = document.getElementById('storm_area');
+                        const intEl = document.getElementById('storm_intensity');
+                        const provEl = document.getElementById('storm_province');
+                        if (provEl && provEl.value && typeof updateOpenChannelProjectField === 'function') {
+                            updateOpenChannelProjectField('province', provEl.value);
+                        }
+                        if (intEl && parseFloat(intEl.value) && typeof updateOpenChannelProjectField === 'function') {
+                            updateOpenChannelProjectField('intensityMmHr', parseFloat(intEl.value));
+                        }
+                        if (areaEl && parseFloat(areaEl.value) && window.openChannelProject && window.openChannelProject.zones[0]) {
+                            updateOpenChannelZoneField(window.openChannelProject.zones[0].id, 'areaM2', parseFloat(areaEl.value));
                         }
                     }
                 }

@@ -100,7 +100,7 @@ function getCurrentActiveViewId() {
         'mainMenuPage', 'globalSettingsPage', 'equipmentSchedulePage', 'analyzerPage', 'loadAnalyzerPage', 'multiStagePage',
         'ductSizerPage', 'pipeSizerPage', 'ctPage', 'roiPage', 'puePage', 'wuePage', 'eqListPage',
         'wiringPage', 'transformerPage', 'motorSizerPage', 'shortCircuitPage',
-        'waterDemandPage', 'stormPage', 'pondPage', 'sprinklerPage',
+        'waterDemandPage', 'stormPage', 'pondPage', 'openChannelPage', 'sprinklerPage',
         'warehouseSprinklerPage', 'fireWaterPage', 'fuelTankPage', 'starterSimulatorPage'
     ];
     return candidates.find(id => {
@@ -491,7 +491,7 @@ function switchView(viewId) {
         'mainMenuPage', 'globalSettingsPage', 'equipmentSchedulePage', 'analyzerPage', 'loadAnalyzerPage', 'multiStagePage',
         'ductSizerPage', 'pipeSizerPage', 'ctPage', 'roiPage', 'puePage', 'wuePage', 'eqListPage',
         'wiringPage', 'transformerPage', 'motorSizerPage', 'shortCircuitPage',
-        'waterDemandPage', 'stormPage', 'pondPage', 'sprinklerPage',
+        'waterDemandPage', 'stormPage', 'pondPage', 'openChannelPage', 'sprinklerPage',
         'warehouseSprinklerPage', 'fireWaterPage', 'fuelTankPage', 'starterSimulatorPage'
     ];
     views.forEach(v => {
@@ -550,7 +550,7 @@ function refreshActiveCharts() {
     const activeView = [
         'mainMenuPage', 'analyzerPage', 'loadAnalyzerPage', 'multiStagePage',
         'ductSizerPage', 'pipeSizerPage', 'ctPage', 'roiPage', 'puePage', 'wuePage', 'eqListPage',
-        'wiringPage', 'transformerPage', 'unbalancedLoadPage', 'waterDemandPage', 'sprinklerPage', 'fireWaterPage'
+        'wiringPage', 'transformerPage', 'unbalancedLoadPage', 'waterDemandPage', 'openChannelPage', 'sprinklerPage', 'fireWaterPage'
     ].find(id => {
         const el = document.getElementById(id);
         return el && !el.classList.contains('hidden');
@@ -579,6 +579,7 @@ function refreshActiveCharts() {
     else if (activeView === 'transformerPage') calcTransformer();
     else if (activeView === 'unbalancedLoadPage') calcUnbalanced();
     else if (activeView === 'waterDemandPage') calcWater();
+    else if (activeView === 'openChannelPage') { if (typeof calcOpenChannel === 'function') calcOpenChannel(); }
     else if (activeView === 'sprinklerPage') calcFire();
     else if (activeView === 'fireWaterPage') calcFireWater();
 }

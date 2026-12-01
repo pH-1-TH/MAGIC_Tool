@@ -92,11 +92,13 @@ let stormBaseIntensity = 100;
 function populateProvinceDropdowns() {
     const stormProv = document.getElementById('storm_province');
     const pondProv = document.getElementById('pond_province');
+    const ocProv = document.getElementById('oc_province');
     const options = `<option value="">Select Thailand Province...</option>` +
         thailandProvinces.map(p => `<option value="${p.name}">${p.name}</option>`).join('');
 
     if (stormProv) stormProv.innerHTML = options;
     if (pondProv) pondProv.innerHTML = options;
+    if (ocProv) ocProv.innerHTML = thailandProvinces.map(p => `<option value="${p.name}">${p.name} (Base ${p.intensity} mm/h)</option>`).join('');
 }
 
 function applyProvData(provName, type) {
@@ -395,6 +397,16 @@ const magicKnowledgeBase = {
         summary: "Computes required on-site retention volume resulting from increased imperviousness between pre-development and post-development site conditions.",
         formulas: [
             "V_retention = (C_post - C_pre) × (I / 1000) × (T_dur / 60) × A"
+        ]
+    },
+    openChannelPage: {
+        title: "Open Channel & Roof Gutter Hydraulic Designer",
+        standard: "EIT Thailand / IPC Ch.11 / UPC Ch.11 / ASPE Vol.2 / BS EN 12056-3",
+        summary: "Step-by-step sizer for roof eaves/box gutters (including 0% flat level gutters per BS EN 12056-3), downspouts, emergency overflow scuppers, and site open channels/U-drains using Manning's open-channel equation, 77-province IDF rainfall, and multi-standard conflict comparison.",
+        formulas: [
+            "Q_runoff = (C · I · A_eff) / 3600 [L/s],  A_BSEN = L·(W + H_roof/2) + 0.5·A_wall",
+            "Sloped Manning: Q = (1/n) · A · R_h^(2/3) · S^(1/2),  Fr = V / √(g · D_h)",
+            "BS EN 12056-3 Level Gutter (S=0%): Q_L = 0.9 · F_L · (2.78×10^-5 · A_E^1.25 · F_h)"
         ]
     },
     sprinklerPage: {

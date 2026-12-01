@@ -238,6 +238,18 @@
             calcFn: () => typeof calcPond === 'function' && calcPond(),
             getBadge: (s) => `Retention: ${(s.pondVolumeM3 || 0).toFixed(1)} m³`
         },
+        {
+            id: 'openChannelPage',
+            title: 'Open Channel & Roof Gutter',
+            discipline: 'plumbing',
+            disciplineLabel: 'Plumbing & Sanitary',
+            standard: 'EIT / IPC / UPC / ASPE / BS EN 12056-3',
+            desc: 'Guided 5-step roof gutter, downspout, overflow scupper & open-channel hydraulic sizer with flat-gutter BS EN 12056-3 support.',
+            color: 'sky',
+            canvasId: 'openChannelChart',
+            calcFn: () => typeof calcOpenChannel === 'function' && calcOpenChannel(),
+            getBadge: (s) => `${(s.openChannelFlowLps || 0).toFixed(1)} L/s • ${s.openChannelSizeText || '300×200 mm'} (${s.openChannelFillPct || 0}%)`
+        },
 
         // Fire Protection (3)
         {
@@ -533,6 +545,15 @@
                             else navSelect.appendChild(opt);
                         }
                     });
+                    const plumbGroup = navSelect.querySelector('optgroup[label*="Plumbing"]');
+                    if (!navSelect.querySelector('option[value="openChannelPage"]')) {
+                        const opt = document.createElement('option');
+                        opt.value = 'openChannelPage';
+                        opt.textContent = 'Open Channel & Roof Gutter';
+                        if (mod.id === 'openChannelPage') opt.selected = true;
+                        if (plumbGroup) plumbGroup.appendChild(opt);
+                        else navSelect.appendChild(opt);
+                    }
                 }
 
                 // Build SSOT Cross-Module Sync buttons if defined

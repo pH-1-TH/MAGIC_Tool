@@ -212,7 +212,7 @@
                 'analyzerPage', 'loadAnalyzerPage', 'multiStagePage', 'ductSizerPage',
                 'pipeSizerPage', 'ctPage', 'roiPage', 'fuelTankPage', 'puePage', 'wuePage', 'eqListPage',
                 'wiringPage', 'transformerPage', 'motorSizerPage', 'shortCircuitPage',
-                'starterSimulatorPage', 'waterDemandPage', 'stormPage', 'pondPage',
+                'starterSimulatorPage', 'waterDemandPage', 'stormPage', 'pondPage', 'openChannelPage',
                 'sprinklerPage', 'warehouseSprinklerPage', 'fireWaterPage'
             ];
             allModules.forEach(mId => {
