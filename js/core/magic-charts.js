@@ -31,6 +31,41 @@ function rafThrottle(fn) {
 }
 window.rafThrottle = rafThrottle;
 
+function getMagicChartTheme() {
+    if (window.MagicTheme && typeof window.MagicTheme.getChartTheme === 'function') {
+        const t = window.MagicTheme.getChartTheme();
+        if (t && t.palette && t.palette !== 'original') {
+            return t;
+        }
+    }
+    const isDark = document.documentElement.classList.contains('dark');
+    return {
+        isDark,
+        palette: 'original',
+        bg: ct.bg,
+        surface: isDark ? '#1e293b' : '#ffffff',
+        grid: ct.grid,
+        gridSubtle: isDark ? 'rgba(51, 65, 85, 0.35)' : '#f1f5f9',
+        axis: ct.axis,
+        text: ct.text,
+        textStrong: ct.textStrong,
+        textMuted: ct.textMuted,
+        accent: isDark ? '#38bdf8' : '#0284c7',
+        accentText: isDark ? '#38bdf8' : '#0284c7',
+        tooltipBg: ct.tooltipBg,
+        tooltipBorder: isDark ? '#38bdf8' : '#0284c7',
+        tooltipText: ct.tooltipText
+    };
+}
+
+function beginThemedChart(ctx, w, h) {
+    const ct = getMagicChartTheme();
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = ct.bg;
+    ctx.fillRect(0, 0, w, h);
+    return ct;
+}
+
 function bindCanvasTouchBridge(canvas) {
     if (!canvas || canvas.dataset.touchBridgeBound === 'true') return;
     canvas.dataset.touchBridgeBound = 'true';
@@ -121,8 +156,8 @@ function drawNfpaChart(area, density) {
     ctx.save();
     ctx.scale(dpr, dpr);
 
-    const isDark = document.documentElement.classList.contains('dark');
-    ctx.clearRect(0, 0, logicalW, logicalH);
+    const ct = beginThemedChart(ctx, logicalW, logicalH);
+    const isDark = ct.isDark;
 
     // Margins for dual axes (ft² left, m² right, gpm/ft² bottom, mm/min top)
     const margins = { left: 68, right: 64, top: 48, bottom: 50 };
@@ -176,7 +211,7 @@ function drawNfpaChart(area, density) {
     }
 
     // 1. Minor Gridlines (every 0.01 gpm/ft² and every 200 ft² above 2000 + 100 ft² steps)
-    ctx.strokeStyle = isDark ? 'rgba(51, 65, 85, 0.45)' : 'rgba(226, 232, 240, 0.85)';
+    ctx.strokeStyle = ct.grid;
     ctx.lineWidth = 0.75;
     ctx.beginPath();
     for (let dStep = 5; dStep <= 40; dStep += 1) {
@@ -199,7 +234,7 @@ function drawNfpaChart(area, density) {
     ctx.stroke();
 
     // 2. Major Gridlines (every 0.05 gpm/ft² and major NFPA area tiers)
-    ctx.strokeStyle = isDark ? '#475569' : '#94a3b8';
+    ctx.strokeStyle = ct.axis;
     ctx.lineWidth = 1.25;
     ctx.beginPath();
     const majorDensities = [0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40];
@@ -224,12 +259,12 @@ function drawNfpaChart(area, density) {
     ctx.stroke();
 
     // Outer frame
-    ctx.strokeStyle = isDark ? '#94a3b8' : '#334155';
+    ctx.strokeStyle = ct.text;
     ctx.lineWidth = 1.5;
     ctx.strokeRect(margins.left, margins.top, w, h);
 
     // 3. Axis Tick Labels & Titles
-    ctx.fillStyle = isDark ? '#cbd5e1' : '#334155';
+    ctx.fillStyle = ct.text;
     ctx.font = '600 11px Inter, sans-serif';
     ctx.textAlign = 'center';
 
@@ -319,7 +354,7 @@ function drawNfpaChart(area, density) {
         ctx.textAlign = 'center';
         // Background pill for readability over grid
         const textW = ctx.measureText(curve.l).width + 8;
-        ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.85)' : 'rgba(248, 250, 252, 0.9)';
+        ctx.fillStyle = ct.tooltipBg;
         ctx.fillRect(-textW / 2, -16, textW, 13);
         ctx.fillStyle = curve.c;
         ctx.fillText(curve.l, 0, -6);
@@ -336,7 +371,7 @@ function drawNfpaChart(area, density) {
         // Dashed crosshair lines
         ctx.save();
         ctx.setLineDash([4, 4]);
-        ctx.strokeStyle = isDark ? '#f8fafc' : '#0f172a';
+        ctx.strokeStyle = ct.textStrong;
         ctx.lineWidth = 1.2;
         ctx.beginPath();
         ctx.moveTo(px, margins.top + h);
@@ -356,7 +391,7 @@ function drawNfpaChart(area, density) {
         ctx.fillStyle = '#ef4444';
         ctx.fill();
         ctx.lineWidth = 2;
-        ctx.strokeStyle = isDark ? '#ffffff' : '#0f172a';
+        ctx.strokeStyle = ct.textStrong;
         ctx.stroke();
 
         // Coordinate callout tag
@@ -365,14 +400,14 @@ function drawNfpaChart(area, density) {
         const tagW = ctx.measureText(label).width + 12;
         const tagX = Math.min(margins.left + w - tagW - 4, Math.max(margins.left + 4, px + 10));
         const tagY = Math.max(margins.top + 18, py - 10);
-        ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.92)' : 'rgba(255, 255, 255, 0.95)';
+        ctx.fillStyle = ct.tooltipBg;
         ctx.strokeStyle = '#ef4444';
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.roundRect(tagX, tagY - 14, tagW, 20, 4);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
+        ctx.fillStyle = ct.textStrong;
         ctx.textAlign = 'left';
         ctx.fillText(label, tagX + 6, tagY);
     }
@@ -412,7 +447,7 @@ function drawNfpaChart(area, density) {
         let ty = hy - bh - 8;
         if (ty < margins.top + 4) ty = hy + 10;
 
-        ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.94)' : 'rgba(255, 255, 255, 0.96)';
+        ctx.fillStyle = ct.tooltipBg;
         ctx.strokeStyle = '#06b6d4';
         ctx.lineWidth = 1.2;
         ctx.beginPath();
@@ -424,7 +459,7 @@ function drawNfpaChart(area, density) {
         ctx.textBaseline = 'top';
         ctx.fillStyle = isDark ? '#38bdf8' : '#0284c7';
         ctx.fillText(l1, tx + 9, ty + 6);
-        ctx.fillStyle = isDark ? '#f8fafc' : '#1e293b';
+        ctx.fillStyle = ct.tooltipText;
         ctx.fillText(l2, tx + 9, ty + 22);
         ctx.fillStyle = '#10b981';
         ctx.fillText(l3, tx + 9, ty + 38);
@@ -453,9 +488,9 @@ function drawChart(canvasId, points, lines, boundary = null) {
     const ctx = canvas.getContext('2d');
     ctx.save();
     ctx.scale(dpr, dpr);
-    ctx.clearRect(0, 0, width, height);
+    const ct = beginThemedChart(ctx, width, height);
 
-    const isDark = document.documentElement.classList.contains('dark');
+    const isDark = ct.isDark;
     const margins = { left: 66, right: 34, top: 24, bottom: 44 };
     const chartW = width - margins.left - margins.right;
     const chartH = height - margins.top - margins.bottom;
@@ -608,14 +643,14 @@ function drawChart(canvasId, points, lines, boundary = null) {
 
     // 1. Background Grid (Tdb & W)
     ctx.beginPath();
-    ctx.strokeStyle = isDark ? 'rgba(51, 65, 85, 0.65)' : 'rgba(226, 232, 240, 0.9)';
+    ctx.strokeStyle = ct.grid;
     ctx.lineWidth = 1;
 
     for (let t = 0; t <= maxTdb; t += 5) {
         const x = getX(t);
         ctx.moveTo(x, margins.top);
         ctx.lineTo(x, height - margins.bottom);
-        ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
+        ctx.fillStyle = ct.textMuted;
         ctx.font = '600 11px Inter, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
@@ -626,7 +661,7 @@ function drawChart(canvasId, points, lines, boundary = null) {
         const y = getY(w);
         ctx.moveTo(margins.left, y);
         ctx.lineTo(width - margins.right, y);
-        ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
+        ctx.fillStyle = ct.textMuted;
         ctx.font = '600 11px Inter, sans-serif';
         ctx.textAlign = 'right';
         ctx.textBaseline = 'middle';
@@ -635,7 +670,7 @@ function drawChart(canvasId, points, lines, boundary = null) {
     ctx.stroke();
 
     // Axis Titles
-    ctx.fillStyle = isDark ? '#cbd5e1' : '#334155';
+    ctx.fillStyle = ct.text;
     ctx.font = 'bold 11.5px Inter, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
@@ -676,7 +711,7 @@ function drawChart(canvasId, points, lines, boundary = null) {
         ctx.stroke();
 
         if (labelPos) {
-            ctx.fillStyle = rh === 1.0 ? (isDark ? '#38bdf8' : '#0284c7') : (isDark ? '#64748b' : '#94a3b8');
+            ctx.fillStyle = rh === 1.0 ? (isDark ? '#38bdf8' : '#0284c7') : (ct.textMuted);
             ctx.font = '600 9.5px Inter, sans-serif';
             ctx.textAlign = 'left';
             ctx.textBaseline = 'bottom';
@@ -773,10 +808,10 @@ function drawChart(canvasId, points, lines, boundary = null) {
         ctx.fillStyle = pt.c;
         ctx.fill();
         ctx.lineWidth = 2.2;
-        ctx.strokeStyle = isDark ? '#0f172a' : '#ffffff';
+        ctx.strokeStyle = ct.bg;
         ctx.stroke();
 
-        ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
+        ctx.fillStyle = ct.textStrong;
         ctx.font = 'bold 12px Inter, sans-serif';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'bottom';
@@ -809,7 +844,7 @@ function drawChart(canvasId, points, lines, boundary = null) {
             ctx.fillStyle = '#06b6d4';
             ctx.fill();
             ctx.lineWidth = 1.8;
-            ctx.strokeStyle = isDark ? '#ffffff' : '#0f172a';
+            ctx.strokeStyle = ct.textStrong;
             ctx.stroke();
         }
 
@@ -841,7 +876,7 @@ function drawChart(canvasId, points, lines, boundary = null) {
         let ty = hy - boxH - 10;
         if (ty < margins.top + 4) ty = Math.min(height - margins.bottom - boxH - 4, hy + 12);
 
-        ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.94)' : 'rgba(255, 255, 255, 0.97)';
+        ctx.fillStyle = ct.tooltipBg;
         ctx.strokeStyle = activeHover.ptColor || '#06b6d4';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
@@ -856,13 +891,13 @@ function drawChart(canvasId, points, lines, boundary = null) {
         ctx.fillText(title, tx + 11, ty + 8);
 
         ctx.font = '600 10.5px Inter, sans-serif';
-        ctx.fillStyle = isDark ? '#f8fafc' : '#1e293b';
+        ctx.fillStyle = ct.tooltipText;
         ctx.fillText(row1, tx + 11, ty + 27);
         ctx.fillText(row2, tx + 11, ty + 43);
-        ctx.fillStyle = isDark ? '#cbd5e1' : '#334155';
+        ctx.fillStyle = ct.text;
         ctx.fillText(row3, tx + 11, ty + 59);
         ctx.fillText(row4, tx + 11, ty + 75);
-        ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
+        ctx.fillStyle = ct.textMuted;
         ctx.fillText(row5, tx + 11, ty + 90);
     }
 
@@ -890,9 +925,9 @@ function drawLogLogNomogram(canvasId, inputFlow, flowUnit, Q_m3s, D_m, rho, mu, 
     const ctx = canvas.getContext('2d');
     ctx.save();
     ctx.scale(dpr, dpr);
-    ctx.clearRect(0, 0, width, height);
+    const ct = beginThemedChart(ctx, width, height);
 
-    const isDark = document.documentElement.classList.contains('dark');
+    const isDark = ct.isDark;
     const sys = isPipe ? currentPipeSys : currentDuctSys;
 
     const margins = { left: 68, right: 32, top: 24, bottom: 44 };
@@ -1068,17 +1103,17 @@ function drawLogLogNomogram(canvasId, inputFlow, flowUnit, Q_m3s, D_m, rho, mu, 
             ctx.beginPath();
             ctx.moveTo(x, margins.top);
             ctx.lineTo(x, height - margins.bottom);
-            ctx.strokeStyle = (i === 1) ? (isDark ? '#475569' : '#cbd5e1') : (isDark ? 'rgba(51, 65, 85, 0.55)' : '#f1f5f9');
+            ctx.strokeStyle = (i === 1) ? ct.axis : ct.gridSubtle;
             ctx.stroke();
 
             if (i === 1 || i === 2 || i === 5) {
-                ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
+                ctx.fillStyle = ct.textMuted;
                 const displayVal = val >= 1 ? val.toFixed(0) : val.toPrecision(1);
                 ctx.fillText(displayVal, x, height - margins.bottom + 6);
             }
         }
     }
-    ctx.fillStyle = isDark ? '#cbd5e1' : '#334155';
+    ctx.fillStyle = ct.text;
     ctx.font = 'bold 12px Inter, sans-serif';
     ctx.fillText(`Volumetric Flow Rate (${flowUnit})`, margins.left + chartW / 2, height - margins.bottom + 24);
 
@@ -1093,11 +1128,11 @@ function drawLogLogNomogram(canvasId, inputFlow, flowUnit, Q_m3s, D_m, rho, mu, 
             ctx.beginPath();
             ctx.moveTo(margins.left, y);
             ctx.lineTo(width - margins.right, y);
-            ctx.strokeStyle = (i === 1) ? (isDark ? '#475569' : '#cbd5e1') : (isDark ? 'rgba(51, 65, 85, 0.55)' : '#f1f5f9');
+            ctx.strokeStyle = (i === 1) ? ct.axis : ct.gridSubtle;
             ctx.stroke();
 
             if (i === 1 || i === 2 || i === 5) {
-                ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
+                ctx.fillStyle = ct.textMuted;
                 const displayVal = val >= 1 ? val.toFixed(0) : val.toPrecision(1);
                 ctx.fillText(displayVal, margins.left - 8, y);
             }
@@ -1106,7 +1141,7 @@ function drawLogLogNomogram(canvasId, inputFlow, flowUnit, Q_m3s, D_m, rho, mu, 
     ctx.save();
     ctx.translate(16, margins.top + chartH / 2);
     ctx.rotate(-Math.PI / 2);
-    ctx.fillStyle = isDark ? '#cbd5e1' : '#334155';
+    ctx.fillStyle = ct.text;
     ctx.textAlign = 'center';
     ctx.font = 'bold 12px Inter, sans-serif';
     ctx.fillText(`Pressure Drop (${f_label})`, 0, 0);
@@ -1192,7 +1227,7 @@ function drawLogLogNomogram(canvasId, inputFlow, flowUnit, Q_m3s, D_m, rho, mu, 
             ctx.save();
             ctx.translate(lp.x, lp.y);
             ctx.rotate(angle);
-            ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
+            ctx.fillStyle = ct.textMuted;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'bottom';
             ctx.font = '600 9.5px Inter, sans-serif';
@@ -1294,7 +1329,7 @@ function drawLogLogNomogram(canvasId, inputFlow, flowUnit, Q_m3s, D_m, rho, mu, 
             ctx.fillStyle = '#10b981';
             ctx.fill();
             ctx.lineWidth = 1.8;
-            ctx.strokeStyle = isDark ? '#0f172a' : '#ffffff';
+            ctx.strokeStyle = ct.bg;
             ctx.stroke();
         }
 
@@ -1312,7 +1347,7 @@ function drawLogLogNomogram(canvasId, inputFlow, flowUnit, Q_m3s, D_m, rho, mu, 
 
         ctx.beginPath();
         ctx.arc(currentX, currentY, 6, 0, 2 * Math.PI);
-        ctx.fillStyle = isDark ? '#f8fafc' : '#1e293b';
+        ctx.fillStyle = ct.tooltipText;
         ctx.fill();
         ctx.lineWidth = 2.2;
         ctx.strokeStyle = '#3b82f6';
@@ -1334,7 +1369,7 @@ function drawLogLogNomogram(canvasId, inputFlow, flowUnit, Q_m3s, D_m, rho, mu, 
         if (bx + bw > width - margins.right) bx = currentX - bw - 12;
         const by = Math.max(margins.top + 6, currentY - 42);
 
-        ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.90)' : 'rgba(255, 255, 255, 0.94)';
+        ctx.fillStyle = ct.tooltipBg;
         ctx.strokeStyle = '#3b82f6';
         ctx.lineWidth = 1.2;
         ctx.beginPath();
@@ -1344,13 +1379,13 @@ function drawLogLogNomogram(canvasId, inputFlow, flowUnit, Q_m3s, D_m, rho, mu, 
 
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
-        ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
+        ctx.fillStyle = ct.textStrong;
         ctx.fillText(opLine1, bx + 9, by + 5);
         ctx.fillStyle = '#10b981';
         ctx.fillText(opLine2, bx + 9, by + 20);
     } else {
         ctx.restore();
-        ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
+        ctx.fillStyle = ct.textMuted;
         ctx.textAlign = 'center';
         ctx.font = 'italic 14px Inter, sans-serif';
         ctx.fillText('Enter a valid Flow Rate > 0 to plot operating point.', margins.left + chartW / 2, margins.top + chartH / 2);
@@ -1400,7 +1435,7 @@ function drawLogLogNomogram(canvasId, inputFlow, flowUnit, Q_m3s, D_m, rho, mu, 
         let ty = hy - th - 10;
         if (ty < margins.top + 4) ty = Math.min(height - margins.bottom - th - 4, hy + 12);
 
-        ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.95)' : 'rgba(255, 255, 255, 0.97)';
+        ctx.fillStyle = ct.tooltipBg;
         ctx.strokeStyle = '#06b6d4';
         ctx.lineWidth = 1.3;
         ctx.beginPath();
@@ -1414,7 +1449,7 @@ function drawLogLogNomogram(canvasId, inputFlow, flowUnit, Q_m3s, D_m, rho, mu, 
         ctx.font = 'bold 11px Inter, sans-serif';
         ctx.fillText(l1, tx + 10, ty + 7);
         ctx.font = '600 10.5px Inter, sans-serif';
-        ctx.fillStyle = isDark ? '#f8fafc' : '#1e293b';
+        ctx.fillStyle = ct.tooltipText;
         ctx.fillText(l2, tx + 10, ty + 23);
         ctx.fillStyle = '#10b981';
         ctx.fillText(l3, tx + 10, ty + 39);
@@ -1461,7 +1496,7 @@ function drawCtChart(canvasId, data, currentCoc, currentM) {
     const ctx = canvas.getContext('2d');
     ctx.save();
     ctx.scale(dpr, dpr);
-    ctx.clearRect(0, 0, width, height);
+    const ct = beginThemedChart(ctx, width, height);
 
     const state = window._ctChartState || {
         E_m3h: 1.5, D_m3h: 0.01, hrs: 24, days: 365, sfPct: 0, sfMult: 1,
@@ -1481,7 +1516,7 @@ function drawCtChart(canvasId, data, currentCoc, currentM) {
         return { coc: safeC, mh: m_h, md, my, bd };
     };
 
-    const isDark = document.documentElement.classList.contains('dark');
+    const isDark = ct.isDark;
     const margins = { top: 24, bottom: 44, left: 74, right: 20 };
     const chartW = width - margins.left - margins.right;
     const chartH = height - margins.top - margins.bottom;
@@ -1545,7 +1580,7 @@ function drawCtChart(canvasId, data, currentCoc, currentM) {
 
     // 1. Background Grid (Major & Minor)
     ctx.beginPath();
-    ctx.strokeStyle = isDark ? 'rgba(51, 65, 85, 0.55)' : 'rgba(226, 232, 240, 0.9)';
+    ctx.strokeStyle = ct.grid;
     ctx.lineWidth = 1;
 
     const xTicks = [1.5, 2, 3, 4, 5, 6, 7, 8, 9, 10];
@@ -1584,7 +1619,7 @@ function drawCtChart(canvasId, data, currentCoc, currentM) {
         const asymX = margins.left + chartW - asymW - 8;
         const asymY = Math.min(margins.top + chartH - 20, ay + 5);
         ctx.setLineDash([]);
-        ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.88)' : 'rgba(255, 255, 255, 0.90)';
+        ctx.fillStyle = ct.tooltipBg;
         ctx.beginPath();
         ctx.roundRect(asymX, asymY, asymW, 17, 4);
         ctx.fill();
@@ -1636,11 +1671,11 @@ function drawCtChart(canvasId, data, currentCoc, currentM) {
     }
 
     // 5. Axes Frame & Labels
-    ctx.strokeStyle = isDark ? '#64748b' : '#94a3b8';
+    ctx.strokeStyle = ct.textMuted;
     ctx.lineWidth = 1.25;
     ctx.strokeRect(margins.left, margins.top, chartW, chartH);
 
-    ctx.fillStyle = isDark ? '#94a3b8' : '#475569';
+    ctx.fillStyle = ct.textMuted;
     ctx.font = '600 11px Inter, sans-serif';
     for (let i = 0; i <= ySteps; i++) {
         const val = (maxY / ySteps) * i;
@@ -1658,7 +1693,7 @@ function drawCtChart(canvasId, data, currentCoc, currentM) {
     });
 
     ctx.font = 'bold 11.5px Inter, sans-serif';
-    ctx.fillStyle = isDark ? '#cbd5e1' : '#334155';
+    ctx.fillStyle = ct.text;
     ctx.textAlign = 'center';
     ctx.fillText('Cycles of Concentration (COC)', margins.left + chartW / 2, margins.top + chartH + 26);
 
@@ -1710,7 +1745,7 @@ function drawCtChart(canvasId, data, currentCoc, currentM) {
     ctx.fillStyle = isDark ? '#a5b4fc' : '#4f46e5';
     ctx.fill();
     ctx.lineWidth = 2;
-    ctx.strokeStyle = isDark ? '#0f172a' : '#ffffff';
+    ctx.strokeStyle = ct.bg;
     ctx.stroke();
 
     // 8. Interactive Hover Crosshair & Floating Data Tooltip
@@ -1739,7 +1774,7 @@ function drawCtChart(canvasId, data, currentCoc, currentM) {
         ctx.fillStyle = '#06b6d4';
         ctx.fill();
         ctx.lineWidth = 2.2;
-        ctx.strokeStyle = isDark ? '#ffffff' : '#0f172a';
+        ctx.strokeStyle = ct.textStrong;
         ctx.stroke();
 
         // Floating Tooltip Card
@@ -1760,7 +1795,7 @@ function drawCtChart(canvasId, data, currentCoc, currentM) {
         let ty = hy - boxH - 10;
         if (ty < margins.top + 4) ty = Math.min(margins.top + chartH - boxH - 4, hy + 12);
 
-        ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.94)' : 'rgba(255, 255, 255, 0.96)';
+        ctx.fillStyle = ct.tooltipBg;
         ctx.strokeStyle = '#06b6d4';
         ctx.lineWidth = 1.4;
         ctx.beginPath();
@@ -1775,10 +1810,10 @@ function drawCtChart(canvasId, data, currentCoc, currentM) {
         ctx.fillText(line1, tx + 11, ty + 8);
 
         ctx.font = '600 11px Inter, sans-serif';
-        ctx.fillStyle = isDark ? '#f8fafc' : '#1e293b';
+        ctx.fillStyle = ct.tooltipText;
         ctx.fillText(line2, tx + 11, ty + 26);
         ctx.fillText(line3, tx + 11, ty + 43);
-        ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
+        ctx.fillStyle = ct.textMuted;
         ctx.fillText(line4, tx + 11, ty + 60);
     } else {
         // Default Callout Pill anchored in clean upper-right space above the decaying curve with leader line
@@ -1804,7 +1839,7 @@ function drawCtChart(canvasId, data, currentCoc, currentM) {
             ctx.restore();
         }
 
-        ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.92)' : 'rgba(255, 255, 255, 0.96)';
+        ctx.fillStyle = ct.tooltipBg;
         ctx.strokeStyle = isDark ? '#818cf8' : '#4f46e5';
         ctx.lineWidth = 1.2;
         ctx.beginPath();
@@ -1842,9 +1877,9 @@ function drawRoiChart(canvasId, cA, cB, oA, oB, curr) {
     const ctx = canvas.getContext('2d');
     ctx.save();
     ctx.scale(dpr, dpr);
-    ctx.clearRect(0, 0, width, height);
+    const ct = beginThemedChart(ctx, width, height);
 
-    const isDark = document.documentElement.classList.contains('dark');
+    const isDark = ct.isDark;
     const margins = { top: 42, bottom: 34, left: 76, right: 26 };
     const chartW = width - margins.left - margins.right;
     const chartH = height - margins.top - margins.bottom;
@@ -1891,12 +1926,12 @@ function drawRoiChart(canvasId, cA, cB, oA, oB, curr) {
 
     // Grid
     ctx.beginPath();
-    ctx.strokeStyle = isDark ? 'rgba(51, 65, 85, 0.6)' : 'rgba(226, 232, 240, 0.9)';
+    ctx.strokeStyle = ct.grid;
     ctx.lineWidth = 1;
     for (let i = 0; i <= years; i++) {
         const x = getX(i);
         ctx.moveTo(x, margins.top); ctx.lineTo(x, height - margins.bottom);
-        ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
+        ctx.fillStyle = ct.textMuted;
         ctx.textAlign = 'center'; ctx.textBaseline = 'top';
         ctx.font = '600 10.5px Inter, sans-serif';
         ctx.fillText(`Yr ${i}`, x, height - margins.bottom + 8);
@@ -1930,7 +1965,7 @@ function drawRoiChart(canvasId, cA, cB, oA, oB, curr) {
     ctx.beginPath();
     ctx.moveTo(getX(0), getY(cA));
     ctx.lineTo(getX(years), getY(cA + oA * years));
-    ctx.strokeStyle = isDark ? '#94a3b8' : '#64748b';
+    ctx.strokeStyle = ct.textMuted;
     ctx.lineWidth = 3;
     ctx.stroke();
 
@@ -1945,7 +1980,7 @@ function drawRoiChart(canvasId, cA, cB, oA, oB, curr) {
     for (let i = 0; i <= years; i++) {
         ctx.beginPath();
         ctx.arc(getX(i), getY(cA + oA * i), 3, 0, 2 * Math.PI);
-        ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
+        ctx.fillStyle = ct.textMuted;
         ctx.fill();
 
         ctx.beginPath();
@@ -1972,14 +2007,14 @@ function drawRoiChart(canvasId, cA, cB, oA, oB, curr) {
         ctx.fillStyle = '#10b981';
         ctx.fill();
         ctx.lineWidth = 2;
-        ctx.strokeStyle = isDark ? '#0f172a' : '#ffffff';
+        ctx.strokeStyle = ct.bg;
         ctx.stroke();
     }
 
     // Legend
     ctx.font = 'bold 11px Inter, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillStyle = isDark ? '#94a3b8' : '#475569';
+    ctx.fillStyle = ct.textMuted;
     ctx.fillText('● Chiller A (Baseline)', margins.left + 8, margins.top - 14);
     ctx.fillStyle = '#ef4444';
     ctx.fillText('● Chiller B (Proposed)', margins.left + 150, margins.top - 14);
@@ -1996,7 +2031,7 @@ function drawRoiChart(canvasId, cA, cB, oA, oB, curr) {
 
         ctx.save();
         ctx.setLineDash([4, 4]);
-        ctx.strokeStyle = isDark ? '#e2e8f0' : '#334155';
+        ctx.strokeStyle = ct.textStrong;
         ctx.lineWidth = 1.2;
         ctx.beginPath();
         ctx.moveTo(hx, margins.top);
@@ -2004,13 +2039,13 @@ function drawRoiChart(canvasId, cA, cB, oA, oB, curr) {
         ctx.stroke();
         ctx.restore();
 
-        [[hx, hyA, isDark ? '#94a3b8' : '#475569'], [hx, hyB, '#ef4444']].forEach(([px, py, col]) => {
+        [[hx, hyA, ct.textMuted], [hx, hyB, '#ef4444']].forEach(([px, py, col]) => {
             ctx.beginPath();
             ctx.arc(px, py, 5.5, 0, 2 * Math.PI);
             ctx.fillStyle = col;
             ctx.fill();
             ctx.lineWidth = 2;
-            ctx.strokeStyle = isDark ? '#0f172a' : '#ffffff';
+            ctx.strokeStyle = ct.bg;
             ctx.stroke();
         });
 
@@ -2028,7 +2063,7 @@ function drawRoiChart(canvasId, cA, cB, oA, oB, curr) {
         if (tx + bw > width - margins.right) tx = hx - bw - 14;
         const ty = Math.max(margins.top + 6, Math.min(hyA, hyB) - 20);
 
-        ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.94)' : 'rgba(255, 255, 255, 0.96)';
+        ctx.fillStyle = ct.tooltipBg;
         ctx.strokeStyle = netDiff >= 0 ? '#10b981' : '#ef4444';
         ctx.lineWidth = 1.3;
         ctx.beginPath();
@@ -2039,10 +2074,10 @@ function drawRoiChart(canvasId, cA, cB, oA, oB, curr) {
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
         ctx.font = 'bold 11.5px Inter, sans-serif';
-        ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
+        ctx.fillStyle = ct.textStrong;
         ctx.fillText(l1, tx + 10, ty + 8);
         ctx.font = '600 11px Inter, sans-serif';
-        ctx.fillStyle = isDark ? '#cbd5e1' : '#475569';
+        ctx.fillStyle = ct.text;
         ctx.fillText(l2, tx + 10, ty + 25);
         ctx.fillStyle = '#ef4444';
         ctx.fillText(l3, tx + 10, ty + 41);
@@ -2073,8 +2108,8 @@ function drawWsfuChart(totalWsfu, currentGpm, activeCurve, extraPoints = null) {
     ctx.save();
     ctx.scale(dpr, dpr);
 
-    const isDark = document.documentElement.classList.contains('dark');
-    ctx.clearRect(0, 0, logicalW, logicalH);
+    const ct = beginThemedChart(ctx, logicalW, logicalH);
+    const isDark = ct.isDark;
 
     const margins = { left: 62, right: 56, top: 30, bottom: 44 };
     const w = logicalW - margins.left - margins.right;
@@ -2092,7 +2127,7 @@ function drawWsfuChart(totalWsfu, currentGpm, activeCurve, extraPoints = null) {
     const getX = (u) => margins.left + (Math.min(maxW, Math.max(0, u)) / maxW) * w;
     const getY = (g) => margins.top + h - (Math.min(maxG, Math.max(0, g)) / maxG) * h;
 
-    ctx.strokeStyle = isDark ? 'rgba(51, 65, 85, 0.55)' : 'rgba(226, 232, 240, 0.9)';
+    ctx.strokeStyle = ct.grid;
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let i = 0; i <= 5; i++) {
@@ -2109,7 +2144,7 @@ function drawWsfuChart(totalWsfu, currentGpm, activeCurve, extraPoints = null) {
     }
     ctx.stroke();
 
-    ctx.strokeStyle = isDark ? '#94a3b8' : '#334155';
+    ctx.strokeStyle = ct.text;
     ctx.lineWidth = 1.4;
     ctx.strokeRect(margins.left, margins.top, w, h);
 
@@ -2137,7 +2172,7 @@ function drawWsfuChart(totalWsfu, currentGpm, activeCurve, extraPoints = null) {
     ctx.stroke();
 
     // Axis Labels
-    ctx.fillStyle = isDark ? '#cbd5e1' : '#334155';
+    ctx.fillStyle = ct.text;
     ctx.font = '600 10.5px Inter, sans-serif';
     ctx.textAlign = 'center';
     for (let i = 0; i <= 5; i++) {
@@ -2204,21 +2239,21 @@ function drawWsfuChart(totalWsfu, currentGpm, activeCurve, extraPoints = null) {
         ctx.fillStyle = color;
         ctx.fill();
         ctx.lineWidth = 1.8;
-        ctx.strokeStyle = isDark ? '#ffffff' : '#0f172a';
+        ctx.strokeStyle = ct.textStrong;
         ctx.stroke();
 
         ctx.font = 'bold 10px Inter, sans-serif';
         const tw = ctx.measureText(label).width + 10;
         const bx = Math.max(margins.left + 4, Math.min(margins.left + w - tw - 4, px - tw / 2));
         const by = Math.max(margins.top + 24, Math.min(margins.top + h - 20, py + dy - 8));
-        ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.90)' : 'rgba(255, 255, 255, 0.92)';
+        ctx.fillStyle = ct.tooltipBg;
         ctx.strokeStyle = color;
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.roundRect(bx, by, tw, 17, 4);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
+        ctx.fillStyle = ct.textStrong;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
         ctx.fillText(label, bx + 5, by + 8.5);
@@ -2228,7 +2263,7 @@ function drawWsfuChart(totalWsfu, currentGpm, activeCurve, extraPoints = null) {
         const px = getX(totalWsfu), py = getY(currentGpm);
         ctx.save();
         ctx.setLineDash([4, 4]);
-        ctx.strokeStyle = isDark ? '#f8fafc' : '#0f172a';
+        ctx.strokeStyle = ct.textStrong;
         ctx.beginPath();
         ctx.moveTo(px, margins.top + h);
         ctx.lineTo(px, py);
@@ -2255,7 +2290,7 @@ function drawWsfuChart(totalWsfu, currentGpm, activeCurve, extraPoints = null) {
 
         ctx.save();
         ctx.setLineDash([3, 3]);
-        ctx.strokeStyle = isDark ? '#94a3b8' : '#475569';
+        ctx.strokeStyle = ct.textMuted;
         ctx.beginPath();
         ctx.moveTo(hx, margins.top);
         ctx.lineTo(hx, margins.top + h);
@@ -2279,7 +2314,7 @@ function drawWsfuChart(totalWsfu, currentGpm, activeCurve, extraPoints = null) {
         if (tx + bw > margins.left + w) tx = hx - bw - 12;
         const ty = Math.max(margins.top + 8, Math.min(margins.top + h - bh - 8, Math.min(hyA, hyB) - 18));
 
-        ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.94)' : 'rgba(255, 255, 255, 0.96)';
+        ctx.fillStyle = ct.tooltipBg;
         ctx.strokeStyle = activeCurve === 'A' ? '#ef4444' : '#06b6d4';
         ctx.lineWidth = 1.2;
         ctx.beginPath();
@@ -2290,7 +2325,7 @@ function drawWsfuChart(totalWsfu, currentGpm, activeCurve, extraPoints = null) {
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
         ctx.font = 'bold 10.5px Inter, sans-serif';
-        ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
+        ctx.fillStyle = ct.textStrong;
         ctx.fillText(t1, tx + 10, ty + 7);
         ctx.font = '600 10.5px Inter, sans-serif';
         ctx.fillStyle = '#ef4444';
@@ -2322,8 +2357,8 @@ function drawFireWaterChart(duration, volSprM3, volHoseM3, volSpM3, volMarginM3,
     ctx.save();
     ctx.scale(dpr, dpr);
 
-    const isDark = document.documentElement.classList.contains('dark');
-    ctx.clearRect(0, 0, logicalW, logicalH);
+    const ct = beginThemedChart(ctx, logicalW, logicalH);
+    const isDark = ct.isDark;
 
     const margins = { left: 64, right: 70, top: 32, bottom: 44 };
     const w = logicalW - margins.left - margins.right;
@@ -2336,7 +2371,7 @@ function drawFireWaterChart(duration, volSprM3, volHoseM3, volSpM3, volMarginM3,
     const getY = (v) => margins.top + h - (v / maxV) * h;
 
     // Gridlines
-    ctx.strokeStyle = isDark ? 'rgba(51, 65, 85, 0.6)' : 'rgba(226, 232, 240, 0.9)';
+    ctx.strokeStyle = ct.grid;
     ctx.lineWidth = 1;
     ctx.beginPath();
     const yTicks = 5;
@@ -2384,12 +2419,12 @@ function drawFireWaterChart(duration, volSprM3, volHoseM3, volSpM3, volMarginM3,
     });
 
     // Axes Frame
-    ctx.strokeStyle = isDark ? '#94a3b8' : '#334155';
+    ctx.strokeStyle = ct.text;
     ctx.lineWidth = 1.5;
     ctx.strokeRect(margins.left, margins.top, w, h);
 
     // Labels
-    ctx.fillStyle = isDark ? '#cbd5e1' : '#334155';
+    ctx.fillStyle = ct.text;
     ctx.font = '600 11px Inter, sans-serif';
     ctx.textAlign = 'center';
     for (let t = 0; t <= maxT; t += tStep) {
@@ -2418,7 +2453,7 @@ function drawFireWaterChart(duration, volSprM3, volHoseM3, volSpM3, volMarginM3,
     ctx.fillStyle = '#10b981';
     ctx.fill();
     ctx.lineWidth = 2;
-    ctx.strokeStyle = isDark ? '#ffffff' : '#0f172a';
+    ctx.strokeStyle = ct.textStrong;
     ctx.stroke();
 
     // Callout badge
@@ -2427,14 +2462,14 @@ function drawFireWaterChart(duration, volSprM3, volHoseM3, volSpM3, volMarginM3,
     const bw = ctx.measureText(badgeText).width + 16;
     const bx = endX - bw - 12;
     const by = Math.max(margins.top + 8, endY - 12);
-    ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.92)' : 'rgba(255, 255, 255, 0.95)';
+    ctx.fillStyle = ct.tooltipBg;
     ctx.strokeStyle = '#10b981';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.roundRect(bx, by, bw, 22, 5);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
+    ctx.fillStyle = ct.textStrong;
     ctx.textAlign = 'left';
     ctx.fillText(badgeText, bx + 8, by + 15);
 
@@ -2483,7 +2518,7 @@ function drawFireWaterChart(duration, volSprM3, volHoseM3, volSpM3, volMarginM3,
 
         ctx.save();
         ctx.setLineDash([4, 4]);
-        ctx.strokeStyle = isDark ? '#f8fafc' : '#0f172a';
+        ctx.strokeStyle = ct.textStrong;
         ctx.beginPath();
         ctx.moveTo(hx, margins.top);
         ctx.lineTo(hx, margins.top + h);
@@ -2505,7 +2540,7 @@ function drawFireWaterChart(duration, volSprM3, volHoseM3, volSpM3, volMarginM3,
         if (tx + bw > margins.left + w) tx = hx - bw - 12;
         const ty = Math.max(margins.top + 28, hy - 30);
 
-        ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.94)' : 'rgba(255, 255, 255, 0.96)';
+        ctx.fillStyle = ct.tooltipBg;
         ctx.strokeStyle = '#10b981';
         ctx.lineWidth = 1.2;
         ctx.beginPath();
@@ -2515,11 +2550,11 @@ function drawFireWaterChart(duration, volSprM3, volHoseM3, volSpM3, volMarginM3,
 
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
-        ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
+        ctx.fillStyle = ct.textStrong;
         ctx.fillText(l1, tx + 9, ty + 6);
         ctx.fillStyle = '#10b981';
         ctx.fillText(l2, tx + 9, ty + 22);
-        ctx.fillStyle = isDark ? '#94a3b8' : '#475569';
+        ctx.fillStyle = ct.textMuted;
         ctx.fillText(l3, tx + 9, ty + 37);
     }
 
@@ -2541,11 +2576,12 @@ function drawPueChart(canvasId, curvePoints, activePoint) {
     }
 
     const ctx = canvas.getContext('2d');
-    const isDark = document.documentElement.classList.contains('dark');
+    let ct;
 
     ctx.save();
     ctx.scale(dpr, dpr);
-    ctx.clearRect(0, 0, logicalW, logicalH);
+    ct = beginThemedChart(ctx, logicalW, logicalH);
+    const isDark = ct.isDark;
 
     const margins = { top: 34, right: 64, bottom: 48, left: 68 };
     const w = logicalW - margins.left - margins.right;
@@ -2583,10 +2619,10 @@ function drawPueChart(canvasId, curvePoints, activePoint) {
     });
 
     // 2. Gridlines & Axes
-    ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.16)' : 'rgba(148, 163, 184, 0.28)';
+    ctx.strokeStyle = ct.grid;
     ctx.lineWidth = 1;
     ctx.font = '600 11px Inter, sans-serif';
-    ctx.fillStyle = isDark ? '#94a3b8' : '#475569';
+    ctx.fillStyle = ct.textMuted;
 
     const yStep = (maxY - minY) > 1.2 ? 0.20 : 0.10;
     for (let yVal = minY; yVal <= maxY + 0.001; yVal += yStep) {
@@ -2618,7 +2654,7 @@ function drawPueChart(canvasId, curvePoints, activePoint) {
 
     // Axis Titles
     ctx.font = 'bold 12px Inter, sans-serif';
-    ctx.fillStyle = isDark ? '#e2e8f0' : '#1e293b';
+    ctx.fillStyle = ct.textStrong;
     ctx.textAlign = 'center';
     ctx.fillText('IT Equipment Load Factor (%)', margins.left + w / 2, margins.top + h + 38);
 
@@ -2684,7 +2720,7 @@ function drawPueChart(canvasId, curvePoints, activePoint) {
 
         ctx.save();
         ctx.setLineDash([4, 4]);
-        ctx.strokeStyle = isDark ? '#f8fafc' : '#0f172a';
+        ctx.strokeStyle = ct.textStrong;
         ctx.lineWidth = 1.2;
         ctx.beginPath();
         ctx.moveTo(ax, margins.top + h);
@@ -2703,7 +2739,7 @@ function drawPueChart(canvasId, curvePoints, activePoint) {
         ctx.fillStyle = '#8b5cf6';
         ctx.fill();
         ctx.lineWidth = 2;
-        ctx.strokeStyle = isDark ? '#ffffff' : '#0f172a';
+        ctx.strokeStyle = ct.textStrong;
         ctx.stroke();
 
         const callout = `Operating Point: ${activePoint.lfPct.toFixed(0)}% Load → PUE ${activePoint.pue.toFixed(2)} (pPUE ${activePoint.pPUE.toFixed(2)})`;
@@ -2714,7 +2750,7 @@ function drawPueChart(canvasId, curvePoints, activePoint) {
         cx = Math.max(margins.left + 6, Math.min(margins.left + w - cw - 6, cx));
         const cy = Math.max(margins.top + 8, ay - 28);
 
-        ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.94)' : 'rgba(255, 255, 255, 0.96)';
+        ctx.fillStyle = ct.tooltipBg;
         ctx.strokeStyle = '#8b5cf6';
         ctx.lineWidth = 1.2;
         ctx.beginPath();
@@ -2722,7 +2758,7 @@ function drawPueChart(canvasId, curvePoints, activePoint) {
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
+        ctx.fillStyle = ct.textStrong;
         ctx.textAlign = 'left';
         ctx.fillText(callout, cx + 8, cy + 15);
     }
@@ -2805,7 +2841,7 @@ function drawPueChart(canvasId, curvePoints, activePoint) {
             if (bx + bw > margins.left + w) bx = hx - bw - 12;
             const by = Math.max(margins.top + 6, Math.min(margins.top + h - bh - 6, hy - 28));
 
-            ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.95)' : 'rgba(255, 255, 255, 0.97)';
+            ctx.fillStyle = ct.tooltipBg;
             ctx.strokeStyle = '#38bdf8';
             ctx.lineWidth = 1.2;
             ctx.beginPath();
@@ -2815,11 +2851,11 @@ function drawPueChart(canvasId, curvePoints, activePoint) {
 
             ctx.textAlign = 'left';
             ctx.textBaseline = 'top';
-            ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
+            ctx.fillStyle = ct.textStrong;
             ctx.fillText(t1, bx + 9, by + 6);
             ctx.fillStyle = '#8b5cf6';
             ctx.fillText(t2, bx + 9, by + 22);
-            ctx.fillStyle = isDark ? '#94a3b8' : '#475569';
+            ctx.fillStyle = ct.textMuted;
             ctx.fillText(t3, bx + 9, by + 37);
         }
     }
@@ -2842,11 +2878,12 @@ function drawWueChart(canvasId, curvePoints, activePoint) {
     }
 
     const ctx = canvas.getContext('2d');
-    const isDark = document.documentElement.classList.contains('dark');
+    let ct;
 
     ctx.save();
     ctx.scale(dpr, dpr);
-    ctx.clearRect(0, 0, logicalW, logicalH);
+    ct = beginThemedChart(ctx, logicalW, logicalH);
+    const isDark = ct.isDark;
 
     const margins = { top: 34, right: 68, bottom: 48, left: 68 };
     const w = logicalW - margins.left - margins.right;
@@ -2888,7 +2925,7 @@ function drawWueChart(canvasId, curvePoints, activePoint) {
     });
 
     // 2. Gridlines & Dual Axes (Left: Site WUE, Right: Est. PUE)
-    ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.16)' : 'rgba(148, 163, 184, 0.28)';
+    ctx.strokeStyle = ct.grid;
     ctx.lineWidth = 1;
     ctx.font = '600 11px Inter, sans-serif';
 
@@ -2913,7 +2950,7 @@ function drawWueChart(canvasId, curvePoints, activePoint) {
         ctx.fillText(pueVal.toFixed(2), margins.left + w + 8, py + 4);
     }
 
-    ctx.fillStyle = isDark ? '#94a3b8' : '#475569';
+    ctx.fillStyle = ct.textMuted;
     for (let xVal = 0; xVal <= 100; xVal += 10) {
         const px = getX(xVal);
         ctx.beginPath();
@@ -2927,7 +2964,7 @@ function drawWueChart(canvasId, curvePoints, activePoint) {
 
     // Axis Titles
     ctx.font = 'bold 12px Inter, sans-serif';
-    ctx.fillStyle = isDark ? '#e2e8f0' : '#1e293b';
+    ctx.fillStyle = ct.textStrong;
     ctx.textAlign = 'center';
     ctx.fillText('Water-Cooled Share of Room Load (% — Remainder is Air-Cooled)', margins.left + w / 2, margins.top + h + 38);
 
@@ -2996,7 +3033,7 @@ function drawWueChart(canvasId, curvePoints, activePoint) {
 
         ctx.save();
         ctx.setLineDash([4, 4]);
-        ctx.strokeStyle = isDark ? '#f8fafc' : '#0f172a';
+        ctx.strokeStyle = ct.textStrong;
         ctx.lineWidth = 1.2;
         ctx.beginPath();
         ctx.moveTo(ax, margins.top + h);
@@ -3010,7 +3047,7 @@ function drawWueChart(canvasId, curvePoints, activePoint) {
         ctx.fillStyle = '#8b5cf6';
         ctx.fill();
         ctx.lineWidth = 1.8;
-        ctx.strokeStyle = isDark ? '#ffffff' : '#0f172a';
+        ctx.strokeStyle = ct.textStrong;
         ctx.stroke();
 
         // WUE active glow + dot
@@ -3024,7 +3061,7 @@ function drawWueChart(canvasId, curvePoints, activePoint) {
         ctx.fillStyle = '#0ea5e9';
         ctx.fill();
         ctx.lineWidth = 2;
-        ctx.strokeStyle = isDark ? '#ffffff' : '#0f172a';
+        ctx.strokeStyle = ct.textStrong;
         ctx.stroke();
 
         const callout = `Active: WUE ${activePoint.wueSite.toFixed(2)} L/kWh • PUE ${activePoint.pueEst.toFixed(2)} (${activePoint.totalM3h.toFixed(2)} m³/h)`;
@@ -3035,7 +3072,7 @@ function drawWueChart(canvasId, curvePoints, activePoint) {
         cx = Math.max(margins.left + 6, Math.min(margins.left + w - cw - 6, cx));
         const cy = Math.max(margins.top + 8, Math.min(margins.top + h - 28, ayWue - 28));
 
-        ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.94)' : 'rgba(255, 255, 255, 0.96)';
+        ctx.fillStyle = ct.tooltipBg;
         ctx.strokeStyle = '#0ea5e9';
         ctx.lineWidth = 1.2;
         ctx.beginPath();
@@ -3043,7 +3080,7 @@ function drawWueChart(canvasId, curvePoints, activePoint) {
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
+        ctx.fillStyle = ct.textStrong;
         ctx.textAlign = 'left';
         ctx.fillText(callout, cx + 8, cy + 15);
     }
@@ -3126,7 +3163,7 @@ function drawWueChart(canvasId, curvePoints, activePoint) {
             if (bx + bw > margins.left + w) bx = hx - bw - 12;
             const by = Math.max(margins.top + 6, Math.min(margins.top + h - bh - 6, hy - 28));
 
-            ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.95)' : 'rgba(255, 255, 255, 0.97)';
+            ctx.fillStyle = ct.tooltipBg;
             ctx.strokeStyle = '#38bdf8';
             ctx.lineWidth = 1.2;
             ctx.beginPath();
@@ -3136,11 +3173,11 @@ function drawWueChart(canvasId, curvePoints, activePoint) {
 
             ctx.textAlign = 'left';
             ctx.textBaseline = 'top';
-            ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
+            ctx.fillStyle = ct.textStrong;
             ctx.fillText(t1, bx + 9, by + 6);
             ctx.fillStyle = '#0ea5e9';
             ctx.fillText(t2, bx + 9, by + 22);
-            ctx.fillStyle = isDark ? '#94a3b8' : '#475569';
+            ctx.fillStyle = ct.textMuted;
             ctx.fillText(t3, bx + 9, by + 37);
         }
     }
@@ -3165,9 +3202,9 @@ function drawFirePumpCurve(canvasId, res) {
     const ctx = canvas.getContext('2d');
     ctx.save();
     ctx.scale(dpr, dpr);
-    ctx.clearRect(0, 0, width, height);
+    const ct = beginThemedChart(ctx, width, height);
 
-    const isDark = document.documentElement.classList.contains('dark');
+    const isDark = ct.isDark;
     const margins = { left: 66, right: 24, top: 28, bottom: 48 };
     const w = width - margins.left - margins.right;
     const h = height - margins.top - margins.bottom;
@@ -3200,7 +3237,7 @@ function drawFirePumpCurve(canvasId, res) {
     const sysHeadAt = (q) => pStatic + kSys * Math.pow(Math.max(0, q), 1.85);
 
     // 1. Gridlines
-    ctx.strokeStyle = isDark ? 'rgba(51, 65, 85, 0.55)' : 'rgba(226, 232, 240, 0.9)';
+    ctx.strokeStyle = ct.grid;
     ctx.lineWidth = 1;
     ctx.beginPath();
     const yTicks = 5;
@@ -3209,7 +3246,7 @@ function drawFirePumpCurve(canvasId, res) {
         const py = getY(pv);
         ctx.moveTo(margins.left, py);
         ctx.lineTo(margins.left + w, py);
-        ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
+        ctx.fillStyle = ct.textMuted;
         ctx.font = '600 10.5px Inter, sans-serif';
         ctx.textAlign = 'right';
         ctx.textBaseline = 'middle';
@@ -3221,7 +3258,7 @@ function drawFirePumpCurve(canvasId, res) {
         const px = getX(qv);
         ctx.moveTo(px, margins.top);
         ctx.lineTo(px, margins.top + h);
-        ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
+        ctx.fillStyle = ct.textMuted;
         ctx.font = '600 10.5px Inter, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
@@ -3229,12 +3266,12 @@ function drawFirePumpCurve(canvasId, res) {
     }
     ctx.stroke();
 
-    ctx.strokeStyle = isDark ? '#64748b' : '#475569';
+    ctx.strokeStyle = ct.textMuted;
     ctx.lineWidth = 1.2;
     ctx.strokeRect(margins.left, margins.top, w, h);
 
     // Axis titles
-    ctx.fillStyle = isDark ? '#cbd5e1' : '#334155';
+    ctx.fillStyle = ct.text;
     ctx.font = 'bold 11px Inter, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('Flow Rate (US GPM)', margins.left + w / 2, margins.top + h + 27);
@@ -3294,11 +3331,11 @@ function drawFirePumpCurve(canvasId, res) {
         ctx.fillStyle = color;
         ctx.fill();
         ctx.lineWidth = 1.8;
-        ctx.strokeStyle = isDark ? '#ffffff' : '#0f172a';
+        ctx.strokeStyle = ct.textStrong;
         ctx.stroke();
 
         ctx.font = 'bold 10px Inter, sans-serif';
-        ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
+        ctx.fillStyle = ct.textStrong;
         ctx.textAlign = alignRight ? 'right' : 'left';
         ctx.textBaseline = 'bottom';
         ctx.fillText(label, Math.max(margins.left + 6, Math.min(margins.left + w - 6, x + (alignRight ? -8 : 8))), Math.max(margins.top + 14, y - 6));
@@ -3354,7 +3391,7 @@ function drawFirePumpCurve(canvasId, res) {
 
         ctx.save();
         ctx.setLineDash([3, 3]);
-        ctx.strokeStyle = isDark ? '#94a3b8' : '#475569';
+        ctx.strokeStyle = ct.textMuted;
         ctx.beginPath();
         ctx.moveTo(hx, margins.top);
         ctx.lineTo(hx, margins.top + h);
@@ -3370,7 +3407,7 @@ function drawFirePumpCurve(canvasId, res) {
         if (bx + bw > margins.left + w) bx = hx - bw - 10;
         const by = Math.max(margins.top + 6, Math.min(margins.top + h - bh - 6, hy - 20));
 
-        ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.94)' : 'rgba(255, 255, 255, 0.96)';
+        ctx.fillStyle = ct.tooltipBg;
         ctx.strokeStyle = '#ef4444';
         ctx.lineWidth = 1.2;
         ctx.beginPath();
@@ -3380,7 +3417,7 @@ function drawFirePumpCurve(canvasId, res) {
 
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
-        ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
+        ctx.fillStyle = ct.textStrong;
         ctx.fillText(line1, bx + 8, by + 5);
         ctx.fillStyle = '#ef4444';
         ctx.fillText(line2, bx + 8, by + 20);
@@ -3406,9 +3443,9 @@ function drawOpenChannelChart(canvasId, res) {
     const ctx = canvas.getContext('2d');
     ctx.save();
     ctx.scale(dpr, dpr);
-    ctx.clearRect(0, 0, width, height);
+    const ct = beginThemedChart(ctx, width, height);
 
-    const isDark = document.documentElement.classList.contains('dark');
+    const isDark = ct.isDark;
     const margins = { left: 66, right: 60, top: 30, bottom: 48 };
     const w = width - margins.left - margins.right;
     const h = height - margins.top - margins.bottom;
@@ -3445,7 +3482,7 @@ function drawOpenChannelChart(canvasId, res) {
     const getYV = (v) => margins.top + h - (Math.min(maxV, Math.max(0, v)) / maxV) * h;
 
     // 1. Gridlines
-    ctx.strokeStyle = isDark ? 'rgba(51, 65, 85, 0.55)' : 'rgba(226, 232, 240, 0.9)';
+    ctx.strokeStyle = ct.grid;
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let i = 0; i <= 5; i++) {
@@ -3469,7 +3506,7 @@ function drawOpenChannelChart(canvasId, res) {
         const px = getX(pct);
         ctx.moveTo(px, margins.top);
         ctx.lineTo(px, margins.top + h);
-        ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
+        ctx.fillStyle = ct.textMuted;
         ctx.font = '600 10.5px Inter, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
@@ -3477,13 +3514,13 @@ function drawOpenChannelChart(canvasId, res) {
     }
     ctx.stroke();
 
-    ctx.strokeStyle = isDark ? '#64748b' : '#475569';
+    ctx.strokeStyle = ct.textMuted;
     ctx.lineWidth = 1.2;
     ctx.strokeRect(margins.left, margins.top, w, h);
 
     // Axis Titles
     ctx.font = 'bold 11px Inter, sans-serif';
-    ctx.fillStyle = isDark ? '#cbd5e1' : '#334155';
+    ctx.fillStyle = ct.text;
     ctx.textAlign = 'center';
     ctx.fillText('Water Fill Depth Ratio (y / H %)', margins.left + w / 2, margins.top + h + 27);
 
@@ -3572,7 +3609,7 @@ function drawOpenChannelChart(canvasId, res) {
     ctx.fillStyle = '#0ea5e9';
     ctx.fill();
     ctx.lineWidth = 2;
-    ctx.strokeStyle = isDark ? '#ffffff' : '#0f172a';
+    ctx.strokeStyle = ct.textStrong;
     ctx.stroke();
 
     // Active Callout Pill (clamped safely inside plot bounds)
@@ -3581,14 +3618,14 @@ function drawOpenChannelChart(canvasId, res) {
     const aw = ctx.measureText(activeTxt).width + 14;
     const axBox = Math.max(margins.left + 6, Math.min(margins.left + w - aw - 6, ax - aw / 2));
     const ayBox = margins.top + h - 28;
-    ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.92)' : 'rgba(255, 255, 255, 0.95)';
+    ctx.fillStyle = ct.tooltipBg;
     ctx.strokeStyle = '#0ea5e9';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.roundRect(axBox, ayBox, aw, 22, 5);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
+    ctx.fillStyle = ct.textStrong;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(activeTxt, axBox + 7, ayBox + 11);
@@ -3632,7 +3669,7 @@ function drawOpenChannelChart(canvasId, res) {
             const hy = getYQ(nearest.q);
             ctx.save();
             ctx.setLineDash([3, 3]);
-            ctx.strokeStyle = isDark ? '#94a3b8' : '#475569';
+            ctx.strokeStyle = ct.textMuted;
             ctx.beginPath();
             ctx.moveTo(hx, margins.top);
             ctx.lineTo(hx, margins.top + h);
@@ -3647,7 +3684,7 @@ function drawOpenChannelChart(canvasId, res) {
             let bx = hx + 10;
             if (bx + bw > margins.left + w) bx = hx - bw - 10;
             const by = Math.max(margins.top + 6, Math.min(margins.top + h - bh - 34, hy - 20));
-            ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.94)' : 'rgba(255, 255, 255, 0.96)';
+            ctx.fillStyle = ct.tooltipBg;
             ctx.strokeStyle = '#0ea5e9';
             ctx.lineWidth = 1.2;
             ctx.beginPath();
@@ -3656,7 +3693,7 @@ function drawOpenChannelChart(canvasId, res) {
             ctx.stroke();
             ctx.textAlign = 'left';
             ctx.textBaseline = 'top';
-            ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
+            ctx.fillStyle = ct.textStrong;
             ctx.fillText(t1, bx + 8, by + 5);
             ctx.fillStyle = '#0ea5e9';
             ctx.fillText(t2, bx + 8, by + 20);

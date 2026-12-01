@@ -5,6 +5,7 @@
 
 window.addEventListener('load', () => {
     try {
+        if (window.MagicTheme && typeof window.MagicTheme.init === 'function') window.MagicTheme.init();
         if (typeof updateThemeIcon === 'function') updateThemeIcon();
         if (typeof updateStatusBar === 'function') updateStatusBar();
         if (typeof populateCategories === 'function') populateCategories();

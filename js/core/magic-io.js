@@ -171,7 +171,7 @@
         exportProjectJSON() {
             const domInputs = {};
             document.querySelectorAll('input[id], select[id]').forEach(el => {
-                if (el.id.startsWith('gs_') || el.id.startsWith('loc_')) return;
+                if (el.id.startsWith('gs_') || el.id.startsWith('loc_') || el.id.startsWith('theme_') || el.id.startsWith('gsp_theme_')) return;
                 domInputs[el.id] = el.type === 'checkbox' ? el.checked : el.value;
             });
 
@@ -179,6 +179,7 @@
                 app: "M.A.G.I.C. Engineering Tools Suite",
                 version: "3.0.0",
                 exportedAt: new Date().toISOString(),
+                themeProfile: window.MagicTheme && typeof window.MagicTheme.exportProfile === 'function' ? window.MagicTheme.exportProfile() : null,
                 settings: window.MagicSettings ? window.MagicSettings.exportSettings() : {},
                 equipmentSchedule: window.MagicEquipment ? window.MagicEquipment.exportData() : [],
                 ssotStore: window.MagicStore ? window.MagicStore.exportState() : {},
@@ -226,12 +227,15 @@
                     if (data.settings && typeof data.settings === 'object' && window.MagicSettings) {
                         window.MagicSettings.importSettings(data.settings);
                     }
+                    if (data.themeProfile && typeof data.themeProfile === 'object' && window.MagicTheme && typeof window.MagicTheme.importProfile === 'function') {
+                        window.MagicTheme.importProfile(data.themeProfile);
+                    }
                     if (data.ssotStore && typeof data.ssotStore === 'object' && window.MagicStore) {
                         window.MagicStore.importState(data.ssotStore);
                     }
                     if (data.domInputs && typeof data.domInputs === 'object') {
                         Object.keys(data.domInputs).forEach(id => {
-                            if (!/^[A-Za-z0-9_-]+$/.test(id) || id.startsWith('gs_') || id.startsWith('loc_')) return;
+                            if (!/^[A-Za-z0-9_-]+$/.test(id) || id.startsWith('gs_') || id.startsWith('loc_') || id.startsWith('theme_') || id.startsWith('gsp_theme_')) return;
                             const el = document.getElementById(id);
                             if (!el || (el.tagName !== 'INPUT' && el.tagName !== 'SELECT' && el.tagName !== 'TEXTAREA')) return;
                             if (el.type === 'checkbox') el.checked = Boolean(data.domInputs[id]);
