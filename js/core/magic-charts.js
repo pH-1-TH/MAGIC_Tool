@@ -907,7 +907,7 @@ function drawChart(canvasId, points, lines, boundary = null) {
 
 
 
-function drawLogLogNomogram(canvasId, inputFlow, flowUnit, Q_m3s, D_m, rho, mu, epsilon, maxFric, maxVel, isPipe) {
+function drawLogLogNomogram(canvasId, inputFlow, flowUnit, Q_m3s, D_m, rho, mu, epsilon, maxFric, maxVel, isPipe, opts = null) {
     const canvas = document.getElementById(canvasId);
     if (!isCanvasVisible(canvas)) return;
     bindCanvasTouchBridge(canvas);
@@ -975,20 +975,42 @@ function drawLogLogNomogram(canvasId, inputFlow, flowUnit, Q_m3s, D_m, rho, mu, 
     const getX = (q) => margins.left + ((Math.log10(q) - pStartQ) / (pEndQ - pStartQ)) * chartW;
     const getY = (f) => height - margins.bottom - ((Math.log10(f) - pStartF) / (pEndF - pStartF)) * chartH;
 
-    // Standard commercial sizes (mm)
-    const stdSizesMm = isPipe
-        ? [15, 20, 25, 32, 40, 50, 65, 80, 100, 125, 150, 200, 250, 300, 350, 400, 500, 600]
-        : [80, 100, 125, 150, 200, 250, 315, 355, 400, 450, 500, 560, 630, 710, 800, 900, 1000, 1250, 1600];
+    // Standard commercial sizes (Pipe uses real Schedule 40 ID from PIPE_SCHEDULE_LIST; Duct uses mm)
+    const stdCatalog = isPipe
+        ? ((typeof PIPE_SCHEDULE_LIST !== 'undefined' && Array.isArray(PIPE_SCHEDULE_LIST))
+            ? PIPE_SCHEDULE_LIST.map(p => ({
+                dn: p.dn,
+                id_mm: p.id_mm,
+                label: sys === 'IP' ? p.inch : `DN${p.dn}`
+            }))
+            : [
+                { dn: 15, id_mm: 15.8 }, { dn: 20, id_mm: 20.9 }, { dn: 25, id_mm: 26.6 },
+                { dn: 32, id_mm: 35.1 }, { dn: 40, id_mm: 40.9 }, { dn: 50, id_mm: 52.5 },
+                { dn: 65, id_mm: 62.7 }, { dn: 80, id_mm: 77.9 }, { dn: 100, id_mm: 102.3 },
+                { dn: 125, id_mm: 128.2 }, { dn: 150, id_mm: 154.1 }, { dn: 200, id_mm: 202.7 },
+                { dn: 250, id_mm: 254.5 }, { dn: 300, id_mm: 303.2 }, { dn: 350, id_mm: 333.4 },
+                { dn: 400, id_mm: 381.0 }, { dn: 500, id_mm: 477.8 }, { dn: 600, id_mm: 574.6 }
+            ].map(p => ({ dn: p.dn, id_mm: p.id_mm, label: sys === 'IP' ? `${(p.id_mm / 25.4).toFixed(1)}"` : `DN${p.dn}` })))
+        : [80, 100, 125, 150, 200, 250, 315, 355, 400, 450, 500, 560, 630, 710, 800, 900, 1000, 1250, 1600]
+            .map(d => ({ dn: d, id_mm: d, label: sys === 'IP' ? `Ø${Math.round(d / 25.4)}"` : `Ø${d}` }));
 
-    const exactD_mm = plotD * 1000;
-    const recStdMm = stdSizesMm.find(s => s >= exactD_mm - 0.1) || stdSizesMm[stdSizesMm.length - 1];
-    const recStdD_m = recStdMm / 1000;
+    const exactReqD_m = (opts && opts.exactD_m > 0) ? opts.exactD_m : plotD;
+    const exactD_mm = exactReqD_m * 1000;
+    const activeStdItem = (isPipe && opts && opts.activePipe)
+        ? (stdCatalog.find(s => s.dn === opts.activePipe.dn) || { dn: opts.activePipe.dn, id_mm: opts.activePipe.id_mm, label: `DN${opts.activePipe.dn}` })
+        : (stdCatalog.find(s => s.id_mm >= exactD_mm - 0.1) || stdCatalog[stdCatalog.length - 1]);
+    const autoRecItem = (isPipe && opts && opts.autoPipe)
+        ? (stdCatalog.find(s => s.dn === opts.autoPipe.dn) || activeStdItem)
+        : activeStdItem;
+    const isManualPipe = Boolean(isPipe && opts && opts.isManualPipe);
+    const recStdMm = isPipe ? autoRecItem.dn : activeStdItem.dn;
+    const recStdD_m = (isPipe ? autoRecItem.id_mm : activeStdItem.id_mm) / 1000;
 
     window._nomogramStates[canvasId] = {
         ...prevSt,
         margins, pStartQ, pEndQ, pStartF, pEndF,
         flowToM3s, f_conv, v_conv, f_label, v_label, flowUnit,
-        rho, mu, epsilon, isPipe, sys, stdSizesMm,
+        rho, mu, epsilon, isPipe, sys, stdCatalog,
         opX: getX(plotFlow), opY: getY(displayF)
     };
 
@@ -1153,46 +1175,167 @@ function drawLogLogNomogram(canvasId, inputFlow, flowUnit, Q_m3s, D_m, rho, mu, 
     ctx.rect(margins.left, margins.top, chartW, chartH);
     ctx.clip();
 
+    // Helper: Draw segmented polyline separating Turbulent (Re >= 4000) vs Transition/Laminar (Re < 4000)
+    const drawRegimeCurve = (pts, strokeTurb, strokeLam, lw, turbDash = []) => {
+        if (!pts || pts.length < 2) return;
+        let run = [pts[0]];
+        const flushRun = (segPts, isTurb) => {
+            if (segPts.length < 2) return;
+            ctx.beginPath();
+            ctx.moveTo(segPts[0].x, segPts[0].y);
+            for (let k = 1; k < segPts.length; k++) ctx.lineTo(segPts[k].x, segPts[k].y);
+            ctx.strokeStyle = isTurb ? strokeTurb : strokeLam;
+            ctx.lineWidth = lw;
+            ctx.setLineDash(isTurb ? turbDash : [3, 3]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+        };
+        for (let i = 1; i < pts.length; i++) {
+            const prevTurb = pts[i - 1].re >= 4000;
+            const currTurb = pts[i].re >= 4000;
+            run.push(pts[i]);
+            if (currTurb !== prevTurb) {
+                flushRun(run, prevTurb);
+                run = [pts[i]];
+            }
+        }
+        flushRun(run, run[0].re >= 4000);
+    };
+
+    // Helper: Local tangent angle & clean pill label along a visible curve segment
+    const drawCurvePillLabel = (vis, lpIdx, text, color, font, offsetY = -3) => {
+        if (!vis || vis.length < 2) return;
+        const lp = vis[lpIdx];
+        const i1 = Math.max(0, lpIdx - 2);
+        const i2 = Math.min(vis.length - 1, lpIdx + 2);
+        let angle = Math.atan2(vis[i2].y - vis[i1].y, vis[i2].x - vis[i1].x);
+        if (angle > Math.PI / 2) angle -= Math.PI;
+        if (angle < -Math.PI / 2) angle += Math.PI;
+
+        ctx.save();
+        ctx.translate(lp.x, lp.y);
+        ctx.rotate(angle);
+        ctx.font = font;
+        const tw = ctx.measureText(text).width + 8;
+        ctx.fillStyle = ct.bg;
+        ctx.fillRect(-tw / 2, offsetY - 11, tw, 12);
+        ctx.fillStyle = color;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText(text, 0, offsetY);
+        ctx.restore();
+    };
+
+    const yMaxFric = getY(displayMaxFric);
+
+    // 1.5 Laminar / Transitional Zone Shading (Re < 4000 boundary)
+    if (rho > 0 && mu > 0) {
+        const critPts = [];
+        for (let i = 0; i <= 60; i++) {
+            const q_in = qMin * Math.pow(qMax / qMin, i / 60);
+            const q_si = q_in * flowToM3s;
+            const d_crit = (4 * rho * q_si) / (Math.PI * mu * 4000);
+            if (d_crit > 0) {
+                const f_crit = calcFlowProps(q_si, d_crit, rho, mu, epsilon).F * f_conv;
+                if (f_crit > 0) critPts.push({ x: getX(q_in), y: getY(f_crit) });
+            }
+        }
+        if (critPts.length >= 2) {
+            const plotBot = height - margins.bottom;
+            const plotTop = margins.top;
+            const anyBelowTop = critPts.some(p => p.y > plotTop);
+            const allAboveTop = critPts.every(p => p.y <= plotTop);
+
+            if (allAboveTop) {
+                ctx.fillStyle = isDark ? 'rgba(245, 158, 11, 0.05)' : 'rgba(245, 158, 11, 0.06)';
+                ctx.fillRect(margins.left, plotTop, chartW, chartH);
+                ctx.font = '600 10px Inter, sans-serif';
+                ctx.fillStyle = isDark ? 'rgba(251, 191, 36, 0.78)' : 'rgba(180, 83, 9, 0.85)';
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'bottom';
+                ctx.fillText('Laminar / Transition Zone (Re < 4000)', margins.left + 8, plotBot - 6);
+            } else if (anyBelowTop && critPts.some(p => p.y < plotBot)) {
+                ctx.beginPath();
+                ctx.moveTo(critPts[0].x, Math.max(plotTop, critPts[0].y));
+                for (let i = 1; i < critPts.length; i++) {
+                    ctx.lineTo(critPts[i].x, Math.max(plotTop, critPts[i].y));
+                }
+                ctx.lineTo(critPts[critPts.length - 1].x, plotBot);
+                ctx.lineTo(critPts[0].x, plotBot);
+                ctx.closePath();
+                ctx.fillStyle = isDark ? 'rgba(245, 158, 11, 0.045)' : 'rgba(245, 158, 11, 0.055)';
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.moveTo(critPts[0].x, critPts[0].y);
+                for (let i = 1; i < critPts.length; i++) ctx.lineTo(critPts[i].x, critPts[i].y);
+                ctx.strokeStyle = isDark ? 'rgba(251, 191, 36, 0.38)' : 'rgba(180, 83, 9, 0.35)';
+                ctx.setLineDash([4, 4]);
+                ctx.lineWidth = 1.1;
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                const visCrit = critPts.filter(p =>
+                    p.x >= margins.left + 70 && p.x <= width - margins.right - 70 &&
+                    p.y >= margins.top + 16 && p.y <= plotBot - 16 &&
+                    Math.abs(p.y - yMaxFric) > 18
+                );
+                if (visCrit.length > 3) {
+                    const cIdx = Math.floor(visCrit.length * 0.35);
+                    drawCurvePillLabel(
+                        visCrit,
+                        cIdx,
+                        'Transition (Re < 4000)',
+                        isDark ? 'rgba(251, 191, 36, 0.72)' : 'rgba(180, 83, 9, 0.78)',
+                        '600 9px Inter, sans-serif',
+                        12
+                    );
+                }
+            }
+        }
+    }
+
     // 2. Family of Standard Commercial Diameter Curves (upward-sloping reference lines)
-    stdSizesMm.forEach(dMm => {
-        const dM = dMm / 1000;
-        const isRecStd = (dMm === recStdMm && isValidOP);
-        ctx.beginPath();
+    stdCatalog.forEach(item => {
+        const dMm = item.dn;
+        const dM = item.id_mm / 1000;
+        const isActiveStd = isPipe && isValidOP && (dMm === activeStdItem.dn);
+        const isAutoHighlight = isPipe
+            ? (isManualPipe && autoRecItem && dMm === autoRecItem.dn && dMm !== activeStdItem.dn)
+            : (dMm === recStdMm && isValidOP);
         const pts = [];
         for (let i = 0; i <= 80; i++) {
             const q_in = qMin * Math.pow(qMax / qMin, i / 80);
             const q_si = q_in * flowToM3s;
-            const f_val = calcFlowProps(q_si, dM, rho, mu, epsilon).F * f_conv;
-            if (f_val > 0) pts.push({ x: getX(q_in), y: getY(f_val) });
+            const props = calcFlowProps(q_si, dM, rho, mu, epsilon);
+            const f_val = props.F * f_conv;
+            if (f_val > 0) pts.push({ x: getX(q_in), y: getY(f_val), re: props.Re });
         }
-        if (pts.length > 1) {
-            ctx.moveTo(pts[0].x, pts[0].y);
-            for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
-            ctx.strokeStyle = isRecStd
-                ? '#10b981'
-                : (isDark ? 'rgba(56, 189, 248, 0.22)' : 'rgba(14, 165, 233, 0.28)');
-            ctx.lineWidth = isRecStd ? 2.4 : 1.1;
-            if (isRecStd) ctx.setLineDash([6, 4]);
-            ctx.stroke();
-            ctx.setLineDash([]);
-        }
+        const strokeTurb = isAutoHighlight
+            ? '#10b981'
+            : (isDark ? 'rgba(56, 189, 248, 0.24)' : 'rgba(14, 165, 233, 0.30)');
+        const strokeLam = isAutoHighlight
+            ? 'rgba(16, 185, 129, 0.55)'
+            : (isDark ? 'rgba(56, 189, 248, 0.14)' : 'rgba(14, 165, 233, 0.18)');
+        drawRegimeCurve(pts, strokeTurb, strokeLam, isAutoHighlight ? 2.2 : 1.05, isAutoHighlight ? [6, 4] : []);
 
-        const vis = pts.filter(p => p.x >= margins.left + 20 && p.x <= width - margins.right - 20 && p.y >= margins.top + 14 && p.y <= height - margins.bottom - 14);
+        if (isActiveStd) return; // Active blue curve renders its own crisp label without collision
+
+        const vis = pts.filter(p =>
+            p.x >= margins.left + 26 && p.x <= width - margins.right - 26 &&
+            p.y >= margins.top + 16 && p.y <= height - margins.bottom - 16 &&
+            Math.abs(p.y - yMaxFric) > 15
+        );
         if (vis.length > 4) {
-            const lp = vis[Math.floor(vis.length * 0.78)];
-            const angle = Math.atan2(pts[pts.length - 1].y - pts[0].y, pts[pts.length - 1].x - pts[0].x);
-            ctx.save();
-            ctx.translate(lp.x, lp.y);
-            ctx.rotate(angle);
-            ctx.fillStyle = isRecStd ? '#10b981' : (isDark ? 'rgba(125, 211, 252, 0.65)' : 'rgba(2, 132, 199, 0.7)');
-            ctx.font = isRecStd ? 'bold 10.5px Inter, sans-serif' : '600 9.5px Inter, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'bottom';
-            const lbl = isPipe
-                ? (sys === 'IP' ? `${(dMm / 25.4).toFixed(1)}"` : `DN${dMm}`)
-                : (sys === 'IP' ? `Ø${Math.round(dMm / 25.4)}"` : `Ø${dMm}`);
-            ctx.fillText(lbl, 0, -2);
-            ctx.restore();
+            const lpIdx = Math.floor(vis.length * 0.72);
+            drawCurvePillLabel(
+                vis,
+                lpIdx,
+                item.label,
+                isAutoHighlight ? '#10b981' : (isDark ? 'rgba(125, 211, 252, 0.68)' : 'rgba(2, 132, 199, 0.75)'),
+                isAutoHighlight ? 'bold 10.5px Inter, sans-serif' : '600 9.5px Inter, sans-serif',
+                -3
+            );
         }
     });
 
@@ -1200,44 +1343,43 @@ function drawLogLogNomogram(canvasId, inputFlow, flowUnit, Q_m3s, D_m, rho, mu, 
     const velocities = isPipe
         ? (sys === 'IP' ? [1.5, 2.0, 3.0, 5.0, 7.0, 10.0, 15.0] : [0.4, 0.6, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0])
         : (sys === 'IP' ? [400, 600, 800, 1000, 1500, 2000, 3000, 4000] : [2.0, 3.0, 4.0, 6.0, 8.0, 10.0, 15.0, 20.0]);
+    const displayMaxVel = maxVel * v_conv;
 
     velocities.forEach(v => {
-        ctx.beginPath();
+        if (maxVel > 0 && Math.abs(v - displayMaxVel) < Math.max(0.05, displayMaxVel * 0.03)) {
+            return; // Avoid double-rendering directly over the amber dashed Max Velocity limit line
+        }
         const pts = [];
         const v_si = v / v_conv;
         for (let i = 0; i <= 80; i++) {
             const q_in = qMin * Math.pow(qMax / qMin, i / 80);
             const q_si = q_in * flowToM3s;
             const req_D = Math.sqrt((4 * q_si) / (Math.PI * v_si));
-            const f_val = calcFlowProps(q_si, req_D, rho, mu, epsilon).F * f_conv;
-            if (f_val > 0) pts.push({ x: getX(q_in), y: getY(f_val) });
+            const props = calcFlowProps(q_si, req_D, rho, mu, epsilon);
+            const f_val = props.F * f_conv;
+            if (f_val > 0) pts.push({ x: getX(q_in), y: getY(f_val), re: props.Re });
         }
-        if (pts.length > 1) {
-            ctx.moveTo(pts[0].x, pts[0].y);
-            for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
-            ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.35)' : 'rgba(100, 116, 139, 0.35)';
-            ctx.lineWidth = 1;
-            ctx.stroke();
-        }
+        drawRegimeCurve(
+            pts,
+            isDark ? 'rgba(148, 163, 184, 0.34)' : 'rgba(100, 116, 139, 0.34)',
+            isDark ? 'rgba(148, 163, 184, 0.16)' : 'rgba(100, 116, 139, 0.18)',
+            1.0
+        );
 
-        const vis = pts.filter(p => p.x >= margins.left + 20 && p.x <= width - margins.right - 20 && p.y >= margins.top + 14 && p.y <= height - margins.bottom - 14);
+        const visAll = pts.filter(p =>
+            p.x >= margins.left + 28 && p.x <= width - margins.right - 28 &&
+            p.y >= margins.top + 16 && p.y <= height - margins.bottom - 16 &&
+            Math.abs(p.y - yMaxFric) > 16
+        );
+        const visTurb = visAll.filter(p => p.re >= 4000);
+        const vis = visTurb.length > 4 ? visTurb : visAll;
         if (vis.length > 4) {
-            const lp = vis[Math.floor(vis.length * 0.25)];
-            const angle = Math.atan2(pts[pts.length - 1].y - pts[0].y, pts[pts.length - 1].x - pts[0].x);
-            ctx.save();
-            ctx.translate(lp.x, lp.y);
-            ctx.rotate(angle);
-            ctx.fillStyle = ct.textMuted;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'bottom';
-            ctx.font = '600 9.5px Inter, sans-serif';
-            ctx.fillText(`${v} ${v_label}`, 0, -2);
-            ctx.restore();
+            const lpIdx = Math.floor(vis.length * 0.28);
+            drawCurvePillLabel(vis, lpIdx, `${v} ${v_label}`, ct.textMuted, '600 9.5px Inter, sans-serif', -3);
         }
     });
 
     // 4. Draw Both Design Limits: Max Friction Limit (red dashed) & Max Velocity Limit (amber dashed)
-    const yMaxFric = getY(displayMaxFric);
     if (yMaxFric >= margins.top && yMaxFric <= height - margins.bottom) {
         ctx.beginPath();
         ctx.moveTo(margins.left, yMaxFric);
@@ -1260,72 +1402,95 @@ function drawLogLogNomogram(canvasId, inputFlow, flowUnit, Q_m3s, D_m, rho, mu, 
             const q_in = qMin * Math.pow(qMax / qMin, i / 80);
             const q_si = q_in * flowToM3s;
             const req_D = Math.sqrt((4 * q_si) / (Math.PI * maxVel));
-            const f_val = calcFlowProps(q_si, req_D, rho, mu, epsilon).F * f_conv;
-            if (f_val > 0) maxVelPts.push({ x: getX(q_in), y: getY(f_val) });
+            const props = calcFlowProps(q_si, req_D, rho, mu, epsilon);
+            const f_val = props.F * f_conv;
+            if (f_val > 0) maxVelPts.push({ x: getX(q_in), y: getY(f_val), re: props.Re });
         }
-        if (maxVelPts.length > 1) {
-            ctx.beginPath();
-            ctx.moveTo(maxVelPts[0].x, maxVelPts[0].y);
-            for (let i = 1; i < maxVelPts.length; i++) ctx.lineTo(maxVelPts[i].x, maxVelPts[i].y);
-            ctx.strokeStyle = '#f59e0b';
-            ctx.setLineDash([5, 4]);
-            ctx.lineWidth = 1.8;
-            ctx.stroke();
-            ctx.setLineDash([]);
+        drawRegimeCurve(maxVelPts, '#f59e0b', 'rgba(245, 158, 11, 0.55)', 1.8, [5, 4]);
+        const visMV = maxVelPts.filter(p =>
+            p.x >= margins.left + 40 && p.x <= width - margins.right - 40 &&
+            p.y >= margins.top + 16 && p.y <= height - margins.bottom - 16 &&
+            Math.abs(p.y - yMaxFric) > 18
+        );
+        if (visMV.length > 4) {
+            const mvIdx = Math.floor(visMV.length * 0.25);
+            drawCurvePillLabel(
+                visMV,
+                mvIdx,
+                `Max Vel: ${displayMaxVel.toFixed(isPipe ? 2 : 0)} ${v_label}`,
+                '#f59e0b',
+                'bold 9.5px Inter, sans-serif',
+                -3
+            );
         }
     }
 
-    // 5. Draw Exact Calculated Diameter Curve & Operating Points
+    // 5. Draw Active Pipe / Exact Calculated Diameter Curve & Operating Points
     if (isValidOP) {
-        ctx.beginPath();
-        ctx.strokeStyle = isDark ? '#60a5fa' : '#2563eb';
-        ctx.lineWidth = 2.8;
+        if (isPipe && !isManualPipe && Math.abs(exactReqD_m - plotD) > 0.0004) {
+            const minPts = [];
+            for (let i = 0; i <= 80; i++) {
+                const q_in = qMin * Math.pow(qMax / qMin, i / 80);
+                const q_si = q_in * flowToM3s;
+                const props = calcFlowProps(q_si, exactReqD_m, rho, mu, epsilon);
+                const f_val = props.F * f_conv;
+                if (f_val > 0) minPts.push({ x: getX(q_in), y: getY(f_val), re: props.Re });
+            }
+            drawRegimeCurve(minPts, '#10b981', 'rgba(16, 185, 129, 0.5)', 1.8, [6, 4]);
+        }
+
         const dPts = [];
         for (let i = 0; i <= 100; i++) {
             const q_in = qMin * Math.pow(qMax / qMin, i / 100);
             const q_si = q_in * flowToM3s;
-            const f_val = calcFlowProps(q_si, D_m, rho, mu, epsilon).F * f_conv;
-            if (f_val > 0) dPts.push({ x: getX(q_in), y: getY(f_val) });
+            const props = calcFlowProps(q_si, D_m, rho, mu, epsilon);
+            const f_val = props.F * f_conv;
+            if (f_val > 0) dPts.push({ x: getX(q_in), y: getY(f_val), re: props.Re });
         }
-        if (dPts.length > 1) {
-            ctx.moveTo(dPts[0].x, dPts[0].y);
-            for (let i = 1; i < dPts.length; i++) ctx.lineTo(dPts[i].x, dPts[i].y);
-            ctx.stroke();
-        }
+        drawRegimeCurve(
+            dPts,
+            isDark ? '#60a5fa' : '#2563eb',
+            isDark ? 'rgba(96, 165, 250, 0.55)' : 'rgba(37, 99, 235, 0.55)',
+            2.8
+        );
 
-        const validDPts = dPts.filter(pt => pt.y <= height - margins.bottom - 10 && pt.y >= margins.top + 10);
+        const validDPts = dPts.filter(pt =>
+            pt.y <= height - margins.bottom - 16 && pt.y >= margins.top + 16 &&
+            pt.x >= margins.left + 40 && pt.x <= width - margins.right - 40 &&
+            Math.abs(pt.y - yMaxFric) > 16
+        );
         if (validDPts.length > 5) {
-            const p1 = validDPts[validDPts.length - 2];
-            const p2 = validDPts[validDPts.length - 1];
-            const angle = Math.atan2(p2.y - p1.y, p2.x - p1.x);
-            const midPt = validDPts[Math.floor(validDPts.length * 0.82)];
-
-            ctx.save();
-            ctx.translate(midPt.x, midPt.y);
-            ctx.rotate(angle);
-            ctx.fillStyle = isDark ? '#93c5fd' : '#1d4ed8';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'bottom';
-            ctx.font = 'bold 11.5px Inter, sans-serif';
-
+            const dIdx = Math.floor(validDPts.length * 0.78);
             const dLabel = isPipe
-                ? (sys === 'IP' ? `Exact ${(D_m * 39.3701).toFixed(2)}" (DN${recStdMm})` : `Exact Ø${(D_m * 1000).toFixed(1)}mm (Std DN${recStdMm})`)
+                ? (sys === 'IP'
+                    ? `${isManualPipe ? 'Manual' : 'Active'} ${activeStdItem.label} (ID ${(D_m * 39.3701).toFixed(2)}")`
+                    : `${isManualPipe ? 'Manual' : 'Active'} DN${activeStdItem.dn} (ID ${(D_m * 1000).toFixed(1)}mm)`)
                 : (sys === 'IP' ? `Exact Ø${(D_m * 39.3701).toFixed(1)}"` : `Exact Ø${Math.round(D_m * 1000)} mm`);
-
-            ctx.fillText(dLabel, 0, -5);
-            ctx.restore();
+            drawCurvePillLabel(
+                validDPts,
+                dIdx,
+                dLabel,
+                isDark ? '#93c5fd' : '#1d4ed8',
+                'bold 11px Inter, sans-serif',
+                -5
+            );
         }
 
-        // Plot Commercial Standard Size Operating Point (emerald ring) at inputFlow
-        const stdProps = calcFlowProps(Q_m3s, recStdD_m, rho, mu, epsilon);
-        const stdF_disp = stdProps.F * f_conv;
         const currentX = getX(inputFlow);
         const currentY = getY(displayF);
-        const stdY = getY(stdF_disp);
+        let altRefD_m = recStdD_m;
+        if (isPipe) {
+            altRefD_m = (isManualPipe && autoRecItem && autoRecItem.dn !== activeStdItem.dn)
+                ? (autoRecItem.id_mm / 1000)
+                : exactReqD_m;
+        }
+        const altProps = calcFlowProps(Q_m3s, altRefD_m, rho, mu, epsilon);
+        const altF_disp = altProps.F * f_conv;
+        const altY = getY(altF_disp);
 
-        if (Math.abs(stdY - currentY) > 3) {
+        if (Math.abs(altY - currentY) > 3 && altY >= margins.top && altY <= height - margins.bottom) {
             ctx.beginPath();
-            ctx.arc(currentX, stdY, 5, 0, 2 * Math.PI);
+            ctx.arc(currentX, altY, 5, 0, 2 * Math.PI);
             ctx.fillStyle = '#10b981';
             ctx.fill();
             ctx.lineWidth = 1.8;
@@ -1355,25 +1520,43 @@ function drawLogLogNomogram(canvasId, inputFlow, flowUnit, Q_m3s, D_m, rho, mu, 
 
         ctx.restore();
 
-        // Operating Point Callout Badge
+        // Operating Point Callout Badge (positioned to avoid yMaxFric overlap)
         const currV = calcFlowProps(Q_m3s, D_m, rho, mu, epsilon).V * v_conv;
-        const stdV = stdProps.V * v_conv;
-        const opLine1 = `Exact OP: ${displayF.toFixed(2)} ${f_label} | V: ${currV.toFixed(2)} ${v_label}`;
+        const altV = altProps.V * v_conv;
+        const opLine1 = isPipe
+            ? `${isManualPipe ? 'Manual' : 'Active'} DN${activeStdItem.dn} (ID ${(D_m * 1000).toFixed(1)}mm): ${displayF >= 10 ? displayF.toFixed(0) : displayF.toFixed(1)} ${f_label} | V: ${currV.toFixed(2)} ${v_label}`
+            : `Exact OP: ${displayF.toFixed(2)} ${f_label} | V: ${currV.toFixed(2)} ${v_label}`;
         const opLine2 = isPipe
-            ? `Std DN${recStdMm}: ${stdF_disp.toFixed(0)} ${f_label} | V: ${stdV.toFixed(2)} ${v_label}`
-            : `Std Ø${recStdMm}mm: ${stdF_disp.toFixed(2)} ${f_label} | V: ${stdV.toFixed(2)} ${v_label}`;
+            ? ((isManualPipe && autoRecItem && autoRecItem.dn !== activeStdItem.dn)
+                ? `Auto Rec DN${autoRecItem.dn}: ${altF_disp >= 10 ? altF_disp.toFixed(0) : altF_disp.toFixed(1)} ${f_label} | V: ${altV.toFixed(2)} ${v_label}`
+                : `Min Req ID: ${(exactReqD_m * 1000).toFixed(1)}mm @ Limit: ${altF_disp >= 10 ? altF_disp.toFixed(0) : altF_disp.toFixed(1)} ${f_label}`)
+            : `Std Ø${recStdMm}mm: ${altF_disp.toFixed(2)} ${f_label} | V: ${altV.toFixed(2)} ${v_label}`;
 
         ctx.font = 'bold 11px Inter, sans-serif';
         const bw = Math.max(ctx.measureText(opLine1).width, ctx.measureText(opLine2).width) + 18;
+        const bh = 38;
         let bx = currentX + 12;
         if (bx + bw > width - margins.right) bx = currentX - bw - 12;
-        const by = Math.max(margins.top + 6, currentY - 42);
+
+        let by = currentY - bh - 10;
+        const hitsFricLine = (boxY) => Math.abs(boxY + bh / 2 - yMaxFric) < (bh / 2 + 8);
+        if (by < margins.top + 6 || hitsFricLine(by)) {
+            const belowY = currentY + 14;
+            if (belowY + bh <= height - margins.bottom - 4 && !hitsFricLine(belowY)) {
+                by = belowY;
+            } else if (yMaxFric - bh - 10 >= margins.top + 6) {
+                by = yMaxFric - bh - 10;
+            } else {
+                by = Math.min(height - margins.bottom - bh - 4, yMaxFric + 10);
+            }
+        }
+        by = Math.max(margins.top + 6, Math.min(height - margins.bottom - bh - 4, by));
 
         ctx.fillStyle = ct.tooltipBg;
         ctx.strokeStyle = '#3b82f6';
         ctx.lineWidth = 1.2;
         ctx.beginPath();
-        ctx.roundRect(bx, by, bw, 38, 6);
+        ctx.roundRect(bx, by, bw, bh, 6);
         ctx.fill();
         ctx.stroke();
 
@@ -1400,7 +1583,8 @@ function drawLogLogNomogram(canvasId, inputFlow, flowUnit, Q_m3s, D_m, rho, mu, 
         const hF_si = hPt.f / f_conv;
         const solved = solveFluidDiameter(hQ_m3s, hF_si, 999, rho, mu, epsilon);
         const hD_mm = solved.D * 1000;
-        const hStdMm = stdSizesMm.find(s => s >= hD_mm - 0.1) || stdSizesMm[stdSizesMm.length - 1];
+        const catalog = window._nomogramStates[canvasId]?.stdCatalog || stdCatalog;
+        const hStdItem = catalog.find(s => s.id_mm >= hD_mm - 0.05) || catalog[catalog.length - 1];
         const hVelDisp = solved.V * v_conv;
 
         ctx.save();
@@ -1423,8 +1607,8 @@ function drawLogLogNomogram(canvasId, inputFlow, flowUnit, Q_m3s, D_m, rho, mu, 
         const l1 = `Flow (Q): ${hPt.q >= 10 ? hPt.q.toFixed(1) : hPt.q.toPrecision(3)} ${flowUnit}`;
         const l2 = `Friction (ΔP/L): ${hPt.f >= 10 ? hPt.f.toFixed(1) : hPt.f.toFixed(2)} ${f_label}`;
         const l3 = isPipe
-            ? `Diameter: ${hD_mm.toFixed(1)} mm (${(hD_mm / 25.4).toFixed(2)}") → Std DN${hStdMm}`
-            : `Diameter: Ø${hD_mm.toFixed(0)} mm (${(hD_mm / 25.4).toFixed(1)}") → Std Ø${hStdMm}mm`;
+            ? `Diameter: ${hD_mm.toFixed(1)} mm (${(hD_mm / 25.4).toFixed(2)}") → Std ${hStdItem.label}`
+            : `Diameter: Ø${hD_mm.toFixed(0)} mm (${(hD_mm / 25.4).toFixed(1)}") → Std ${hStdItem.label}`;
         const l4 = `Velocity (V): ${hVelDisp.toFixed(2)} ${v_label}`;
 
         ctx.font = '600 10.5px Inter, sans-serif';

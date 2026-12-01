@@ -636,9 +636,9 @@
                 accent: t.accent,
                 accentText: t.accentText,
                 accentSoft: t.accentSoft,
-                tooltipBg: isDark ? hexToRgba(t.surface, 0.96) : hexToRgba(t.text, 0.94),
+                tooltipBg: hexToRgba(t.surface, 0.96),
                 tooltipBorder: t.accentText,
-                tooltipText: isDark ? t.text : '#ffffff'
+                tooltipText: t.text
             };
         }
     };

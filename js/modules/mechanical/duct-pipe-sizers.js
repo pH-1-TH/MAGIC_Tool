@@ -1106,8 +1106,13 @@ function updatePipeSizer() {
     renderPipeSizeComparison(Q, rho_fluid, mu_fluid, epsilon, maxFric, maxVel, minVel, activePipe, autoPipe, isManualPipe);
     renderPipeFittingsTable(Pv_pa);
 
-    // 8. Draw Nomogram using the Active Pipe Diameter
-    drawLogLogNomogram('pipeChart', flow, unit, Q, activeD_m > 0 ? activeD_m : resExact.D, rho_fluid, mu_fluid, epsilon, maxFric, maxVel, true);
+    // 8. Draw Nomogram using the Active Pipe Diameter & Schedule 40 Metadata
+    drawLogLogNomogram('pipeChart', flow, unit, Q, activeD_m > 0 ? activeD_m : resExact.D, rho_fluid, mu_fluid, epsilon, maxFric, maxVel, true, {
+        exactD_m: resExact.D,
+        activePipe,
+        autoPipe,
+        isManualPipe
+    });
 }
 
 function renderPipeSizeComparison(Q, rho, mu, epsilon, maxFric, maxVel, minVel, activePipe, autoPipe, isManualPipe) {
