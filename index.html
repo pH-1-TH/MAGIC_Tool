@@ -5977,113 +5977,371 @@
         </nav>
 
             <header
-                class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
-                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                class="bg-white dark:bg-slate-800 p-5 sm:p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
+                <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                        <h1 class="text-3xl font-bold text-slate-900 dark:text-white">Water Demand & Tank Sizer</h1>
-                        <p class="text-slate-500 dark:text-slate-400 mt-1">Fixture unit analysis, peak flow estimation, and storage tank sizing.</p>
+                        <h1 class="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">Domestic Cold &amp; Hot Water Demand &amp; Tank Sizer</h1>
+                        <p class="text-slate-500 dark:text-slate-400 text-sm mt-1">True IPC / ASPE / EIT Hunter&apos;s Curve, Cold + Hot WSFU, Ground/Roof Tanks, ASHRAE Ch. 51 Hot Water &amp; BS EN 806-3 comparison.</p>
                     </div>
+                </div>
+
+                <!-- Persistent 5-Card Live KPI Strip (Preserves Legacy IDs) -->
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mt-4 pt-4 border-t border-slate-200 dark:border-slate-700">
+                    <div class="stat-card border-l-4 border-l-blue-500 !p-3">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Peak Demand</div>
+                        <div id="wsfu_res_gpm" class="text-lg font-black text-blue-600 dark:text-blue-400 tabular-nums">-- GPM</div>
+                        <div id="wsfu_res_lps" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">-- L/s</div>
+                    </div>
+                    <div class="stat-card border-l-4 border-l-orange-500 !p-3">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Cold | Hot Peak</div>
+                        <div id="wd_kpi_cw_hw" class="text-lg font-black text-orange-600 dark:text-orange-400 tabular-nums">-- | -- L/s</div>
+                        <div id="wd_kpi_cw_hw_sub" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">CW / HW Split</div>
+                    </div>
+                    <div class="stat-card border-l-4 border-l-cyan-600 !p-3">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Cold Reserve Tank</div>
+                        <div id="wsfu_res_tank_m3" class="text-lg font-black text-cyan-600 dark:text-cyan-400 tabular-nums">-- m&sup3;</div>
+                        <div id="wsfu_res_tank_gal" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">-- US Gal</div>
+                    </div>
+                    <div class="stat-card border-l-4 border-l-rose-500 !p-3">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Hot Water Tank</div>
+                        <div id="wd_kpi_hw_sys" class="text-lg font-black text-rose-600 dark:text-rose-400 tabular-nums">-- L</div>
+                        <div id="wd_kpi_hw_sys_sub" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Heater -- kW</div>
+                    </div>
+                    <div class="stat-card border-l-4 border-l-emerald-500 !p-3 col-span-2 sm:col-span-1">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Main Supply Pipe</div>
+                        <div id="wsfu_res_pipe" class="text-lg font-black text-emerald-500 tabular-nums">-- mm</div>
+                        <div id="wsfu_res_vel" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Target &le; 2.0 m/s</div>
+                    </div>
+                </div>
+
+                <!-- 5-Step Guided Stepper -->
+                <div class="flex items-center gap-2 overflow-x-auto mt-4 pt-3 border-t border-slate-100 dark:border-slate-700/70 pb-1">
+                    <button type="button" id="wd_step_btn_1" onclick="setWaterDemandStep(1)">1. Building &amp; Standard</button>
+                    <span class="text-slate-300 dark:text-slate-600 text-xs">/</span>
+                    <button type="button" id="wd_step_btn_2" onclick="setWaterDemandStep(2)">2. Cold &amp; Hot Fixtures</button>
+                    <span class="text-slate-300 dark:text-slate-600 text-xs">/</span>
+                    <button type="button" id="wd_step_btn_3" onclick="setWaterDemandStep(3)">3. Hunter&apos;s Curve &amp; Pipes</button>
+                    <span class="text-slate-300 dark:text-slate-600 text-xs">/</span>
+                    <button type="button" id="wd_step_btn_4" onclick="setWaterDemandStep(4)">4. Cold &amp; Hot Tanks</button>
+                    <span class="text-slate-300 dark:text-slate-600 text-xs">/</span>
+                    <button type="button" id="wd_step_btn_5" onclick="setWaterDemandStep(5)">5. Final Report</button>
                 </div>
             </header>
 
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <div class="lg:col-span-5 space-y-6">
-                    <div
-                        class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 border-t-4 border-t-cyan-500">
-                        <h2 class="text-lg font-bold mb-4">Fixture Count (WSFU)</h2>
-                        <div class="overflow-x-auto">
+            <!-- STEP 1: Building Presets, Standard Basis & Occupancy -->
+            <section id="wd_step_1" class="space-y-6">
+                <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
+                    <h2 class="text-lg font-bold mb-1">1. Choose a Building Profile (or Customize Below)</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Pre-loads standard fixtures, EIT/ASPE daily occupancy rates, and hot water demand factors in 1 click.</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+                        <button type="button" data-preset="office" onclick="applyWsfuPreset('office')" class="wd-preset-card text-left p-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-cyan-400 cursor-pointer"><div class="font-bold text-xs">Office Bldg</div><div class="text-[10px] text-slate-500 mt-1">Public Flush Valve, 70 L/d</div></button>
+                        <button type="button" data-preset="condo" onclick="applyWsfuPreset('condo')" class="wd-preset-card text-left p-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-cyan-400 cursor-pointer"><div class="font-bold text-xs">Condo / Apt</div><div class="text-[10px] text-slate-500 mt-1">Private Tank, 200 L/d</div></button>
+                        <button type="button" data-preset="hotel" onclick="applyWsfuPreset('hotel')" class="wd-preset-card text-left p-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-cyan-400 cursor-pointer"><div class="font-bold text-xs">Hotel Tower</div><div class="text-[10px] text-slate-500 mt-1">100 Rooms, High 60&deg;C HW</div></button>
+                        <button type="button" data-preset="hospital" onclick="applyWsfuPreset('hospital')" class="wd-preset-card text-left p-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-cyan-400 cursor-pointer"><div class="font-bold text-xs">Hospital</div><div class="text-[10px] text-slate-500 mt-1">80 Beds, 2-Day Reserve</div></button>
+                        <button type="button" data-preset="mall" onclick="applyWsfuPreset('mall')" class="wd-preset-card text-left p-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-cyan-400 cursor-pointer"><div class="font-bold text-xs">Shopping Mall</div><div class="text-[10px] text-slate-500 mt-1">High Restroom Peak</div></button>
+                        <button type="button" data-preset="school" onclick="applyWsfuPreset('school')" class="wd-preset-card text-left p-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-cyan-400 cursor-pointer"><div class="font-bold text-xs">School</div><div class="text-[10px] text-slate-500 mt-1">400 Students, 50 L/d</div></button>
+                    </div>
+                </div>
+
+                <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 space-y-5">
+                    <div>
+                        <h2 class="text-lg font-bold mb-2">Design Standard &amp; Occupancy Parameters</h2>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" data-std="EIT" onclick="setWaterStandard('EIT')" class="wd-std-btn">EIT Thailand</button>
+                            <button type="button" data-std="IPC_ASPE" onclick="setWaterStandard('IPC_ASPE')" class="wd-std-btn">IPC 2021 / ASPE</button>
+                            <button type="button" data-std="UPC" onclick="setWaterStandard('UPC')" class="wd-std-btn">UPC Appendix A</button>
+                            <button type="button" data-std="BS_EN" onclick="setWaterStandard('BS_EN')" class="wd-std-btn">BS EN 806-3 (LU)</button>
+                            <button type="button" data-std="CONSERVATIVE" onclick="setWaterStandard('CONSERVATIVE')" class="wd-std-btn">Conservative Max</button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+                        <div>
+                            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Project / Building Title</label>
+                            <input type="text" id="wd_title" oninput="updateWaterProjectField('projectTitle', this.value)" class="w-full p-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">WSFU Fixture Class</label>
+                            <div class="flex gap-2">
+                                <button type="button" id="wd_occ_pub" onclick="setWaterOccupancyClass('public')">Public (Commercial)</button>
+                                <button type="button" id="wd_occ_prv" onclick="setWaterOccupancyClass('private')">Private (Residential)</button>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Flush System (Hunter&apos;s Curve)</label>
+                            <select id="wsfu_curve" onchange="calcWater(true)" class="w-full p-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                <option value="A">Curve A: Flushometer Valves</option>
+                                <option value="B">Curve B: Flush Tanks</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Modern Low-Flow Factor</label>
+                            <select id="wd_lowflow" onchange="updateWaterProjectField('lowFlowFactor', this.value)" class="w-full p-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                <option value="1.0">1.00 (Standard IPC / EIT Curve)</option>
+                                <option value="0.85">0.85 (Low-Flow Green Bldg)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Occupants / Rooms / Beds</label>
+                            <input type="number" id="wd_occupants" min="1" step="5" oninput="updateWaterProjectField('occupants', this.value)" class="w-full p-2 font-mono text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">EIT Daily Rate (L/unit/day)</label>
+                            <input type="number" id="wd_eit_rate" min="5" step="5" oninput="updateWaterProjectField('eitDailyRateL', this.value)" class="w-full p-2 font-mono text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">ASPE / IPC Rate (L/unit/day)</label>
+                            <input type="number" id="wd_intl_rate" min="5" step="5" oninput="updateWaterProjectField('intlDailyRateL', this.value)" class="w-full p-2 font-mono text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Building Height (m, Booster Head)</label>
+                            <input type="number" id="wd_bldg_h" min="3" step="1" oninput="updateWaterProjectField('bldgHeightM', this.value)" class="w-full p-2 font-mono text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                        </div>
+                    </div>
+                    <div class="flex justify-end">
+                        <button type="button" onclick="setWaterDemandStep(2)" class="px-5 py-2.5 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold cursor-pointer">Next: Cold &amp; Hot Water Fixtures &rarr;</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- STEP 2: 14-Fixture Cold & Hot WSFU Table + Continuous Cooling Tower Pull -->
+            <section id="wd_step_2" class="hidden space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div class="lg:col-span-8 bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 border-t-4 border-t-cyan-500">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                            <div>
+                                <h2 class="text-base font-bold">2. Cold &amp; Hot Water Fixture Count (WSFU)</h2>
+                                <p class="text-[11px] text-slate-400">Mixed fixtures split into Cold (CW) and Hot (HW) WSFU per IPC Table E103.3(2) &amp; EIT.</p>
+                            </div>
+                            <button type="button" onclick="applyWsfuPreset('clear')" class="px-2.5 py-1 rounded text-xs font-semibold bg-slate-100 dark:bg-slate-700 text-slate-500 cursor-pointer">Clear All</button>
+                        </div>
+                        <div class="overflow-x-auto max-h-[460px] overflow-y-auto">
                             <table class="w-full text-sm">
                                 <thead>
-                                    <tr class="text-left border-b border-slate-100 dark:border-slate-700">
+                                    <tr class="text-left border-b border-slate-200 dark:border-slate-700 text-[11px] uppercase text-slate-500">
                                         <th class="pb-2">Fixture Type</th>
-                                        <th class="pb-2 text-center">Unit/Fix</th>
+                                        <th class="pb-2 text-center">Unit Tot (CW/HW)</th>
                                         <th class="pb-2 text-center">Qty</th>
-                                        <th class="pb-2 text-right">Sub-total</th>
+                                        <th class="pb-2 text-right">Sub Total WSFU</th>
                                     </tr>
                                 </thead>
-                                <tbody id="wsfu_table_body">
-                                    <!-- Populated by JS -->
-                                </tbody>
+                                <tbody id="wsfu_table_body"></tbody>
                             </table>
                         </div>
-                        <div
-                            class="mt-4 pt-4 border-t border-slate-100 dark:border-slate-700 flex justify-between items-center">
-                            <span class="font-bold text-slate-700 dark:text-slate-300">Total WSFU:</span>
-                            <span id="wsfu_total" class="text-2xl font-black text-cyan-600">0.0</span>
+                        <div class="mt-4 pt-3 border-t border-slate-200 dark:border-slate-700 flex flex-wrap justify-between items-center gap-2">
+                            <div id="wd_cw_hw_wsfu_tot" class="text-xs font-mono font-semibold text-slate-500">CW: -- | HW: --</div>
+                            <div class="flex items-center gap-2">
+                                <span class="font-bold text-sm">Total WSFU:</span>
+                                <span id="wsfu_total" class="text-2xl font-black text-cyan-600 dark:text-cyan-400">0.0</span>
+                            </div>
                         </div>
                     </div>
 
-                    <div
-                        class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
-                        <h2 class="text-lg font-bold mb-4">Building Profile</h2>
-                        <div class="space-y-4">
-                            <div>
-                                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Load
-                                    Type</label>
-                                <select id="wsfu_curve"
-                                    class="w-full p-2 border border-slate-300 dark:border-slate-600 rounded focus:ring-2 focus:ring-cyan-500 outline-none bg-white dark:bg-slate-700"
-                                    onchange="calcWater()">
-                                    <option value="A">Curve A: Flush Valves (High Demand)</option>
-                                    <option value="B">Curve B: Flush Tanks (Public/Commercial)</option>
-                                </select>
+                    <div class="lg:col-span-4 space-y-4">
+                        <div class="bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 space-y-4">
+                            <h3 class="text-base font-bold">Continuous Water Demands (IPC &sect;E103.3)</h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">Continuous loads (Cooling Tower Make-up, Irrigation, Pools) are added directly after Hunter&apos;s Curve.</p>
+                            <button type="button" onclick="pullCtMakeupToWaterDemand()" class="w-full px-3.5 py-2.5 rounded-lg text-xs font-bold bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30 transition cursor-pointer">
+                                Pull Cooling Tower Make-up from #ctPage
+                            </button>
+                            <div class="space-y-3 text-xs">
+                                <div>
+                                    <label class="block font-semibold text-slate-500 mb-1">Cooling Tower Make-up (m&sup3;/day)</label>
+                                    <input type="number" id="wd_ct_m3d" min="0" step="1" oninput="updateWaterProjectField('ctMakeupM3Day', this.value)" class="w-full p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                </div>
+                                <div>
+                                    <label class="block font-semibold text-slate-500 mb-1">Other Continuous Flow (L/s)</label>
+                                    <input type="number" id="wd_other_lps" min="0" step="0.1" oninput="updateWaterProjectField('otherContLps', this.value)" class="w-full p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                </div>
                             </div>
-                            <div>
-                                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Storage
-                                    Duration (Hours)</label>
-                                <input type="number" id="wsfu_tank_hrs" value="24" min="1"
-                                    class="w-full p-2 border border-slate-300 dark:border-slate-600 rounded focus:ring-2 focus:ring-cyan-500 outline-none bg-white dark:bg-slate-700"
-                                    oninput="calcWater()">
-                            </div>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <button type="button" onclick="setWaterDemandStep(1)" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-xs font-bold cursor-pointer">&larr; Back</button>
+                            <button type="button" onclick="setWaterDemandStep(3)" class="px-5 py-2.5 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold cursor-pointer">Next: Hunter&apos;s Curve &amp; Pipes &rarr;</button>
                         </div>
                     </div>
                 </div>
+            </section>
 
-                <div class="lg:col-span-7 space-y-6">
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <div class="stat-card group/card border-l-4 border-l-blue-500">
-                            <div
-                                class="text-xs text-slate-500 dark:text-slate-400 uppercase font-bold tracking-widest mb-1 flex justify-between">
-                                Peak Demand Flow
-                                <span class="std-hover-wrap" onclick="event.stopPropagation()"><span class="std-icon-trigger" aria-label="Peak Demand Formula">ⓘ</span><span class="std-hover-card std-hover-card--right"><span class="block text-[9px] font-bold uppercase tracking-wider text-blue-400 mb-0.5">Peak Demand Formula</span><span class="block text-xs font-extrabold text-white mb-1">ASPE / IPC Hunter's Curve</span><span class="block text-[11px] text-slate-300 leading-snug">Simultaneous peak water demand interpolated from Total WSFU along Flush Valve (Curve A) or Flush Tank (Curve B).</span></span></span>
-                            </div>
-                            <div id="wsfu_res_gpm" class="text-3xl font-black text-blue-600 dark:text-blue-400">-- GPM</div>
-                            <div id="wsfu_res_lps" class="text-sm font-bold text-slate-400 mt-2">-- L/s</div>
+            <!-- STEP 3: True Hunter's Curve & Cold/Hot/HWR Pipe Sizer -->
+            <section id="wd_step_3" class="hidden space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div class="lg:col-span-7 bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-5">
+                        <div class="mb-3">
+                            <h3 class="font-bold text-base">IPC Table E103.3(3) / ASPE / EIT Hunter&apos;s Curve</h3>
+                            <p class="text-xs text-slate-400">Curve A (Flush Valves) vs. Curve B (Flush Tanks &amp; Hot Water) showing Total, Cold &amp; Hot operating points.</p>
                         </div>
-                        <div class="stat-card group/card border-l-4 border-l-cyan-600">
-                            <div
-                                class="text-xs text-slate-500 dark:text-slate-400 uppercase font-bold tracking-widest mb-1">
-                                Req. Tank Volume</div>
-                            <div id="wsfu_res_tank_m3" class="text-3xl font-black text-cyan-600 dark:text-cyan-400">-- m³</div>
-                            <div id="wsfu_res_tank_gal" class="text-sm font-bold text-slate-400 mt-2">-- US Gal</div>
-                        </div>
-                        <div class="stat-card group/card border-l-4 border-l-emerald-500">
-                            <div class="text-xs text-slate-500 dark:text-slate-400 uppercase font-bold tracking-widest mb-1">
-                                Rec. Main Supply Pipe</div>
-                            <div id="wsfu_res_pipe" class="text-3xl font-black text-emerald-500">-- mm</div>
-                            <div id="wsfu_res_vel" class="text-sm font-bold text-slate-400 mt-2">Target ≤ 2.0 m/s</div>
+                        <div class="relative h-[340px] bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg">
+                            <canvas id="wsfuChart" width="700" height="340" class="w-full h-full"></canvas>
                         </div>
                     </div>
 
-                    <!-- Quick Occupancy Presets & Hunter's Curve Chart -->
-                    <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-6">
-                        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-                            <div>
-                                <h3 class="font-bold inline-flex items-center gap-2">Peak Flow Demand Curve (WSFU vs. Flow) <span class="std-hover-wrap" onclick="event.stopPropagation()"><span class="std-icon-trigger" aria-label="Demand Methodology">ⓘ</span><span class="std-hover-card std-hover-card--bottom"><span class="block text-[9px] font-bold uppercase tracking-wider text-blue-400 mb-0.5">Demand Methodology</span><span class="block text-xs font-extrabold text-white mb-1">ASPE / IPC Hunter's Curve</span><span class="block text-[11px] text-slate-300 leading-snug">Simultaneous water probability curve comparing Curve A (Flush Valves) and Curve B (Flush Tanks).</span></span></span></h3>
-                                <p class="text-xs text-slate-400">Curve A (Flush Valves) vs. Curve B (Flush Tanks) with active operating point</p>
+                    <div class="lg:col-span-5 space-y-4">
+                        <div class="bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 space-y-4">
+                            <h3 class="font-bold text-base">Cold, Hot &amp; HWR Supply Pipe Sizing</h3>
+                            <div class="grid grid-cols-3 gap-2 text-xs">
+                                <div>
+                                    <label class="block text-[10px] font-semibold text-slate-500 mb-1">CW V_max (m/s)</label>
+                                    <input type="number" id="wd_cw_vmax" min="1.0" max="3.0" step="0.1" oninput="updateWaterProjectField('cwMaxVelMs', this.value)" class="w-full p-1.5 font-mono border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-700">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-semibold text-slate-500 mb-1">HW V_max (m/s)</label>
+                                    <input type="number" id="wd_hw_vmax" min="0.8" max="2.2" step="0.1" oninput="updateWaterProjectField('hwMaxVelMs', this.value)" class="w-full p-1.5 font-mono border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-700">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-semibold text-slate-500 mb-1">HWR V_max (m/s)</label>
+                                    <input type="number" id="wd_hwr_vmax" min="0.5" max="1.5" step="0.1" oninput="updateWaterProjectField('hwrMaxVelMs', this.value)" class="w-full p-1.5 font-mono border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-700">
+                                </div>
                             </div>
-                            <div class="flex flex-wrap gap-1.5 text-xs">
-                                <button type="button" onclick="applyWsfuPreset('office')" class="px-2.5 py-1 rounded font-semibold bg-cyan-500/10 text-cyan-500 hover:bg-cyan-500/20 border border-cyan-500/30 transition">Office Floor</button>
-                                <button type="button" onclick="applyWsfuPreset('condo')" class="px-2.5 py-1 rounded font-semibold bg-blue-500/10 text-blue-500 hover:bg-blue-500/20 border border-blue-500/30 transition">Condo / Hotel</button>
-                                <button type="button" onclick="applyWsfuPreset('mall')" class="px-2.5 py-1 rounded font-semibold bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 border border-emerald-500/30 transition">Commercial</button>
-                                <button type="button" onclick="applyWsfuPreset('clear')" class="px-2.5 py-1 rounded font-semibold bg-slate-500/10 text-slate-400 hover:bg-slate-500/20 border border-slate-500/30 transition">Clear</button>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-xs border-collapse">
+                                    <thead>
+                                        <tr class="border-b border-slate-200 dark:border-slate-700 text-[10px] uppercase text-slate-400">
+                                            <th class="py-1.5 pr-2 text-left">Pipe Header</th>
+                                            <th class="py-1.5 px-2 text-right">Peak Flow</th>
+                                            <th class="py-1.5 px-2 text-center">Size</th>
+                                            <th class="py-1.5 pl-2 text-right">Velocity</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="wd_pipe_table_body"></tbody>
+                                </table>
                             </div>
                         </div>
-                        <div class="relative h-[300px] bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg flex items-center justify-center">
-                            <canvas id="wsfuChart" width="700" height="300" class="w-full h-full"></canvas>
+                        <div class="flex justify-between items-center">
+                            <button type="button" onclick="setWaterDemandStep(2)" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-xs font-bold cursor-pointer">&larr; Back</button>
+                            <button type="button" onclick="setWaterDemandStep(4)" class="px-5 py-2.5 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold cursor-pointer">Next: Cold &amp; Hot Storage Tanks &rarr;</button>
                         </div>
                     </div>
                 </div>
-            </div>
+            </section>
+
+            <!-- STEP 4: Cold Water Tanks, Hot Water System & Standard Conflict Table -->
+            <section id="wd_step_4" class="hidden space-y-6">
+                <div id="wd_conflict_box" class="bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm border border-amber-500/40"></div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Cold Water Storage Tanks & Pumps -->
+                    <div class="bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 border-t-4 border-t-cyan-600 space-y-4">
+                        <h3 class="text-base font-bold">Cold Water Reserve Tanks (Ground + Roof)</h3>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                            <div>
+                                <label class="block font-semibold text-slate-500 mb-1">Reserve (Hours)</label>
+                                <input type="number" id="wsfu_tank_hrs" value="24" min="2" step="6" oninput="calcWater(true)" class="w-full p-2 font-mono font-bold border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-500 mb-1">Ground Split (%)</label>
+                                <input type="number" id="wd_ground_split" min="0" max="100" step="5" oninput="updateWaterProjectField('groundSplitPct', this.value)" class="w-full p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-500 mb-1">Tank Margin (%)</label>
+                                <input type="number" id="wd_tank_margin" min="0" max="50" step="5" oninput="updateWaterProjectField('tankMarginPct', this.value)" class="w-full p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-500 mb-1">Water Depth (m)</label>
+                                <input type="number" id="wd_tank_depth" min="1.5" max="6" step="0.2" oninput="updateWaterProjectField('tankDepthM', this.value)" class="w-full p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                            </div>
+                        </div>
+                        <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 space-y-1.5 text-xs">
+                            <div class="flex justify-between"><span class="text-slate-500">Total Daily Demand:</span><strong id="wd_daily_tot_out" class="font-mono">--</strong></div>
+                            <div class="flex justify-between"><span class="text-slate-500">Ground Tank Allocation:</span><strong id="wd_ground_tank_out" class="font-mono text-cyan-600 dark:text-cyan-400">--</strong></div>
+                            <div class="flex justify-between"><span class="text-slate-500">Roof Tank Allocation:</span><strong id="wd_roof_tank_out" class="font-mono text-blue-600 dark:text-blue-400">--</strong></div>
+                            <div class="pt-1.5 border-t border-slate-200 dark:border-slate-700 font-mono text-[11px]" id="wd_pumps_out">--</div>
+                        </div>
+                    </div>
+
+                    <!-- Hot Water Heater & Storage (ASHRAE Ch. 51 / ASPE) -->
+                    <div class="bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 border-t-4 border-t-rose-500 space-y-4">
+                        <h3 class="text-base font-bold">Hot Water Heater &amp; Storage (ASHRAE Ch. 51)</h3>
+                        <div class="grid grid-cols-3 gap-2.5 text-xs">
+                            <div>
+                                <label class="block font-semibold text-slate-500 mb-1">Cold Inlet (&deg;C)</label>
+                                <input type="number" id="wd_cold_temp" min="5" max="35" step="1" oninput="updateWaterProjectField('coldTempC', this.value)" class="w-full p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-500 mb-1">Storage (&deg;C Leg.)</label>
+                                <input type="number" id="wd_hot_temp" min="45" max="80" step="1" oninput="updateWaterProjectField('hotStorageTempC', this.value)" class="w-full p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-500 mb-1">Delivery (&deg;C)</label>
+                                <input type="number" id="wd_deliv_temp" min="35" max="55" step="1" oninput="updateWaterProjectField('hotDeliveryTempC', this.value)" class="w-full p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-500 mb-1">Demand Factor</label>
+                                <input type="number" id="wd_hw_df" min="0.1" max="1.0" step="0.05" oninput="updateWaterProjectField('hwDemandFactor', this.value)" class="w-full p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-500 mb-1">Storage Factor</label>
+                                <input type="number" id="wd_hw_sf" min="0.3" max="3.0" step="0.1" oninput="updateWaterProjectField('hwStorageFactor', this.value)" class="w-full p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-500 mb-1">Heat Pump COP</label>
+                                <input type="number" id="wd_hp_cop" min="1.8" max="5.5" step="0.1" oninput="updateWaterProjectField('hwHeatPumpCop', this.value)" class="w-full p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                            </div>
+                        </div>
+                        <div class="p-3.5 rounded-xl bg-rose-600 text-white space-y-1 text-xs">
+                            <div class="flex justify-between"><span>Peak Hourly HW:</span><strong id="wd_hw_peak_lph" class="font-mono">-- L/h</strong></div>
+                            <div class="flex justify-between"><span>Recommended HW Tank:</span><strong id="wd_hw_tank_l" class="font-mono">-- L</strong></div>
+                            <div class="pt-1.5 border-t border-white/25 font-mono text-[11px]" id="wd_hw_heater_kw">--</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex justify-between items-center">
+                    <button type="button" onclick="setWaterDemandStep(3)" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-xs font-bold cursor-pointer">&larr; Back</button>
+                    <button type="button" onclick="setWaterDemandStep(5)" class="px-5 py-2.5 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold cursor-pointer">Next: Final Report &amp; Export &rarr;</button>
+                </div>
+            </section>
+
+            <!-- STEP 5: Final Report & Export -->
+            <section id="wd_step_5" class="hidden space-y-6">
+                <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                        <div>
+                            <h2 class="text-lg font-bold">Final Cold &amp; Hot Water Engineering Report</h2>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">Active fixtures, Hunter&apos;s Curve peak flows, CW/HW/HWR pipe sizes, Ground/Roof reserve tanks, Hot Water heater, and EIT vs. International standards.</p>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="printWaterDemandReport()" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 cursor-pointer">Print / Save PDF Report</button>
+                            <button type="button" onclick="exportWaterDemandExcel()" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">Export Excel (.xlsx)</button>
+                            <button type="button" onclick="pushWaterSystemToEquipment()" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/30 cursor-pointer">Push Pumps &amp; Tanks to Equipment Schedule</button>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs border-collapse">
+                            <thead>
+                                <tr class="border-b-2 border-slate-200 dark:border-slate-700 text-[10px] uppercase text-slate-500">
+                                    <th class="py-2 pr-2 text-left">Fixture</th>
+                                    <th class="py-2 px-2 text-center">Qty</th>
+                                    <th class="py-2 px-2 text-right">CW WSFU</th>
+                                    <th class="py-2 px-2 text-right">HW WSFU</th>
+                                    <th class="py-2 px-2 text-right">Total WSFU</th>
+                                    <th class="py-2 pl-2 text-right">ASHRAE HW</th>
+                                </tr>
+                            </thead>
+                            <tbody id="wd_report_fixtures_body"></tbody>
+                        </table>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-5 text-xs">
+                        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700">
+                            <div class="text-[10px] font-bold uppercase text-slate-400">Cold Water &amp; Tanks</div>
+                            <div id="wd_rep_cold_summary" class="font-bold mt-1">--</div>
+                        </div>
+                        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700">
+                            <div class="text-[10px] font-bold uppercase text-slate-400">Hot Water System (ASHRAE Ch. 51)</div>
+                            <div id="wd_rep_hot_summary" class="font-bold text-rose-600 dark:text-rose-400 mt-1">--</div>
+                        </div>
+                        <div class="p-4 rounded-xl bg-amber-500/5 border border-amber-500/30">
+                            <div class="text-[10px] font-bold uppercase text-amber-600 dark:text-amber-400">Standards Comparison</div>
+                            <div id="wd_rep_std_summary" class="font-semibold mt-1">--</div>
+                        </div>
+                    </div>
+
+                    <div class="mt-5 flex justify-start">
+                        <button type="button" onclick="setWaterDemandStep(4)" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-xs font-bold cursor-pointer">&larr; Back to Tanks</button>
+                    </div>
+                </div>
+            </section>
         </div>
 
         <!-- ================= PAGE 14: STORM DRAINAGE ================= -->
@@ -6805,82 +7063,48 @@
             </section>
         </div>
 
-        <!-- ================= PAGE 16: SPRINKLER CALCULATOR ================= -->
-        <div id="sprinklerPage" class="max-w-[1400px] mx-auto space-y-4 hidden py-4 page-container">
+        <!-- ================= PAGE 15B: OPEN CHANNEL & ROOF GUTTER SIZER ================= -->
+        <div id="openChannelPage" class="max-w-[1400px] mx-auto space-y-4 hidden py-4 page-container">
             <nav class="flex flex-wrap items-center justify-between gap-3 bg-white/80 dark:bg-slate-800/90 backdrop-blur-sm px-4 py-2.5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 mb-3">
-            <div class="flex flex-wrap items-center gap-3">
-                <button onclick="switchView('mainMenuPage')"
-                    class="flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-slate-100 hover:bg-blue-600 dark:bg-slate-700/80 dark:hover:bg-blue-600 text-slate-700 hover:text-white dark:text-slate-100 dark:hover:text-white font-semibold text-sm transition-all shadow-xs cursor-pointer">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
-                        stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="m15 18-6-6 6-6" />
-                    </svg>
-                    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none"
-                        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <rect width="7" height="9" x="3" y="3" rx="1" />
-                        <rect width="7" height="5" x="14" y="3" rx="1" />
-                        <rect width="7" height="9" x="14" y="12" rx="1" />
-                        <rect width="7" height="5" x="3" y="16" rx="1" />
-                    </svg>
-                    <span>Main Menu</span>
-                </button>
-                <span class="text-slate-300 dark:text-slate-600 hidden sm:inline">/</span>
-                <span class="px-2.5 py-1 rounded-md text-xs font-bold border bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20 hidden sm:inline-block">Fire Protection</span>
-                <span class="text-slate-300 dark:text-slate-600 hidden md:inline">›</span>
-                <span class="text-sm font-bold text-slate-700 dark:text-slate-200 hidden md:inline">Sprinkler Hydraulic Calculator</span>
-            </div>
-            <div class="flex items-center gap-2">
-                <span class="text-xs font-semibold text-slate-400 hidden sm:inline">Switch Tool:</span>
-                <select onchange="if(this.value) switchView(this.value)"
-                    class="text-xs font-semibold py-1.5 px-2.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-200 outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer">
-                    <optgroup label="Mechanical & HVAC">
-                        <option value="analyzerPage" >System Analyzer</option>
-                        <option value="loadAnalyzerPage" >Room Load Analyzer</option>
-                        <option value="multiStagePage" >Multi-Stage Analyzer</option>
-                        <option value="ductSizerPage" >Duct Sizer</option>
-                        <option value="pipeSizerPage" >Hydraulic Pipe Sizer</option>
-                        <option value="ctPage" >Cooling Tower Make-up</option>
-                        <option value="roiPage" >Chiller ROI Calculator</option>
-                        <option value="fuelTankPage" >Generator Fuel Tank Sizer</option>
-                    </optgroup>
-                    <optgroup label="Electrical Engineering">
-                        <option value="eqListPage" >Electrical Load Estimator</option>
-                        <option value="wiringPage" >Wiring & Breaker Sizer</option>
-                        <option value="transformerPage" >Transformer Sizer</option>
-                        <option value="motorSizerPage" >Motor & Starter Selector</option>
-                        <option value="shortCircuitPage" >Short Circuit Calculator</option>
-                        <option value="starterSimulatorPage" >Starter Type Simulator</option>
-                    </optgroup>
-                    <optgroup label="Plumbing & Sanitary">
-                        <option value="waterDemandPage" >Water Demand & Tank Sizer</option>
-                        <option value="stormPage" >Storm Drainage Sizer</option>
-                        <option value="pondPage" >Retention Pond Volume</option>
-                    </optgroup>
-                    <optgroup label="Fire Protection">
-                        <option value="sprinklerPage" selected>Sprinkler Hydraulic Calculator</option>
-                        <option value="warehouseSprinklerPage" >Warehouse Sprinkler (ESFR)</option>
-                        <option value="fireWaterPage" >Fire Water Consumption</option>
-                    </optgroup>
-                </select>
-            </div>
-        </nav>
-            <header
-                class="bg-white dark:bg-slate-800 p-5 sm:p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
+                <div class="flex flex-wrap items-center gap-3">
+                    <button onclick="switchView('mainMenuPage')"
+                        class="flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-slate-100 hover:bg-blue-600 dark:bg-slate-700/80 dark:hover:bg-blue-600 text-slate-700 hover:text-white dark:text-slate-100 dark:hover:text-white font-semibold text-sm transition-all shadow-xs cursor-pointer">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6" /></svg>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1" /><rect width="7" height="5" x="14" y="3" rx="1" /><rect width="7" height="9" x="14" y="12" rx="1" /><rect width="7" height="5" x="3" y="16" rx="1" /></svg>
+                        <span>Main Menu</span>
+                    </button>
+                    <span class="hidden sm:inline-block px-2.5 py-1 rounded-full text-xs font-bold border bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/25">Plumbing &amp; Sanitary</span>
+                    <span class="hidden md:inline-block text-xs text-slate-400">/</span>
+                    <span class="hidden md:inline-block text-xs font-semibold text-slate-600 dark:text-slate-300 truncate max-w-[220px]">Open Channel &amp; Roof Gutter</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <label class="text-xs font-bold text-slate-400 hidden lg:inline">Switch Tool:</label>
+                    <select onchange="if(this.value) switchView(this.value)"
+                        class="p-1.5 text-xs border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 font-semibold outline-none focus:ring-2 focus:ring-sky-500 cursor-pointer max-w-[210px]">
+                        <option value="mainMenuPage">Dashboard (All Tools)</option>
+                        <optgroup label="Plumbing &amp; Sanitary">
+                            <option value="waterDemandPage">Water Demand &amp; Tank Sizer</option>
+                            <option value="stormPage">Storm Drainage Sizer</option>
+                            <option value="pondPage">Retention Pond Volume</option>
+                            <option value="openChannelPage" selected>Open Channel &amp; Roof Gutter</option>
+                        </optgroup>
+                        <optgroup label="Fire Protection">
+                            <option value="sprinklerPage">Building Sprinkler Designer</option>
+                            <option value="fireWaterPage">Fire Water Consumption</option>
+                        </optgroup>
+                    </select>
+                </div>
+            </nav>
+
+            <header class="bg-white dark:bg-slate-800 p-5 sm:p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                        <h1 class="text-2xl sm:text-3xl font-bold">Building Sprinkler Hydraulic Designer</h1>
-                        <p class="text-slate-500 dark:text-slate-400 text-sm mt-1">Guided 5-step sprinkler layout, Hazen-Williams hydraulics, NFPA 20 fire pump, and water tank sizing (EIT 3002-51 &amp; NFPA 13 / 14 / 20 / 22).</p>
+                        <h1 class="text-2xl sm:text-3xl font-bold">Open Channel &amp; Roof Gutter Sizer</h1>
+                        <p class="text-slate-500 dark:text-slate-400 text-sm mt-1">Guided 5-step storm channel, eaves/box gutter, downspout &amp; overflow design (EIT Thailand, IPC, UPC, ASPE, BS EN 12056-3).</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
-                        <button type="button" id="spr_std_eit_btn" onclick="setSprinklerStandard('EIT_NFPA')"
-                            class="px-3 py-2 rounded-lg text-xs font-bold border bg-red-600 text-white border-red-600 transition cursor-pointer">EIT 3002-51 + NFPA</button>
-                        <button type="button" id="spr_std_nfpa_btn" onclick="setSprinklerStandard('NFPA_US')"
-                            class="px-3 py-2 rounded-lg text-xs font-bold border bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-600 transition cursor-pointer">NFPA (US)</button>
-                    </div>
-                </div>
-
-                <!-- Live Building Summary KPI Strip -->
-                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mt-4 pt-4 border-t border-slate-200 dark:border-slate-700">
+                        <button type="button" id="oc_mode_roof" onclick="setOpenChannelMode('roof_gutter')" class="px-3 py-2 rounded-lg text-xs font-bold border bg-sky-600 text-white border-sky-600 cursor-pointer">Roof Gutter &amp; Leaders</button>
+                        <button type="button" id="oc_mode_channel" onclick="setOpenChannelMode('open_channel')" class="px-3 py-2 rounded-lg text-xs font-bold border bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-600 cursor-pointer">Site Open Channel / U-Drain</button>
                     <div class="stat-card border-l-4 border-l-red-500 !p-3">
                         <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Sprinklers</div>
                         <div id="spr_kpi_heads" class="text-lg font-black text-slate-900 dark:text-white tabular-nums">-- Heads</div>

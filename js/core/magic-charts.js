@@ -2055,7 +2055,7 @@ function drawRoiChart(canvasId, cA, cB, oA, oB, curr) {
 
 
 
-function drawWsfuChart(totalWsfu, currentGpm, activeCurve) {
+function drawWsfuChart(totalWsfu, currentGpm, activeCurve, extraPoints = null) {
     const canvas = document.getElementById('wsfuChart');
     if (!isCanvasVisible(canvas)) return;
     bindCanvasTouchBridge(canvas);
@@ -2063,7 +2063,7 @@ function drawWsfuChart(totalWsfu, currentGpm, activeCurve) {
     const rect = canvas.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
     const logicalW = rect.width > 100 ? rect.width : 700;
-    const logicalH = rect.height > 100 ? rect.height : 300;
+    const logicalH = rect.height > 100 ? rect.height : 340;
     if (canvas.width !== Math.round(logicalW * dpr) || canvas.height !== Math.round(logicalH * dpr)) {
         canvas.width = Math.round(logicalW * dpr);
         canvas.height = Math.round(logicalH * dpr);
@@ -2076,17 +2076,21 @@ function drawWsfuChart(totalWsfu, currentGpm, activeCurve) {
     const isDark = document.documentElement.classList.contains('dark');
     ctx.clearRect(0, 0, logicalW, logicalH);
 
-    const margins = { left: 56, right: 28, top: 26, bottom: 42 };
+    const margins = { left: 62, right: 56, top: 30, bottom: 44 };
     const w = logicalW - margins.left - margins.right;
     const h = logicalH - margins.top - margins.bottom;
 
-    const maxW = Math.max(250, Math.ceil((totalWsfu * 1.25) / 50) * 50);
-    const calcA = (u) => u <= 0 ? 0 : (10 + 0.25 * u + 0.00008 * Math.pow(u, 1.9));
-    const calcB = (u) => u <= 0 ? 0 : (5 + 0.18 * u + 0.00004 * Math.pow(u, 1.9));
-    const maxG = Math.max(80, Math.ceil(calcA(maxW) * 1.1 / 20) * 20);
+    const evalCurve = (u, c) => {
+        if (typeof window.evalHunterCurveGpm === 'function') return window.evalHunterCurveGpm(u, c);
+        if (u <= 0) return 0;
+        return c === 'A' ? (10 + 0.35 * u) : (5 + 0.25 * u);
+    };
 
-    const getX = (u) => margins.left + (u / maxW) * w;
-    const getY = (g) => margins.top + h - (g / maxG) * h;
+    const maxW = Math.max(250, Math.ceil((Math.max(100, totalWsfu) * 1.25) / 50) * 50);
+    const maxG = Math.max(80, Math.ceil(Math.max(evalCurve(maxW, 'A'), currentGpm) * 1.12 / 20) * 20);
+
+    const getX = (u) => margins.left + (Math.min(maxW, Math.max(0, u)) / maxW) * w;
+    const getY = (g) => margins.top + h - (Math.min(maxG, Math.max(0, g)) / maxG) * h;
 
     ctx.strokeStyle = isDark ? 'rgba(51, 65, 85, 0.55)' : 'rgba(226, 232, 240, 0.9)';
     ctx.lineWidth = 1;
@@ -2109,12 +2113,14 @@ function drawWsfuChart(totalWsfu, currentGpm, activeCurve) {
     ctx.lineWidth = 1.4;
     ctx.strokeRect(margins.left, margins.top, w, h);
 
+    // True Hunter Curve A (Flush Valves) & Curve B (Flush Tanks)
     ctx.beginPath();
     ctx.strokeStyle = '#ef4444';
     ctx.lineWidth = activeCurve === 'A' ? 3 : 1.8;
-    for (let u = 0; u <= maxW; u += maxW / 80) {
-        const x = getX(u), y = getY(calcA(u));
-        if (u === 0) ctx.moveTo(x, y);
+    for (let i = 0; i <= 90; i++) {
+        const u = (maxW * i) / 90;
+        const x = getX(u), y = getY(evalCurve(u, 'A'));
+        if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
     }
     ctx.stroke();
@@ -2122,36 +2128,41 @@ function drawWsfuChart(totalWsfu, currentGpm, activeCurve) {
     ctx.beginPath();
     ctx.strokeStyle = '#06b6d4';
     ctx.lineWidth = activeCurve === 'B' ? 3 : 1.8;
-    for (let u = 0; u <= maxW; u += maxW / 80) {
-        const x = getX(u), y = getY(calcB(u));
-        if (u === 0) ctx.moveTo(x, y);
+    for (let i = 0; i <= 90; i++) {
+        const u = (maxW * i) / 90;
+        const x = getX(u), y = getY(evalCurve(u, 'B'));
+        if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
     }
     ctx.stroke();
 
+    // Axis Labels
     ctx.fillStyle = isDark ? '#cbd5e1' : '#334155';
-    ctx.font = '600 11px Inter, sans-serif';
+    ctx.font = '600 10.5px Inter, sans-serif';
     ctx.textAlign = 'center';
     for (let i = 0; i <= 5; i++) {
         const u = (maxW / 5) * i;
         ctx.fillText(Math.round(u).toString(), getX(u), margins.top + h + 16);
     }
-    ctx.fillText('Water Supply Fixture Units (WSFU)', margins.left + w / 2, margins.top + h + 34);
+    ctx.fillText("IPC Table E103.3(3) / ASPE / EIT Hunter's Curve — Total WSFU", margins.left + w / 2, margins.top + h + 34);
 
-    ctx.textAlign = 'right';
     for (let j = 0; j <= 4; j++) {
         const g = (maxG / 4) * j;
-        ctx.fillText(`${Math.round(g)} GPM`, margins.left - 6, getY(g) + 4);
+        const py = getY(g) + 4;
+        ctx.textAlign = 'right';
+        ctx.fillText(`${Math.round(g)} GPM`, margins.left - 7, py);
+        ctx.textAlign = 'left';
+        ctx.fillText(`${(g * 0.06309).toFixed(1)} L/s`, margins.left + w + 7, py);
     }
 
-    ctx.font = 'bold 11px Inter, sans-serif';
+    ctx.font = 'bold 10.5px Inter, sans-serif';
     ctx.textAlign = 'left';
     ctx.fillStyle = '#ef4444';
-    ctx.fillText('● Curve A: Flush Valves', margins.left + 12, margins.top + 18);
+    ctx.fillText('● Curve A (Flush Valve)', margins.left + 10, margins.top + 16);
     ctx.fillStyle = '#06b6d4';
-    ctx.fillText('● Curve B: Flush Tanks', margins.left + 160, margins.top + 18);
+    ctx.fillText('● Curve B (Flush Tank / HW)', margins.left + 150, margins.top + 16);
 
-    window._wsfuChartState = { totalWsfu, currentGpm, activeCurve, hoverU: window._wsfuChartState?.hoverU ?? null };
+    window._wsfuChartState = { totalWsfu, currentGpm, activeCurve, extraPoints, maxW, maxG, hoverU: window._wsfuChartState?.hoverU ?? null };
     if (!canvas.dataset.hoverBound) {
         canvas.dataset.hoverBound = 'true';
         canvas.style.cursor = 'crosshair';
@@ -2160,34 +2171,61 @@ function drawWsfuChart(totalWsfu, currentGpm, activeCurve) {
             const mx = e.clientX - r.left;
             const my = e.clientY - r.top;
             const cw = r.width - margins.left - margins.right;
+            const s = window._wsfuChartState;
+            if (!s) return;
             if (mx < margins.left || mx > r.width - margins.right || my < margins.top || my > r.height - margins.bottom) {
-                if (window._wsfuChartState?.hoverU !== null) {
-                    window._wsfuChartState.hoverU = null;
-                    const s = window._wsfuChartState;
-                    drawWsfuChart(s.totalWsfu, s.currentGpm, s.activeCurve);
+                if (s.hoverU !== null) {
+                    s.hoverU = null;
+                    drawWsfuChart(s.totalWsfu, s.currentGpm, s.activeCurve, s.extraPoints);
                 }
                 return;
             }
-            const s = window._wsfuChartState;
-            const curMaxW = Math.max(250, Math.ceil((s.totalWsfu * 1.25) / 50) * 50);
-            const u = Math.max(0, Math.min(curMaxW, Math.round(((mx - margins.left) / cw) * curMaxW)));
+            const u = Math.max(0, Math.min(s.maxW, Math.round(((mx - margins.left) / cw) * s.maxW)));
             if (s.hoverU !== u) {
                 s.hoverU = u;
-                drawWsfuChart(s.totalWsfu, s.currentGpm, s.activeCurve);
+                drawWsfuChart(s.totalWsfu, s.currentGpm, s.activeCurve, s.extraPoints);
             }
         });
         canvas.addEventListener('mouseleave', () => {
-            if (window._wsfuChartState && window._wsfuChartState.hoverU !== null) {
-                window._wsfuChartState.hoverU = null;
-                const s = window._wsfuChartState;
-                drawWsfuChart(s.totalWsfu, s.currentGpm, s.activeCurve);
+            const s = window._wsfuChartState;
+            if (s && s.hoverU !== null) {
+                s.hoverU = null;
+                drawWsfuChart(s.totalWsfu, s.currentGpm, s.activeCurve, s.extraPoints);
             }
         });
     }
 
+    // Helper for markers (Total, Cold, Hot)
+    const drawMarker = (u, g, color, label, dy = -10) => {
+        if (!(u > 0 && g > 0)) return;
+        const px = getX(u), py = getY(g);
+        ctx.beginPath();
+        ctx.arc(px, py, 5.5, 0, 2 * Math.PI);
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = isDark ? '#ffffff' : '#0f172a';
+        ctx.stroke();
+
+        ctx.font = 'bold 10px Inter, sans-serif';
+        const tw = ctx.measureText(label).width + 10;
+        const bx = Math.max(margins.left + 4, Math.min(margins.left + w - tw - 4, px - tw / 2));
+        const by = Math.max(margins.top + 24, Math.min(margins.top + h - 20, py + dy - 8));
+        ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.90)' : 'rgba(255, 255, 255, 0.92)';
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, tw, 17, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, bx + 5, by + 8.5);
+    };
+
     if (totalWsfu > 0 && currentGpm > 0) {
-        const px = getX(totalWsfu);
-        const py = getY(currentGpm);
+        const px = getX(totalWsfu), py = getY(currentGpm);
         ctx.save();
         ctx.setLineDash([4, 4]);
         ctx.strokeStyle = isDark ? '#f8fafc' : '#0f172a';
@@ -2198,20 +2236,20 @@ function drawWsfuChart(totalWsfu, currentGpm, activeCurve) {
         ctx.stroke();
         ctx.restore();
 
-        ctx.beginPath();
-        ctx.arc(px, py, 6, 0, 2 * Math.PI);
-        ctx.fillStyle = activeCurve === 'A' ? '#ef4444' : '#06b6d4';
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = isDark ? '#ffffff' : '#0f172a';
-        ctx.stroke();
+        if (extraPoints && extraPoints.hwWsfu > 0) {
+            drawMarker(extraPoints.hwWsfu, extraPoints.hwGpm, '#f97316', `HW ${extraPoints.hwGpm.toFixed(1)} GPM`, 16);
+        }
+        if (extraPoints && extraPoints.cwWsfu > 0 && Math.abs(extraPoints.cwWsfu - totalWsfu) > 2) {
+            drawMarker(extraPoints.cwWsfu, extraPoints.cwGpm, '#3b82f6', `CW ${extraPoints.cwGpm.toFixed(1)} GPM`, -14);
+        }
+        drawMarker(totalWsfu, currentGpm, activeCurve === 'A' ? '#ef4444' : '#06b6d4', `Total ${currentGpm.toFixed(1)} GPM`, -14);
     }
 
     const hU = window._wsfuChartState?.hoverU;
     if (hU !== null && hU !== undefined) {
         const hx = getX(hU);
-        const gA = calcA(hU);
-        const gB = calcB(hU);
+        const gA = evalCurve(hU, 'A');
+        const gB = evalCurve(hU, 'B');
         const hyA = getY(gA);
         const hyB = getY(gB);
 
@@ -2234,12 +2272,12 @@ function drawWsfuChart(totalWsfu, currentGpm, activeCurve) {
         const t1 = `WSFU: ${hU} Units`;
         const t2 = `Curve A: ${gA.toFixed(1)} GPM (${(gA * 0.06309).toFixed(2)} L/s)`;
         const t3 = `Curve B: ${gB.toFixed(1)} GPM (${(gB * 0.06309).toFixed(2)} L/s)`;
-        ctx.font = '600 11px Inter, sans-serif';
+        ctx.font = '600 10.5px Inter, sans-serif';
         const bw = Math.max(ctx.measureText(t2).width, ctx.measureText(t3).width) + 20;
         const bh = 58;
         let tx = hx + 12;
         if (tx + bw > margins.left + w) tx = hx - bw - 12;
-        const ty = Math.max(margins.top + 8, Math.min(hyA, hyB) - 18);
+        const ty = Math.max(margins.top + 8, Math.min(margins.top + h - bh - 8, Math.min(hyA, hyB) - 18));
 
         ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.94)' : 'rgba(255, 255, 255, 0.96)';
         ctx.strokeStyle = activeCurve === 'A' ? '#ef4444' : '#06b6d4';
@@ -2251,7 +2289,7 @@ function drawWsfuChart(totalWsfu, currentGpm, activeCurve) {
 
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
-        ctx.font = 'bold 11px Inter, sans-serif';
+        ctx.font = 'bold 10.5px Inter, sans-serif';
         ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
         ctx.fillText(t1, tx + 10, ty + 7);
         ctx.font = '600 10.5px Inter, sans-serif';

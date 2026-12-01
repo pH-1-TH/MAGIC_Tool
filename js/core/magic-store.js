@@ -51,6 +51,11 @@
         waterTotalWsfu: 61.0,
         waterPeakGpm: 28.0,
         waterTankM3: 61.0,
+        waterColdPeakGpm: 24.0,
+        waterHotPeakGpm: 12.0,
+        waterHotTankL: 500,
+        waterHeaterKw: 18.0,
+        waterDailyM3: 17.5,
         stormFlowLps: 50.0,
         stormPipeMm: 200,
         pondVolumeM3: 120.0,
@@ -361,6 +366,15 @@
                             if (typeof syncMotorCatalogFromInput === 'function') syncMotorCatalogFromInput('sim');
                             if (typeof calcStarter === 'function') calcStarter();
                         }
+                    }
+                }
+            ],
+            waterDemandPage: [
+                {
+                    label: "Pull Cooling Tower Make-up Water",
+                    getDesc: () => `${(state.ctMakeupM3Day || 0).toFixed(1)} m³/d (${(state.ctMakeupM3Hr || 0).toFixed(2)} m³/h)`,
+                    apply: () => {
+                        if (typeof pullCtMakeupToWaterDemand === 'function') pullCtMakeupToWaterDemand();
                     }
                 }
             ],

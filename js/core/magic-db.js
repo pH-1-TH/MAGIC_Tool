@@ -376,11 +376,13 @@ const magicKnowledgeBase = {
         ]
     },
     waterDemandPage: {
-        title: "Domestic Water Demand & Storage Tank Sizer",
-        standard: "ASPE / IPC Hunter's Curve (WSFU)",
-        summary: "Converts plumbing fixture counts into Water Supply Fixture Units (WSFU), peak flow demand (Curve A Flush Valve vs Curve B Flush Tank), velocity-sized supply main, and storage volume.",
+        title: "Domestic Cold & Hot Water Demand & Tank Sizer",
+        standard: "EIT Thailand / IPC Table E103.3 / UPC / ASPE / ASHRAE Ch. 51 / BS EN 806-3",
+        summary: "Calculates separate Total, Cold, and Hot Water WSFU across 14 public/private fixtures, true piecewise IPC/ASPE Hunter's Curve peak demand, velocity-constrained CW/HW/HWR pipe sizes, EIT Ground/Roof reserve tanks, ASHRAE Ch. 51 hot water heater/tank sizing, Cooling Tower make-up integration, and BS EN 806-3 comparison.",
         formulas: [
-            "Q_peak = f(∑ WSFU), V_pipe = 4·Q / (π·D²) ≤ 2.0 m/s"
+            "Q_peak = Q_Hunter(WSFU, Curve A/B) × f_low + Q_continuous  [IPC Table E103.3(3)]",
+            "V_cold = Occupancy × DailyRate × ReserveDays × (1 + Margin) = V_ground + V_roof",
+            "P_HW,kW = (V_peak,L/h × 4.186 × ΔT) / (3600 × η),  V_HW,L = (V_peak,L/h × SF) / u"
         ]
     },
     stormPage: {

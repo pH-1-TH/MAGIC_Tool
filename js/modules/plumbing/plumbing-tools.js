@@ -1,88 +1,1021 @@
 // ============================================================================
-// Plumbing & Sanitary Modules 15–17: Water Demand, Storm Drainage & Retention Pond
+// Plumbing & Sanitary Modules 15–17B: Water Demand, Storm, Pond & Open Channel
 // File: js/modules/plumbing/plumbing-tools.js
+// Standards: EIT Thailand, IPC Table E103.3(2)/(3), UPC, ASPE, ASHRAE Ch.51, BS EN 806-3
 // ============================================================================
 
+const WATER_DEMAND_STORAGE_KEY = 'magic_water_demand_project_v1';
+
+// Official IPC Table E103.3(3) / ASPE / EIT Hunter's Curve Lookup Points [WSFU, GPM]
+const HUNTER_CURVE_TABLE = {
+    A: [
+        [0, 0], [5, 15], [10, 27], [15, 31], [20, 35], [25, 38], [30, 41],
+        [40, 46.8], [50, 51.5], [60, 55.5], [70, 58.8], [80, 61.6], [90, 64.5],
+        [100, 67.5], [120, 73], [140, 77], [160, 81], [180, 85], [200, 90],
+        [250, 101], [300, 108], [400, 127], [500, 143], [600, 157], [750, 177],
+        [1000, 208], [1250, 239], [1500, 269], [2000, 325], [2500, 380], [3000, 433], [4000, 525]
+    ],
+    B: [
+        [0, 0], [1, 3], [2, 5], [3, 6.5], [4, 8], [5, 9.4], [6, 10.7], [8, 12.8],
+        [10, 14.6], [15, 17.0], [20, 19.6], [25, 22.0], [30, 24.8], [40, 29.0],
+        [50, 32.5], [60, 35.6], [70, 38.4], [80, 41.0], [90, 42.5], [100, 43.5],
+        [120, 48.0], [140, 52.5], [160, 57.0], [180, 61.0], [200, 65.0], [250, 75.0],
+        [300, 85.0], [400, 105.0], [500, 124.0], [600, 143.0], [750, 170.0],
+        [1000, 208.0], [1250, 239.0], [1500, 269.0], [2000, 325.0], [2500, 380.0], [3000, 433.0], [4000, 525.0]
+    ]
+};
+
+const BSEN806_LU_TABLE = [
+    [0, 0], [1, 0.10], [5, 0.28], [10, 0.45], [20, 0.68], [30, 0.88],
+    [50, 1.15], [100, 1.65], [200, 2.35], [500, 3.90], [1000, 5.80], [2000, 8.80]
+];
+
+function interpolatePiecewise(table, x) {
+    if (!table || !table.length || x <= 0) return 0;
+    for (let i = 1; i < table.length; i++) {
+        const [x0, y0] = table[i - 1];
+        const [x1, y1] = table[i];
+        if (x <= x1) {
+            return y0 + ((x - x0) / Math.max(1e-9, x1 - x0)) * (y1 - y0);
+        }
+    }
+    const last = table[table.length - 1];
+    const prev = table[table.length - 2];
+    const slope = (last[1] - prev[1]) / Math.max(1e-9, last[0] - prev[0]);
+    return last[1] + (x - last[0]) * slope;
+}
+
+function evalHunterCurveGpm(wsfu, curveType = 'A') {
+    const key = curveType === 'B' ? 'B' : 'A';
+    return interpolatePiecewise(HUNTER_CURVE_TABLE[key], Math.max(0, Number(wsfu) || 0));
+}
+window.evalHunterCurveGpm = evalHunterCurveGpm;
+
+function evalBsEn806Lps(totalLu) {
+    return interpolatePiecewise(BSEN806_LU_TABLE, Math.max(0, Number(totalLu) || 0));
+}
+
+// 14 Standard Cold & Hot Water Fixtures (IPC Table E103.3(2) / EIT / UPC / ASHRAE Ch.51 / BS EN 806-3)
+const WATER_FIXTURES_CATALOG = [
+    { id: 'wc_fv',  name: 'WC (Flushometer Valve)', category: 'Sanitary', publicTot: 10.0, publicCw: 10.0, publicHw: 0,    privateTot: 6.0,  privateCw: 6.0,  privateHw: 0,    bsEnLu: 10,  ashraeGphPublic: 0,  ashraeGphPrivate: 0,  hasHot: false },
+    { id: 'wc_ft',  name: 'WC (Flush Tank)',        category: 'Sanitary', publicTot: 5.0,  publicCw: 5.0,  publicHw: 0,    privateTot: 2.2,  privateCw: 2.2,  privateHw: 0,    bsEnLu: 2,   ashraeGphPublic: 0,  ashraeGphPrivate: 0,  hasHot: false },
+    { id: 'bidet',  name: 'Bidet / Hand Spray',     category: 'Sanitary', publicTot: 2.0,  publicCw: 2.0,  publicHw: 0,    privateTot: 1.5,  privateCw: 1.5,  privateHw: 0,    bsEnLu: 1,   ashraeGphPublic: 0,  ashraeGphPrivate: 0,  hasHot: false },
+    { id: 'uri',    name: 'Urinal (Flush Valve)',   category: 'Sanitary', publicTot: 5.0,  publicCw: 5.0,  publicHw: 0,    privateTot: 3.0,  privateCw: 3.0,  privateHw: 0,    bsEnLu: 3,   ashraeGphPublic: 0,  ashraeGphPrivate: 0,  hasHot: false },
+    { id: 'lav',    name: 'Lavatory / Washbasin',   category: 'Wash',     publicTot: 2.0,  publicCw: 1.5,  publicHw: 1.5,  privateTot: 1.0,  privateCw: 0.75, privateHw: 0.75, bsEnLu: 1,   ashraeGphPublic: 2,  ashraeGphPrivate: 2,  hasHot: true },
+    { id: 'shw',    name: 'Shower Stall',           category: 'Bathing',  publicTot: 4.0,  publicCw: 3.0,  publicHw: 3.0,  privateTot: 2.0,  privateCw: 1.5,  privateHw: 1.5,  bsEnLu: 2,   ashraeGphPublic: 75, ashraeGphPrivate: 30, hasHot: true },
+    { id: 'tub',    name: 'Bathtub / Tub-Shower',   category: 'Bathing',  publicTot: 4.0,  publicCw: 3.0,  publicHw: 3.0,  privateTot: 3.6,  privateCw: 2.7,  privateHw: 2.7,  bsEnLu: 4,   ashraeGphPublic: 20, ashraeGphPrivate: 20, hasHot: true },
+    { id: 'ksink',  name: 'Kitchen Sink',           category: 'Kitchen',  publicTot: 4.0,  publicCw: 3.0,  publicHw: 3.0,  privateTot: 1.5,  privateCw: 1.1,  privateHw: 1.1,  bsEnLu: 2,   ashraeGphPublic: 20, ashraeGphPrivate: 10, hasHot: true },
+    { id: 'pantry', name: 'Pantry / Bar Sink',      category: 'Kitchen',  publicTot: 2.0,  publicCw: 1.5,  publicHw: 1.5,  privateTot: 1.0,  privateCw: 0.75, privateHw: 0.75, bsEnLu: 1,   ashraeGphPublic: 10, ashraeGphPrivate: 5,  hasHot: true },
+    { id: 'mop',    name: 'Service / Mop Sink',     category: 'Service',  publicTot: 3.0,  publicCw: 2.25, publicHw: 2.25, privateTot: 2.0,  privateCw: 1.5,  privateHw: 1.5,  bsEnLu: 3,   ashraeGphPublic: 20, ashraeGphPrivate: 15, hasHot: true },
+    { id: 'washer', name: 'Clothes Washer',         category: 'Laundry',  publicTot: 4.0,  publicCw: 3.0,  publicHw: 3.0,  privateTot: 2.0,  privateCw: 1.5,  privateHw: 1.5,  bsEnLu: 2,   ashraeGphPublic: 25, ashraeGphPrivate: 15, hasHot: true },
+    { id: 'dish',   name: 'Dishwasher (Hot Only)',  category: 'Kitchen',  publicTot: 4.0,  publicCw: 0,    publicHw: 4.0,  privateTot: 1.4,  privateCw: 0,    privateHw: 1.4,  bsEnLu: 2,   ashraeGphPublic: 50, ashraeGphPrivate: 15, hasHot: true },
+    { id: 'drink',  name: 'Drinking Fountain',      category: 'Service',  publicTot: 0.5,  publicCw: 0.5,  publicHw: 0,    privateTot: 0.25, privateCw: 0.25, privateHw: 0,    bsEnLu: 0.5, ashraeGphPublic: 0,  ashraeGphPrivate: 0,  hasHot: false },
+    { id: 'hose',   name: 'Hose Bibb / Outdoor',    category: 'Service',  publicTot: 2.5,  publicCw: 2.5,  publicHw: 0,    privateTot: 2.5,  privateCw: 2.5,  privateHw: 0,    bsEnLu: 3,   ashraeGphPublic: 0,  ashraeGphPrivate: 0,  hasHot: false }
+];
+
+const WATER_PIPE_SIZES_MM = [
+    { dn: 20,  inch: '3/4"',   idMm: 15.8 },
+    { dn: 25,  inch: '1"',     idMm: 20.9 },
+    { dn: 32,  inch: '1-1/4"', idMm: 26.6 },
+    { dn: 40,  inch: '1-1/2"', idMm: 35.1 },
+    { dn: 50,  inch: '2"',     idMm: 45.0 },
+    { dn: 65,  inch: '2-1/2"', idMm: 56.0 },
+    { dn: 80,  inch: '3"',     idMm: 69.0 },
+    { dn: 100, inch: '4"',     idMm: 90.0 },
+    { dn: 125, inch: '5"',     idMm: 112.0 },
+    { dn: 150, inch: '6"',     idMm: 136.0 },
+    { dn: 200, inch: '8"',     idMm: 180.0 }
+];
+
+const WATER_BUILDING_PRESETS = {
+    office: {
+        label: 'Office Building',
+        desc: 'Public flushometer office with pantry & executive showers.',
+        projectTitle: 'Commercial Office Building',
+        occupancyClass: 'public',
+        curve: 'A',
+        occupants: 250,
+        unitLabel: 'staff',
+        eitDailyRateL: 70,
+        intlDailyRateL: 57,
+        reserveDays: 1.0,
+        groundSplitPct: 70,
+        bldgHeightM: 24,
+        hwDemandFactor: 0.40,
+        hwStorageFactor: 2.00,
+        fixtures: { wc_fv: 12, wc_ft: 0, bidet: 6, uri: 8, lav: 14, shw: 2, tub: 0, ksink: 0, pantry: 4, mop: 2, washer: 0, dish: 0, drink: 4, hose: 2 }
+    },
+    condo: {
+        label: 'Condo / Apartment',
+        desc: 'Private residential flush-tank units with showers, kitchens & laundry.',
+        projectTitle: 'Residential Condo Tower (60 Units)',
+        occupancyClass: 'private',
+        curve: 'B',
+        occupants: 150,
+        unitLabel: 'residents',
+        eitDailyRateL: 200,
+        intlDailyRateL: 185,
+        reserveDays: 1.5,
+        groundSplitPct: 70,
+        bldgHeightM: 32,
+        hwDemandFactor: 0.30,
+        hwStorageFactor: 1.25,
+        fixtures: { wc_fv: 0, wc_ft: 60, bidet: 60, uri: 0, lav: 60, shw: 60, tub: 0, ksink: 60, pantry: 0, mop: 2, washer: 30, dish: 0, drink: 0, hose: 2 }
+    },
+    hotel: {
+        label: 'Hotel Tower',
+        desc: '100-key hotel with high central 60°C hot water storage demand.',
+        projectTitle: '100-Key Hospitality Hotel',
+        occupancyClass: 'private',
+        curve: 'B',
+        occupants: 100,
+        unitLabel: 'rooms',
+        eitDailyRateL: 400,
+        intlDailyRateL: 350,
+        reserveDays: 1.5,
+        groundSplitPct: 70,
+        bldgHeightM: 36,
+        hwDemandFactor: 0.25,
+        hwStorageFactor: 0.80,
+        fixtures: { wc_fv: 4, wc_ft: 100, bidet: 100, uri: 4, lav: 106, shw: 80, tub: 20, ksink: 4, pantry: 4, mop: 4, washer: 4, dish: 2, drink: 0, hose: 2 }
+    },
+    hospital: {
+        label: 'Hospital / Clinic',
+        desc: '80-bed medical facility with 2-day reserve and continuous HW.',
+        projectTitle: '80-Bed Medical Hospital',
+        occupancyClass: 'public',
+        curve: 'A',
+        occupants: 80,
+        unitLabel: 'beds',
+        eitDailyRateL: 600,
+        intlDailyRateL: 500,
+        reserveDays: 2.0,
+        groundSplitPct: 70,
+        bldgHeightM: 28,
+        hwDemandFactor: 0.25,
+        hwStorageFactor: 0.60,
+        fixtures: { wc_fv: 45, wc_ft: 0, bidet: 20, uri: 10, lav: 70, shw: 30, tub: 2, ksink: 6, pantry: 6, mop: 8, washer: 4, dish: 3, drink: 6, hose: 4 }
+    },
+    mall: {
+        label: 'Shopping Mall / Retail',
+        desc: 'High public restroom peak + F&B kitchens and cooling tower make-up.',
+        projectTitle: 'Commercial Shopping Mall',
+        occupancyClass: 'public',
+        curve: 'A',
+        occupants: 1500,
+        unitLabel: 'visitors',
+        eitDailyRateL: 15,
+        intlDailyRateL: 15,
+        reserveDays: 1.0,
+        groundSplitPct: 70,
+        bldgHeightM: 20,
+        hwDemandFactor: 0.35,
+        hwStorageFactor: 1.50,
+        fixtures: { wc_fv: 24, wc_ft: 4, bidet: 12, uri: 16, lav: 32, shw: 2, tub: 0, ksink: 8, pantry: 6, mop: 6, washer: 0, dish: 4, drink: 6, hose: 4 }
+    },
+    school: {
+        label: 'School / Academic',
+        desc: '400-student academic building with flush valves & lavatories.',
+        projectTitle: 'Academic School Building',
+        occupancyClass: 'public',
+        curve: 'A',
+        occupants: 400,
+        unitLabel: 'students',
+        eitDailyRateL: 50,
+        intlDailyRateL: 45,
+        reserveDays: 1.0,
+        groundSplitPct: 60,
+        bldgHeightM: 16,
+        hwDemandFactor: 0.40,
+        hwStorageFactor: 1.00,
+        fixtures: { wc_fv: 16, wc_ft: 0, bidet: 6, uri: 12, lav: 20, shw: 6, tub: 0, ksink: 2, pantry: 2, mop: 3, washer: 0, dish: 1, drink: 8, hose: 2 }
+    }
+};
+
+function createDefaultWaterDemandProject(presetId = 'office') {
+    const p = WATER_BUILDING_PRESETS[presetId] || WATER_BUILDING_PRESETS.office;
+    return {
+        activeStep: 1,
+        presetId,
+        projectTitle: p.projectTitle,
+        standard: 'EIT',
+        occupancyClass: p.occupancyClass,
+        curve: p.curve,
+        lowFlowFactor: 1.0,
+        occupants: p.occupants,
+        unitLabel: p.unitLabel,
+        eitDailyRateL: p.eitDailyRateL,
+        intlDailyRateL: p.intlDailyRateL,
+        reserveDays: p.reserveDays,
+        groundSplitPct: p.groundSplitPct,
+        tankMarginPct: 15,
+        tankDepthM: 3.0,
+        bldgHeightM: p.bldgHeightM,
+        ctMakeupM3Day: 0,
+        ctMakeupLps: 0,
+        otherContLps: 0,
+        otherContM3Day: 0,
+        coldTempC: 25,
+        hotStorageTempC: 60,
+        hotDeliveryTempC: 43,
+        hwDemandFactor: p.hwDemandFactor,
+        hwStorageFactor: p.hwStorageFactor,
+        hwUsableFrac: 0.75,
+        hwHeaterEff: 0.95,
+        hwHeatPumpCop: 3.5,
+        cwMaxVelMs: 2.0,
+        hwMaxVelMs: 1.5,
+        hwrMaxVelMs: 0.9,
+        fixtures: Object.assign({}, p.fixtures)
+    };
+}
+
+function normalizeWaterDemandProject(raw) {
+    const base = createDefaultWaterDemandProject('office');
+    if (!raw || typeof raw !== 'object') return base;
+    const fixtures = {};
+    WATER_FIXTURES_CATALOG.forEach(f => {
+        const val = raw.fixtures && raw.fixtures[f.id] !== undefined ? Number(raw.fixtures[f.id]) : (base.fixtures[f.id] || 0);
+        fixtures[f.id] = Math.max(0, Math.min(2000, Math.round(val || 0)));
+    });
+    return {
+        activeStep: Math.max(1, Math.min(5, Math.round(Number(raw.activeStep) || 1))),
+        presetId: WATER_BUILDING_PRESETS[raw.presetId] ? raw.presetId : 'office',
+        projectTitle: String(raw.projectTitle || base.projectTitle).slice(0, 80),
+        standard: ['EIT', 'IPC_ASPE', 'UPC', 'BS_EN', 'CONSERVATIVE'].includes(raw.standard) ? raw.standard : 'EIT',
+        occupancyClass: raw.occupancyClass === 'private' ? 'private' : 'public',
+        curve: raw.curve === 'B' ? 'B' : 'A',
+        lowFlowFactor: Math.max(0.6, Math.min(1.1, Number(raw.lowFlowFactor) || 1.0)),
+        occupants: Math.max(1, Math.min(50000, Number(raw.occupants) || base.occupants)),
+        unitLabel: String(raw.unitLabel || base.unitLabel).slice(0, 20),
+        eitDailyRateL: Math.max(5, Math.min(2000, Number(raw.eitDailyRateL) || base.eitDailyRateL)),
+        intlDailyRateL: Math.max(5, Math.min(2000, Number(raw.intlDailyRateL) || base.intlDailyRateL)),
+        reserveDays: Math.max(0.1, Math.min(7.0, Number(raw.reserveDays) || base.reserveDays)),
+        groundSplitPct: Math.max(0, Math.min(100, Number(raw.groundSplitPct ?? 70))),
+        tankMarginPct: Math.max(0, Math.min(50, Number(raw.tankMarginPct ?? 15))),
+        tankDepthM: Math.max(1.5, Math.min(6.0, Number(raw.tankDepthM ?? 3.0))),
+        bldgHeightM: Math.max(3, Math.min(300, Number(raw.bldgHeightM ?? 24))),
+        ctMakeupM3Day: Math.max(0, Math.min(5000, Number(raw.ctMakeupM3Day ?? 0))),
+        ctMakeupLps: Math.max(0, Math.min(200, Number(raw.ctMakeupLps ?? 0))),
+        otherContLps: Math.max(0, Math.min(200, Number(raw.otherContLps ?? 0))),
+        otherContM3Day: Math.max(0, Math.min(5000, Number(raw.otherContM3Day ?? 0))),
+        coldTempC: Math.max(5, Math.min(35, Number(raw.coldTempC ?? 25))),
+        hotStorageTempC: Math.max(45, Math.min(80, Number(raw.hotStorageTempC ?? 60))),
+        hotDeliveryTempC: Math.max(35, Math.min(55, Number(raw.hotDeliveryTempC ?? 43))),
+        hwDemandFactor: Math.max(0.1, Math.min(1.0, Number(raw.hwDemandFactor ?? 0.40))),
+        hwStorageFactor: Math.max(0.3, Math.min(3.0, Number(raw.hwStorageFactor ?? 1.25))),
+        hwUsableFrac: Math.max(0.5, Math.min(0.9, Number(raw.hwUsableFrac ?? 0.75))),
+        hwHeaterEff: Math.max(0.7, Math.min(1.0, Number(raw.hwHeaterEff ?? 0.95))),
+        hwHeatPumpCop: Math.max(1.8, Math.min(5.5, Number(raw.hwHeatPumpCop ?? 3.5))),
+        cwMaxVelMs: Math.max(1.0, Math.min(3.0, Number(raw.cwMaxVelMs ?? 2.0))),
+        hwMaxVelMs: Math.max(0.8, Math.min(2.2, Number(raw.hwMaxVelMs ?? 1.5))),
+        hwrMaxVelMs: Math.max(0.5, Math.min(1.5, Number(raw.hwrMaxVelMs ?? 0.9))),
+        fixtures
+    };
+}
+
+function loadWaterDemandProject() {
+    try {
+        if (typeof localStorage !== 'undefined') {
+            const saved = localStorage.getItem(WATER_DEMAND_STORAGE_KEY);
+            if (saved) return normalizeWaterDemandProject(JSON.parse(saved));
+        }
+    } catch { }
+    return createDefaultWaterDemandProject('office');
+}
+
+function saveWaterDemandProject() {
+    try {
+        if (typeof localStorage !== 'undefined' && window.waterDemandProject) {
+            localStorage.setItem(WATER_DEMAND_STORAGE_KEY, JSON.stringify(window.waterDemandProject));
+        }
+    } catch { }
+}
+
+window.waterDemandProject = loadWaterDemandProject();
+
+function sizeWaterPipeForFlow(flowLps, maxVelMs) {
+    const qM3s = Math.max(0, flowLps) / 1000;
+    if (qM3s <= 0) return { dn: 20, inch: '3/4"', idMm: 15.8, velMs: 0, flowLps: 0 };
+    const hit = WATER_PIPE_SIZES_MM.find(s => (qM3s / (Math.PI * Math.pow(s.idMm / 2000, 2))) <= maxVelMs) || WATER_PIPE_SIZES_MM[WATER_PIPE_SIZES_MM.length - 1];
+    const velMs = qM3s / (Math.PI * Math.pow(hit.idMm / 2000, 2));
+    return { dn: hit.dn, inch: hit.inch, idMm: hit.idMm, velMs, flowLps };
+}
+
+function solveWaterDemandProject(projInput) {
+    const p = normalizeWaterDemandProject(projInput || window.waterDemandProject);
+    const isPub = p.occupancyClass === 'public';
+
+    let totWsfu = 0;
+    let cwWsfu = 0;
+    let hwWsfu = 0;
+    let totalLu = 0;
+    let ashraeGrossGph = 0;
+
+    const fixtureRows = WATER_FIXTURES_CATALOG.map(f => {
+        const qty = p.fixtures[f.id] || 0;
+        const wTot = isPub ? f.publicTot : f.privateTot;
+        const wCw = isPub ? f.publicCw : f.privateCw;
+        const wHw = isPub ? f.publicHw : f.privateHw;
+        const subTot = qty * wTot;
+        const subCw = qty * wCw;
+        const subHw = qty * wHw;
+        const subLu = qty * f.bsEnLu;
+        const gphUnit = isPub ? f.ashraeGphPublic : f.ashraeGphPrivate;
+        const subGph = qty * gphUnit;
+
+        totWsfu += subTot;
+        cwWsfu += subCw;
+        hwWsfu += subHw;
+        totalLu += subLu;
+        ashraeGrossGph += subGph;
+
+        return { fixture: f, qty, wTot, wCw, wHw, subTot, subCw, subHw, subLu, subGph };
+    });
+
+    // Hunter's Curve Flows (GPM)
+    const qTotHunterGpm = evalHunterCurveGpm(totWsfu, p.curve) * p.lowFlowFactor;
+    const qCwHunterGpm  = evalHunterCurveGpm(cwWsfu, p.curve) * p.lowFlowFactor;
+    const qHwHunterGpm  = evalHunterCurveGpm(hwWsfu, 'B') * p.lowFlowFactor; // HW always non-flushometer (Curve B)
+
+    const contLps = p.ctMakeupLps + p.otherContLps;
+    const contGpm = contLps / 0.06309;
+
+    const qHunterTotLps = qTotHunterGpm * 0.06309 + contLps;
+    const qHunterCwLps  = qCwHunterGpm * 0.06309 + contLps;
+    const qHunterHwLps  = qHwHunterGpm * 0.06309;
+
+    // International Comparisons
+    const qBsEnPeakLps = evalBsEn806Lps(totalLu) * p.lowFlowFactor + contLps;
+    const qBsEnPeakGpm = qBsEnPeakLps / 0.06309;
+    const qUpcPeakGpm  = (evalHunterCurveGpm(totWsfu, p.curve) * (isPub && p.curve === 'A' ? 1.04 : 1.0)) * p.lowFlowFactor + contGpm;
+    const qUpcPeakLps  = qUpcPeakGpm * 0.06309;
+
+    let activePeakLps = qHunterTotLps;
+    if (p.standard === 'BS_EN') activePeakLps = qBsEnPeakLps;
+    else if (p.standard === 'UPC') activePeakLps = qUpcPeakLps;
+    else if (p.standard === 'CONSERVATIVE') activePeakLps = Math.max(qHunterTotLps, qBsEnPeakLps, qUpcPeakLps);
+
+    const activePeakGpm = activePeakLps / 0.06309;
+    const coldPeakLps = p.standard === 'BS_EN' ? (qBsEnPeakLps * (cwWsfu / Math.max(1, totWsfu))) : qHunterCwLps;
+    const coldPeakGpm = coldPeakLps / 0.06309;
+    const hotPeakLps = qHunterHwLps;
+    const hotPeakGpm = hotPeakLps / 0.06309;
+    const hwrFlowLps = hwWsfu > 0 ? Math.max(0.08, hotPeakLps * 0.12) : 0;
+
+    // Supply Pipe Sizing
+    const pipeMain = sizeWaterPipeForFlow(activePeakLps, p.cwMaxVelMs);
+    const pipeCold = sizeWaterPipeForFlow(coldPeakLps, p.cwMaxVelMs);
+    const pipeHot  = sizeWaterPipeForFlow(hotPeakLps, p.hwMaxVelMs);
+    const pipeHwr  = sizeWaterPipeForFlow(hwrFlowLps, p.hwrMaxVelMs);
+
+    // Cold Water Daily & Storage Tank Sizing (EIT vs International)
+    const dailyOccEitM3  = (p.occupants * p.eitDailyRateL) / 1000;
+    const dailyOccIntlM3 = (p.occupants * p.intlDailyRateL) / 1000;
+    const dailyContM3 = p.ctMakeupM3Day + p.otherContM3Day;
+
+    const activeDailyM3 = (p.standard === 'IPC_ASPE' || p.standard === 'UPC' || p.standard === 'BS_EN')
+        ? (dailyOccIntlM3 + dailyContM3)
+        : (p.standard === 'CONSERVATIVE' ? Math.max(dailyOccEitM3, dailyOccIntlM3) + dailyContM3 : dailyOccEitM3 + dailyContM3);
+
+    const reserveHrs = p.reserveDays * 24;
+    const netStorageM3 = activeDailyM3 * p.reserveDays;
+    const grossStorageM3 = netStorageM3 * (1 + p.tankMarginPct / 100);
+    const groundTankM3 = grossStorageM3 * (p.groundSplitPct / 100);
+    const roofTankM3 = grossStorageM3 - groundTankM3;
+
+    const calcTankFootprint = (vol) => {
+        if (vol <= 0.1) return { L: 0, W: 0, H: 0 };
+        const area = vol / p.tankDepthM;
+        const w = Math.ceil(Math.sqrt(area / 1.4) * 2) / 2;
+        const l = Math.ceil((area / Math.max(0.5, w)) * 2) / 2;
+        return { L: l, W: w, H: Number((p.tankDepthM + 0.3).toFixed(1)) };
+    };
+    const groundDim = calcTankFootprint(groundTankM3);
+    const roofDim = calcTankFootprint(roofTankM3);
+
+    // Transfer & Booster Pump Estimates
+    const transferLps = roofTankM3 > 0 ? (roofTankM3 * 1000) / (3 * 3600) : (activeDailyM3 * 1000) / (4 * 3600);
+    const transferHeadM = p.bldgHeightM + 10;
+    const transferKw = Number((((transferLps * transferHeadM * 9.81) / 1000) / 0.65).toFixed(2));
+    const boosterHeadM = p.groundSplitPct >= 95 ? (p.bldgHeightM + 22) : 22;
+    const boosterKw = Number((((activePeakLps * boosterHeadM * 9.81) / 1000) / 0.68).toFixed(2));
+
+    // Hot Water System (ASHRAE Ch.51 / ASPE)
+    const hwProbMaxGph = ashraeGrossGph * p.hwDemandFactor;
+    const hwProbMaxLph = hwProbMaxGph * 3.78541;
+    const hwRawStorageL = hwWsfu > 0 ? (hwProbMaxLph * p.hwStorageFactor) / p.hwUsableFrac : 0;
+    const hwStorageTankL = hwWsfu > 0 ? Math.max(100, Math.ceil(hwRawStorageL / 50) * 50) : 0;
+    const deltaTHw = Math.max(5, p.hotStorageTempC - p.coldTempC);
+    const hwElectricKw = hwWsfu > 0 ? (hwProbMaxLph * 4.186 * deltaTHw) / (3600 * p.hwHeaterEff) : 0;
+    const hwHeatPumpElecKw = hwWsfu > 0 ? (hwElectricKw * p.hwHeaterEff) / p.hwHeatPumpCop : 0;
+    const hwBtuh = hwElectricKw * 3412.14;
+    const hwMixRatioPct = ((p.hotDeliveryTempC - p.coldTempC) / deltaTHw) * 100;
+
+    // Standard Conflict Comparison Table
+    const eitTankM3 = (dailyOccEitM3 + dailyContM3) * p.reserveDays * (1 + p.tankMarginPct / 100);
+    const intlTankM3 = (dailyOccIntlM3 + dailyContM3) * p.reserveDays * (1 + p.tankMarginPct / 100);
+    const conflicts = [
+        {
+            key: 'peak',
+            topic: 'Peak Simultaneous Demand',
+            eitVal: `Hunter ${p.curve}: ${qHunterTotLps.toFixed(2)} L/s (${(qHunterTotLps / 0.06309).toFixed(1)} GPM)`,
+            ipcVal: `IPC E103.3 / ASPE: ${qHunterTotLps.toFixed(2)} L/s | UPC: ${qUpcPeakLps.toFixed(2)} L/s`,
+            bsenVal: `BS EN 806-3 (${totalLu.toFixed(0)} LU): ${qBsEnPeakLps.toFixed(2)} L/s`,
+            isConflict: Math.abs(qHunterTotLps - qBsEnPeakLps) > 0.4,
+            note: 'IPC/EIT Hunter curves weight flush valves heavily vs. BS EN 806-3 Loading Units square-root probability.'
+        },
+        {
+            key: 'daily',
+            topic: 'Daily Consumption & Cold Tank',
+            eitVal: `${p.eitDailyRateL} L/unit/d -> Tank ${eitTankM3.toFixed(1)} m³`,
+            ipcVal: `${p.intlDailyRateL} L/unit/d (ASPE) -> Tank ${intlTankM3.toFixed(1)} m³`,
+            bsenVal: `Municipal Direct or 0.5–1.0 day local reserve`,
+            isConflict: Math.abs(eitTankM3 - intlTankM3) > 1.0,
+            note: 'EIT Thailand often specifies 1.0–2.0 day reserve split 70% Ground + 30% Roof due to supply continuity.'
+        },
+        {
+            key: 'hw_vel',
+            topic: 'Hot Water Temp & Velocity',
+            eitVal: `60°C Storage • CW≤${p.cwMaxVelMs} / HW≤${p.hwMaxVelMs} m/s`,
+            ipcVal: `60°C Storage (Legionella) • HWR ≤ 0.9 m/s`,
+            bsenVal: `60°C Calorifier / 55°C Return Loop`,
+            isConflict: false,
+            note: 'ASHRAE Ch. 51 & BS EN align on ≥60°C storage to prevent Legionella & ≤0.9–1.5 m/s HW velocity to prevent erosion.'
+        }
+    ];
+
+    return {
+        project: p,
+        fixtureRows,
+        wsfu: { totWsfu, cwWsfu, hwWsfu, totalLu, ashraeGrossGph },
+        flow: {
+            activePeakGpm, activePeakLps,
+            coldPeakGpm, coldPeakLps,
+            hotPeakGpm, hotPeakLps,
+            hwrFlowLps,
+            qTotHunterGpm, qCwHunterGpm, qHwHunterGpm,
+            qBsEnPeakLps, qBsEnPeakGpm,
+            qUpcPeakLps, qUpcPeakGpm,
+            contLps, contGpm
+        },
+        pipes: { pipeMain, pipeCold, pipeHot, pipeHwr },
+        tank: {
+            dailyOccEitM3, dailyOccIntlM3, dailyContM3, activeDailyM3,
+            reserveHrs, netStorageM3, grossStorageM3, groundTankM3, roofTankM3,
+            groundDim, roofDim, eitTankM3, intlTankM3,
+            transferLps, transferHeadM, transferKw,
+            boosterHeadM, boosterKw
+        },
+        hotWater: {
+            hwProbMaxGph, hwProbMaxLph, hwStorageTankL, deltaTHw,
+            hwElectricKw, hwHeatPumpElecKw, hwBtuh, hwMixRatioPct
+        },
+        conflicts
+    };
+}
+
+// Legacy + New UI Actions for #waterDemandPage
 function populateWSFUTable() {
     const body = document.getElementById('wsfu_table_body');
     if (!body) return;
-    const defaultQtys = { wc_fv: 4, wc_ft: 0, lav: 6, uri: 2, shw: 1, snk: 2 };
-    body.innerHTML = wsfuData.map((f, idx) => `
-    <tr class="border-b border-slate-100 dark:border-slate-700/60">
-        <td class="py-2 font-medium">${f.name}</td>
-        <td class="py-2 text-center text-slate-400">${f.unit}</td>
-        <td class="py-2 text-center">
-            <input type="number" id="qty_${f.id}" value="${defaultQtys[f.id] ?? (idx === 0 ? 4 : (idx === 2 ? 6 : 2))}" min="0" class="w-16 p-1 text-center border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:ring-2 focus:ring-cyan-500 outline-none" oninput="calcWater()">
-        </td>
-        <td class="py-2 text-right font-mono font-bold text-cyan-600 dark:text-cyan-400" id="sub_${f.id}">0.0</td>
-    </tr>
-`).join('');
+    const p = window.waterDemandProject || createDefaultWaterDemandProject('office');
+    const isPub = p.occupancyClass === 'public';
+
+    body.innerHTML = WATER_FIXTURES_CATALOG.map(f => {
+        const wTot = isPub ? f.publicTot : f.privateTot;
+        const wCw = isPub ? f.publicCw : f.privateCw;
+        const wHw = isPub ? f.publicHw : f.privateHw;
+        const qty = p.fixtures[f.id] || 0;
+        const sub = qty * wTot;
+        return `
+        <tr class="border-b border-slate-100 dark:border-slate-700/60 hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
+            <td class="py-2 pr-2 font-medium text-xs">${f.name}${f.hasHot ? ' <span class="px-1 py-0.5 rounded bg-rose-500/10 text-rose-500 text-[9px] font-bold">CW/HW</span>' : ' <span class="px-1 py-0.5 rounded bg-sky-500/10 text-sky-500 text-[9px] font-bold">CW</span>'}</td>
+            <td class="py-2 text-center font-mono text-[11px] text-slate-500">${wTot} <span class="text-[10px] text-slate-400">(${wCw}/${wHw})</span></td>
+            <td class="py-2 text-center">
+                <input type="number" id="qty_${f.id}" value="${qty}" min="0" max="2000"
+                    class="w-16 p-1 text-center text-xs font-mono border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:ring-2 focus:ring-cyan-500 outline-none"
+                    oninput="updateWaterFixtureQty('${f.id}', this.value)">
+            </td>
+            <td class="py-2 text-right font-mono text-xs font-bold text-cyan-600 dark:text-cyan-400" id="sub_${f.id}">${sub.toFixed(1)}</td>
+        </tr>`;
+    }).join('');
+}
+
+function setWaterDemandStep(step) {
+    window.waterDemandProject.activeStep = Math.max(1, Math.min(5, Number(step) || 1));
+    saveWaterDemandProject();
+    renderWaterDemandDesigner();
+    const page = document.getElementById('waterDemandPage');
+    if (page && !page.classList.contains('hidden') && window.waterDemandProject.activeStep === 3) {
+        requestAnimationFrame(() => {
+            const res = window._lastWaterDemandSolution;
+            if (res && typeof drawWsfuChart === 'function') {
+                drawWsfuChart(res.wsfu.totWsfu, res.flow.activePeakGpm, res.project.curve, {
+                    cwWsfu: res.wsfu.cwWsfu,
+                    cwGpm: res.flow.coldPeakGpm,
+                    hwWsfu: res.wsfu.hwWsfu,
+                    hwGpm: res.flow.hotPeakGpm
+                });
+            }
+        });
+    }
 }
 
 function applyWsfuPreset(preset) {
-    const presets = {
-        office: [6, 0, 8, 4, 0, 2],
-        condo:  [0, 24, 24, 0, 24, 24],
-        mall:   [16, 4, 20, 10, 2, 8],
-        clear:  [0, 0, 0, 0, 0, 0]
-    };
-    const vals = presets[preset] || presets.office;
-    wsfuData.forEach((f, idx) => {
-        const el = document.getElementById(`qty_${f.id}`);
-        if (el) el.value = vals[idx] ?? 0;
-    });
-    const curveEl = document.getElementById('wsfu_curve');
-    if (curveEl && preset === 'condo') curveEl.value = 'B';
-    else if (curveEl && (preset === 'office' || preset === 'mall')) curveEl.value = 'A';
-    calcWater();
+    if (preset === 'clear') {
+        WATER_FIXTURES_CATALOG.forEach(f => { window.waterDemandProject.fixtures[f.id] = 0; });
+        saveWaterDemandProject();
+        populateWSFUTable();
+        renderWaterDemandDesigner();
+        return;
+    }
+    const tpl = WATER_BUILDING_PRESETS[preset];
+    if (!tpl) return;
+    const prevStep = window.waterDemandProject ? window.waterDemandProject.activeStep : 1;
+    const prevStd = window.waterDemandProject ? window.waterDemandProject.standard : 'EIT';
+    const next = createDefaultWaterDemandProject(preset);
+    next.activeStep = prevStep;
+    next.standard = prevStd;
+    window.waterDemandProject = next;
+    saveWaterDemandProject();
+    populateWSFUTable();
+    renderWaterDemandDesigner();
+    if (window.MagicSecurity) window.MagicSecurity.showToast(`Loaded ${tpl.label} profile`, 'success');
 }
 
-function calcWater() {
-    let total = 0;
-    wsfuData.forEach(f => {
-        const el = document.getElementById(`qty_${f.id}`);
-        const qty = el ? (parseInt(el.value) || 0) : 0;
-        const sub = qty * f.unit;
-        const subEl = document.getElementById(`sub_${f.id}`);
-        if (subEl) subEl.innerText = sub.toFixed(1);
-        total += sub;
-    });
-    const totEl = document.getElementById('wsfu_total');
-    if (totEl) totEl.innerText = total.toFixed(1);
+function setWaterStandard(std) {
+    window.waterDemandProject.standard = ['EIT', 'IPC_ASPE', 'UPC', 'BS_EN', 'CONSERVATIVE'].includes(std) ? std : 'EIT';
+    saveWaterDemandProject();
+    renderWaterDemandDesigner();
+}
 
-    const curve = document.getElementById('wsfu_curve')?.value || 'A';
-    let gpm = 0;
-    if (curve === 'A') {
-        gpm = 10 + 0.25 * total + 0.00008 * Math.pow(total, 1.9);
+function setWaterOccupancyClass(cls) {
+    window.waterDemandProject.occupancyClass = cls === 'private' ? 'private' : 'public';
+    saveWaterDemandProject();
+    populateWSFUTable();
+    renderWaterDemandDesigner();
+}
+
+function updateWaterFixtureQty(id, val) {
+    window.waterDemandProject.fixtures[id] = Math.max(0, Math.min(2000, Math.round(parseFloat(val) || 0)));
+    saveWaterDemandProject();
+    renderWaterDemandDesigner(false);
+}
+
+function updateWaterProjectField(field, value) {
+    const p = window.waterDemandProject;
+    if (!p) return;
+    const numFields = ['lowFlowFactor', 'occupants', 'eitDailyRateL', 'intlDailyRateL', 'reserveDays', 'groundSplitPct', 'tankMarginPct', 'tankDepthM', 'bldgHeightM', 'ctMakeupM3Day', 'ctMakeupLps', 'otherContLps', 'otherContM3Day', 'coldTempC', 'hotStorageTempC', 'hotDeliveryTempC', 'hwDemandFactor', 'hwStorageFactor', 'hwHeatPumpCop', 'cwMaxVelMs', 'hwMaxVelMs', 'hwrMaxVelMs'];
+    if (numFields.includes(field)) {
+        p[field] = parseFloat(value);
     } else {
-        gpm = 5 + 0.18 * total + 0.00004 * Math.pow(total, 1.9);
+        p[field] = value;
     }
-    if (total === 0) gpm = 0;
-
-    const lps = gpm * 0.06309;
-    document.getElementById('wsfu_res_gpm').innerText = `${gpm.toFixed(1)} GPM`;
-    document.getElementById('wsfu_res_lps').innerText = `${lps.toFixed(2)} L/s`;
-
-    const hrs = parseFloat(document.getElementById('wsfu_tank_hrs')?.value) || 24;
-    const vol_m3 = (gpm * 0.003785 * 60 * 0.4) * hrs;
-    document.getElementById('wsfu_res_tank_m3').innerText = `${vol_m3.toFixed(1)} m³`;
-    document.getElementById('wsfu_res_tank_gal').innerText = `${Math.round(vol_m3 * 264.17).toLocaleString()} US Gal`;
-
-    // Main supply pipe size recommendation (target v <= 2.0 m/s)
-    const stdPipes = [20, 25, 32, 40, 50, 65, 80, 100, 125, 150, 200];
-    const flowM3s = lps / 1000;
-    let recPipe = stdPipes[0];
-    let vel = 0;
-    if (flowM3s > 0) {
-        recPipe = stdPipes.find(d => (flowM3s / (Math.PI * Math.pow(d / 2000, 2))) <= 2.0) || 200;
-        vel = flowM3s / (Math.PI * Math.pow(recPipe / 2000, 2));
+    if (field === 'ctMakeupM3Day') {
+        p.ctMakeupLps = Number((((p.ctMakeupM3Day || 0) * 1000) / 86400).toFixed(2));
+    } else if (field === 'otherContLps') {
+        p.otherContM3Day = Number(((p.otherContLps || 0) * 86.4).toFixed(1));
     }
-    const pipeEl = document.getElementById('wsfu_res_pipe');
-    const velEl = document.getElementById('wsfu_res_vel');
-    if (pipeEl) pipeEl.innerText = total > 0 ? `Ø${recPipe} mm` : '-- mm';
-    if (velEl) velEl.innerText = total > 0 ? `Velocity: ${vel.toFixed(2)} m/s` : 'Target ≤ 2.0 m/s';
+    window.waterDemandProject = normalizeWaterDemandProject(p);
+    saveWaterDemandProject();
+    renderWaterDemandDesigner();
+}
 
-    drawWsfuChart(total, gpm, curve);
+function pullCtMakeupToWaterDemand() {
+    if (!window.MagicStore) return;
+    const m3Day = Number(window.MagicStore.get('ctMakeupM3Day')) || 0;
+    const m3Hr = Number(window.MagicStore.get('ctMakeupM3Hr')) || (m3Day / 24);
+    window.waterDemandProject.ctMakeupM3Day = Number(m3Day.toFixed(1));
+    window.waterDemandProject.ctMakeupLps = Number(((m3Hr * 1000) / 3600).toFixed(2));
+    saveWaterDemandProject();
+    renderWaterDemandDesigner();
+    if (window.MagicSecurity) {
+        window.MagicSecurity.showToast(`Pulled Cooling Tower Make-up: ${m3Day.toFixed(1)} m³/d (${window.waterDemandProject.ctMakeupLps.toFixed(2)} L/s)`, 'success');
+    }
+}
+
+function renderWaterDemandDesigner(syncInputs = true) {
+    const p = window.waterDemandProject;
+    if (!p) return;
+
+    // Sync legacy DOM fields if edited externally (e.g. wsfu_curve / wsfu_tank_hrs)
+    const curveEl = document.getElementById('wsfu_curve');
+    const hrsEl = document.getElementById('wsfu_tank_hrs');
+    if (syncInputs) {
+        if (curveEl && document.activeElement !== curveEl) curveEl.value = p.curve;
+        if (hrsEl && document.activeElement !== hrsEl) hrsEl.value = Math.round(p.reserveDays * 24);
+    }
+
+    const res = solveWaterDemandProject(p);
+    window._lastWaterDemandSolution = res;
+    const esc = window.escapeHtml || (s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+
+    // Update fixture row sub-totals without rebuilding inputs while typing
+    res.fixtureRows.forEach(r => {
+        const subEl = document.getElementById(`sub_${r.fixture.id}`);
+        if (subEl) subEl.innerText = r.subTot.toFixed(1);
+    });
+
+    const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.innerText = v; };
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el && document.activeElement !== el) el.value = v; };
+
+    setTxt('wsfu_total', res.wsfu.totWsfu.toFixed(1));
+    setTxt('wd_cw_hw_wsfu_tot', `CW: ${res.wsfu.cwWsfu.toFixed(1)} | HW: ${res.wsfu.hwWsfu.toFixed(1)} | BS EN: ${res.wsfu.totalLu.toFixed(0)} LU`);
+
+    // Stepper & Panels
+    for (let s = 1; s <= 5; s++) {
+        const btn = document.getElementById(`wd_step_btn_${s}`);
+        const panel = document.getElementById(`wd_step_${s}`);
+        const active = p.activeStep === s;
+        if (panel) panel.classList.toggle('hidden', !active);
+        if (btn) {
+            btn.className = active
+                ? 'flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold bg-cyan-600 text-white shadow-xs transition cursor-pointer whitespace-nowrap'
+                : 'flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-700/70 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer whitespace-nowrap';
+        }
+    }
+
+    // Top 5-KPI Strip (preserving legacy IDs)
+    setTxt('wsfu_res_gpm', `${res.flow.activePeakGpm.toFixed(1)} GPM`);
+    setTxt('wsfu_res_lps', `${res.flow.activePeakLps.toFixed(2)} L/s (${(res.flow.activePeakLps * 3.6).toFixed(1)} m³/h)`);
+    setTxt('wd_kpi_cw_hw', `${res.flow.coldPeakLps.toFixed(2)} | ${res.flow.hotPeakLps.toFixed(2)} L/s`);
+    setTxt('wd_kpi_cw_hw_sub', `CW ${res.flow.coldPeakGpm.toFixed(1)} GPM • HW ${res.flow.hotPeakGpm.toFixed(1)} GPM`);
+    setTxt('wsfu_res_tank_m3', `${res.tank.grossStorageM3.toFixed(1)} m³`);
+    setTxt('wsfu_res_tank_gal', `${Math.round(res.tank.grossStorageM3 * 264.17).toLocaleString()} US Gal (${p.reserveDays.toFixed(1)}d)`);
+    setTxt('wd_kpi_hw_sys', res.hotWater.hwStorageTankL > 0 ? `${res.hotWater.hwStorageTankL.toLocaleString()} L` : 'No HW');
+    setTxt('wd_kpi_hw_sys_sub', res.hotWater.hwStorageTankL > 0 ? `Heater: ${res.hotWater.hwElectricKw.toFixed(1)} kW (HP ${res.hotWater.hwHeatPumpElecKw.toFixed(1)} kW)` : 'Add CW/HW fixtures');
+    setTxt('wsfu_res_pipe', res.wsfu.totWsfu > 0 || res.flow.contLps > 0 ? `DN${res.pipes.pipeMain.dn}` : '-- mm');
+    setTxt('wsfu_res_vel', res.wsfu.totWsfu > 0 ? `V = ${res.pipes.pipeMain.velMs.toFixed(2)} m/s (${res.pipes.pipeMain.inch})` : 'Target <= 2.0 m/s');
+
+    // Step 1 Inputs
+    document.querySelectorAll('.wd-preset-card').forEach(btn => {
+        const isSel = btn.dataset.preset === p.presetId;
+        btn.classList.toggle('border-cyan-500', isSel);
+        btn.classList.toggle('bg-cyan-500/5', isSel);
+    });
+    document.querySelectorAll('.wd-std-btn').forEach(btn => {
+        const active = btn.dataset.std === p.standard;
+        btn.className = `wd-std-btn px-3 py-2 rounded-lg text-xs font-bold border transition cursor-pointer ${active ? 'bg-cyan-600 text-white border-cyan-600' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-600'}`;
+    });
+    const pubBtn = document.getElementById('wd_occ_pub');
+    const prvBtn = document.getElementById('wd_occ_prv');
+    if (pubBtn && prvBtn) {
+        pubBtn.className = `px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${p.occupancyClass === 'public' ? 'bg-cyan-600 text-white border-cyan-600' : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-600'}`;
+        prvBtn.className = `px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${p.occupancyClass === 'private' ? 'bg-cyan-600 text-white border-cyan-600' : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-600'}`;
+    }
+
+    setVal('wd_title', p.projectTitle);
+    setVal('wd_occupants', p.occupants);
+    setVal('wd_eit_rate', p.eitDailyRateL);
+    setVal('wd_intl_rate', p.intlDailyRateL);
+    setVal('wd_lowflow', String(p.lowFlowFactor));
+    setVal('wd_bldg_h', p.bldgHeightM);
+    setVal('wd_ct_m3d', p.ctMakeupM3Day);
+    setVal('wd_other_lps', p.otherContLps);
+
+    // Step 3: CW / HW / HWR Pipe Table
+    setVal('wd_cw_vmax', p.cwMaxVelMs);
+    setVal('wd_hw_vmax', p.hwMaxVelMs);
+    setVal('wd_hwr_vmax', p.hwrMaxVelMs);
+    const pipeBody = document.getElementById('wd_pipe_table_body');
+    if (pipeBody) {
+        const pipeRows = [
+            ['1. Total Building Main (CW + HW)', res.flow.activePeakGpm, res.pipes.pipeMain, p.cwMaxVelMs],
+            ['2. Cold Water Riser / Main (CW)', res.flow.coldPeakGpm, res.pipes.pipeCold, p.cwMaxVelMs],
+            ['3. Hot Water Supply Main (HW 60°C)', res.flow.hotPeakGpm, res.pipes.pipeHot, p.hwMaxVelMs],
+            ['4. Hot Water Return Loop (HWR 55°C)', res.flow.hwrFlowLps / 0.06309, res.pipes.pipeHwr, p.hwrMaxVelMs]
+        ];
+        pipeBody.innerHTML = pipeRows.map(([lbl, gpm, pipe, vLim]) => `
+            <tr class="border-b border-slate-100 dark:border-slate-700/60">
+                <td class="py-2 pr-2 font-semibold">${lbl}</td>
+                <td class="py-2 px-2 font-mono text-right">${pipe.flowLps.toFixed(2)} L/s (${gpm.toFixed(1)} GPM)</td>
+                <td class="py-2 px-2 font-mono text-center font-bold text-cyan-600 dark:text-cyan-400">DN${pipe.dn} (${pipe.inch})</td>
+                <td class="py-2 pl-2 font-mono text-right ${pipe.velMs > vLim ? 'text-rose-500 font-bold' : 'text-emerald-600 dark:text-emerald-400'}">${pipe.velMs.toFixed(2)} m/s (&le;${vLim})</td>
+            </tr>
+        `).join('');
+    }
+
+    // Step 4: Standard Conflict Comparison, Cold Tanks & Hot Water System
+    setVal('wd_ground_split', p.groundSplitPct);
+    setVal('wd_tank_margin', p.tankMarginPct);
+    setVal('wd_tank_depth', p.tankDepthM);
+    setVal('wd_cold_temp', p.coldTempC);
+    setVal('wd_hot_temp', p.hotStorageTempC);
+    setVal('wd_deliv_temp', p.hotDeliveryTempC);
+    setVal('wd_hw_df', p.hwDemandFactor);
+    setVal('wd_hw_sf', p.hwStorageFactor);
+    setVal('wd_hp_cop', p.hwHeatPumpCop);
+
+    setTxt('wd_daily_tot_out', `${res.tank.activeDailyM3.toFixed(1)} m³/day (${Math.round(res.tank.activeDailyM3 * 1000).toLocaleString()} L/d)`);
+    setTxt('wd_ground_tank_out', `Ground (${p.groundSplitPct}%): ${res.tank.groundTankM3.toFixed(1)} m³ (${res.tank.groundDim.L}×${res.tank.groundDim.W}×${res.tank.groundDim.H} m)`);
+    setTxt('wd_roof_tank_out', `Roof (${100 - p.groundSplitPct}%): ${res.tank.roofTankM3.toFixed(1)} m³ (${res.tank.roofDim.L}×${res.tank.roofDim.W}×${res.tank.roofDim.H} m)`);
+    setTxt('wd_pumps_out', `Transfer: ${res.tank.transferLps.toFixed(2)} L/s (${res.tank.transferKw} kW) | Booster: ${res.flow.activePeakLps.toFixed(2)} L/s @ ${res.tank.boosterHeadM} m (${res.tank.boosterKw} kW)`);
+
+    setTxt('wd_hw_peak_lph', `${Math.round(res.hotWater.hwProbMaxLph).toLocaleString()} L/h (${res.hotWater.hwProbMaxGph.toFixed(0)} GPH)`);
+    setTxt('wd_hw_tank_l', `${res.hotWater.hwStorageTankL.toLocaleString()} L (${(res.hotWater.hwStorageTankL / 1000).toFixed(2)} m³) @ ${p.hotStorageTempC}°C`);
+    setTxt('wd_hw_heater_kw', `Electric: ${res.hotWater.hwElectricKw.toFixed(1)} kW (${Math.round(res.hotWater.hwBtuh).toLocaleString()} BTU/h) | Heat Pump (COP ${p.hwHeatPumpCop}): ${res.hotWater.hwHeatPumpElecKw.toFixed(1)} kW`);
+
+    const conflictBox = document.getElementById('wd_conflict_box');
+    if (conflictBox) {
+        const hasDiff = res.conflicts.some(c => c.isConflict);
+        conflictBox.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div>
+                    <div class="text-xs font-extrabold uppercase tracking-wider ${hasDiff ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}">
+                        ${hasDiff ? 'EIT Thailand vs. IPC / UPC / ASPE / BS EN 806-3 Comparison' : 'All Standards Aligned'}
+                    </div>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400">Both EIT Thailand and International standards are shown side-by-side so you can choose your basis in 1 click.</p>
+                </div>
+                <div class="flex flex-wrap gap-1.5 text-[11px]">
+                    <button type="button" onclick="setWaterStandard('EIT')" class="px-2.5 py-1 rounded-lg font-bold border ${p.standard === 'EIT' ? 'bg-cyan-600 text-white border-cyan-600' : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-600'} cursor-pointer">Apply EIT</button>
+                    <button type="button" onclick="setWaterStandard('IPC_ASPE')" class="px-2.5 py-1 rounded-lg font-bold border ${p.standard === 'IPC_ASPE' ? 'bg-cyan-600 text-white border-cyan-600' : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-600'} cursor-pointer">Apply IPC / ASPE</button>
+                    <button type="button" onclick="setWaterStandard('BS_EN')" class="px-2.5 py-1 rounded-lg font-bold border ${p.standard === 'BS_EN' ? 'bg-cyan-600 text-white border-cyan-600' : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-600'} cursor-pointer">Apply BS EN 806-3</button>
+                    <button type="button" onclick="setWaterStandard('CONSERVATIVE')" class="px-2.5 py-1 rounded-lg font-bold border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 cursor-pointer">Conservative Max</button>
+                </div>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-xs border-collapse">
+                    <thead>
+                        <tr class="border-b border-slate-200 dark:border-slate-700 text-[10px] uppercase text-slate-500">
+                            <th class="py-1.5 pr-2 text-left">Criterion</th>
+                            <th class="py-1.5 px-2 text-left">EIT Thailand</th>
+                            <th class="py-1.5 px-2 text-left">IPC / UPC / ASPE</th>
+                            <th class="py-1.5 px-2 text-left">BS EN 806-3</th>
+                            <th class="py-1.5 pl-2 text-left">Status &amp; Note</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${res.conflicts.map(c => `
+                            <tr class="border-b border-slate-100 dark:border-slate-700/60">
+                                <td class="py-2 pr-2 font-bold whitespace-nowrap">${esc(c.topic)}</td>
+                                <td class="py-2 px-2 font-mono text-[11px]">${esc(c.eitVal)}</td>
+                                <td class="py-2 px-2 font-mono text-[11px]">${esc(c.ipcVal)}</td>
+                                <td class="py-2 px-2 font-mono text-[11px]">${esc(c.bsenVal)}</td>
+                                <td class="py-2 pl-2">
+                                    <span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold mr-1 ${c.isConflict ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'}">${c.isConflict ? 'DIFFERENCE' : 'MATCH'}</span>
+                                    <span class="text-[11px] text-slate-500 dark:text-slate-400">${esc(c.note)}</span>
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            </div>
+        `;
+    }
+
+    // Step 5: Report Summary
+    const repFixBody = document.getElementById('wd_report_fixtures_body');
+    if (repFixBody) {
+        const activeRows = res.fixtureRows.filter(r => r.qty > 0);
+        repFixBody.innerHTML = activeRows.length ? activeRows.map(r => `
+            <tr class="border-b border-slate-100 dark:border-slate-700/60">
+                <td class="py-1.5 pr-2 font-bold">${esc(r.fixture.name)}</td>
+                <td class="py-1.5 px-2 text-center font-mono">${r.qty}</td>
+                <td class="py-1.5 px-2 text-right font-mono">${r.subCw.toFixed(1)}</td>
+                <td class="py-1.5 px-2 text-right font-mono">${r.subHw.toFixed(1)}</td>
+                <td class="py-1.5 px-2 text-right font-mono font-bold">${r.subTot.toFixed(1)}</td>
+                <td class="py-1.5 pl-2 text-right font-mono">${r.subGph.toFixed(0)} GPH</td>
+            </tr>
+        `).join('') : '<tr><td colspan="6" class="py-3 text-center text-slate-400">No fixtures entered.</td></tr>';
+    }
+    setTxt('wd_rep_cold_summary', `Daily: ${res.tank.activeDailyM3.toFixed(1)} m³/d • Gross Tank (${p.reserveDays}d): ${res.tank.grossStorageM3.toFixed(1)} m³ (Ground ${res.tank.groundTankM3.toFixed(1)} m³ + Roof ${res.tank.roofTankM3.toFixed(1)} m³) • CW Pipe DN${res.pipes.pipeCold.dn}`);
+    setTxt('wd_rep_hot_summary', `Peak HW: ${Math.round(res.hotWater.hwProbMaxLph)} L/h • Tank: ${res.hotWater.hwStorageTankL} L @ ${p.hotStorageTempC}°C • Heater: ${res.hotWater.hwElectricKw.toFixed(1)} kW (HP ${res.hotWater.hwHeatPumpElecKw.toFixed(1)} kW) • HW DN${res.pipes.pipeHot.dn} / HWR DN${res.pipes.pipeHwr.dn}`);
+    setTxt('wd_rep_std_summary', `EIT ${res.tank.eitTankM3.toFixed(1)} m³ vs ASPE ${res.tank.intlTankM3.toFixed(1)} m³ • Hunter ${res.flow.qHunterTotLps.toFixed(2)} L/s vs BS EN ${res.flow.qBsEnPeakLps.toFixed(2)} L/s`);
+
+    // Hunter Chart & SSOT Publish
+    if (typeof drawWsfuChart === 'function') {
+        drawWsfuChart(res.wsfu.totWsfu, res.flow.activePeakGpm, p.curve, {
+            cwWsfu: res.wsfu.cwWsfu,
+            cwGpm: res.flow.coldPeakGpm,
+            hwWsfu: res.wsfu.hwWsfu,
+            hwGpm: res.flow.hotPeakGpm
+        });
+    }
+    if (window.MagicStore) {
+        window.MagicStore.publish({
+            waterTotalWsfu: Number(res.wsfu.totWsfu.toFixed(1)),
+            waterPeakGpm: Number(res.flow.activePeakGpm.toFixed(1)),
+            waterTankM3: Number(res.tank.grossStorageM3.toFixed(1)),
+            waterColdPeakGpm: Number(res.flow.coldPeakGpm.toFixed(1)),
+            waterHotPeakGpm: Number(res.flow.hotPeakGpm.toFixed(1)),
+            waterHotTankL: res.hotWater.hwStorageTankL,
+            waterHeaterKw: Number(res.hotWater.hwElectricKw.toFixed(1)),
+            waterDailyM3: Number(res.tank.activeDailyM3.toFixed(1))
+        }, 'waterDemandPage');
+    }
+}
+
+function calcWater(fromLegacyControl = false) {
+    if (fromLegacyControl && window.waterDemandProject) {
+        const cEl = document.getElementById('wsfu_curve');
+        const hEl = document.getElementById('wsfu_tank_hrs');
+        if (cEl) window.waterDemandProject.curve = cEl.value === 'B' ? 'B' : 'A';
+        if (hEl && parseFloat(hEl.value) > 0) window.waterDemandProject.reserveDays = Number((parseFloat(hEl.value) / 24).toFixed(2));
+        saveWaterDemandProject();
+        renderWaterDemandDesigner(false);
+        return;
+    }
+    renderWaterDemandDesigner(true);
+}
+
+function pushWaterSystemToEquipment() {
+    if (!window.MagicEquipment || typeof window.MagicEquipment.add !== 'function') return;
+    const res = window._lastWaterDemandSolution || solveWaterDemandProject();
+    const p = res.project;
+    const items = [
+        {
+            tag: 'BP-01',
+            description: `Domestic Water Booster Pump Set (${p.projectTitle})`,
+            discipline: 'plumbing',
+            type: 'Booster Pump',
+            loadType: 'PlumbingPump',
+            demandFactor: 0.8,
+            floor: p.groundSplitPct >= 95 ? 'Pump Room' : 'Roof',
+            zone: p.projectTitle,
+            qty: 2,
+            capacity: Number(res.flow.activePeakLps.toFixed(2)),
+            capUnit: 'L/s',
+            powerKw: res.tank.boosterKw,
+            voltage: 400,
+            phase: 3,
+            waterFlowLps: Number(res.flow.activePeakLps.toFixed(2)),
+            headKpa: Math.round(res.tank.boosterHeadM * 9.81),
+            notes: '1 Duty + 1 Standby (VFD)'
+        },
+        {
+            tag: 'TP-01',
+            description: 'Domestic Water Transfer Pump Set',
+            discipline: 'plumbing',
+            type: 'Transfer Pump',
+            loadType: 'PlumbingPump',
+            demandFactor: 0.8,
+            floor: 'Ground Pump Room',
+            zone: p.projectTitle,
+            qty: 2,
+            capacity: Number(res.tank.transferLps.toFixed(2)),
+            capUnit: 'L/s',
+            powerKw: res.tank.transferKw,
+            voltage: 400,
+            phase: 3,
+            waterFlowLps: Number(res.tank.transferLps.toFixed(2)),
+            headKpa: Math.round(res.tank.transferHeadM * 9.81),
+            notes: '1 Duty + 1 Standby'
+        },
+        {
+            tag: 'WT-01',
+            description: 'Domestic Cold Water Reserve Tank',
+            discipline: 'plumbing',
+            type: 'Water Tank',
+            loadType: 'Other',
+            demandFactor: 0.0,
+            floor: 'Ground + Roof',
+            zone: p.projectTitle,
+            qty: 1,
+            capacity: Number(res.tank.grossStorageM3.toFixed(1)),
+            capUnit: 'm³',
+            notes: `${p.reserveDays}d reserve • Ground ${res.tank.groundTankM3.toFixed(1)} m³ + Roof ${res.tank.roofTankM3.toFixed(1)} m³`
+        },
+        {
+            tag: 'WH-01',
+            description: `Central Hot Water Calorifier / Heater (${p.hotStorageTempC}°C)`,
+            discipline: 'plumbing',
+            type: 'Water Heater',
+            loadType: 'WaterHeater',
+            demandFactor: 0.8,
+            floor: 'Plant Room',
+            zone: p.projectTitle,
+            qty: 1,
+            capacity: res.hotWater.hwStorageTankL,
+            capUnit: 'L',
+            powerKw: Number(res.hotWater.hwElectricKw.toFixed(1)),
+            voltage: 400,
+            phase: 3,
+            notes: `HP COP ${p.hwHeatPumpCop}: ${res.hotWater.hwHeatPumpElecKw.toFixed(1)} kW`
+        }
+    ];
+    items.forEach(i => window.MagicEquipment.add(i));
+    if (window.MagicSecurity) window.MagicSecurity.showToast('Pushed Booster/Transfer Pumps, Tank & Water Heater to Equipment Schedule', 'success');
+}
+
+function buildWaterDemandExportSheetsData(resInput) {
+    const res = resInput || window._lastWaterDemandSolution || solveWaterDemandProject();
+    const safe = window.sanitizeSpreadsheetCell || (v => v);
+    const p = res.project;
+    const summaryRows = [
+        ['M.A.G.I.C. DOMESTIC COLD & HOT WATER DEMAND & TANK DESIGN REPORT'],
+        ['Project Title', safe(p.projectTitle), 'Standard Basis', safe(p.standard)],
+        ['Occupancy Class', safe(p.occupancyClass), 'Flush System Curve', safe(`Curve ${p.curve}`)],
+        ['Occupants / Units', `${p.occupants} ${p.unitLabel}`, 'Reserve Days', p.reserveDays],
+        ['Total WSFU', Number(res.wsfu.totWsfu.toFixed(1)), 'Cold / Hot WSFU', safe(`${res.wsfu.cwWsfu.toFixed(1)} CW / ${res.wsfu.hwWsfu.toFixed(1)} HW`)],
+        ['Total Peak Flow', safe(`${res.flow.activePeakGpm.toFixed(1)} GPM (${res.flow.activePeakLps.toFixed(2)} L/s)`), 'CW / HW Peak', safe(`${res.flow.coldPeakLps.toFixed(2)} CW / ${res.flow.hotPeakLps.toFixed(2)} HW L/s`)],
+        ['Main CW / HW / HWR Pipe', safe(`DN${res.pipes.pipeCold.dn} / DN${res.pipes.pipeHot.dn} / DN${res.pipes.pipeHwr.dn}`), 'Daily Water Demand', `${res.tank.activeDailyM3.toFixed(1)} m³/day`],
+        ['Gross Cold Tank (m³)', Number(res.tank.grossStorageM3.toFixed(1)), 'Ground / Roof Split', safe(`${res.tank.groundTankM3.toFixed(1)} m³ / ${res.tank.roofTankM3.toFixed(1)} m³`)],
+        ['Hot Water Storage (L)', res.hotWater.hwStorageTankL, 'Electric / HP kW', safe(`${res.hotWater.hwElectricKw.toFixed(1)} kW Elec / ${res.hotWater.hwHeatPumpElecKw.toFixed(1)} kW HP`)]
+    ];
+    const fixtureRows = [
+        ['COLD & HOT WATER FIXTURE SCHEDULE (IPC / EIT / ASPE / BS EN 806-3)'],
+        ['Fixture', 'Category', 'Qty', 'Unit CW', 'Unit HW', 'Unit Total', 'Sub CW WSFU', 'Sub HW WSFU', 'Sub Total WSFU', 'BS EN LU', 'ASHRAE GPH'],
+        ...res.fixtureRows.map(r => [
+            safe(r.fixture.name), safe(r.fixture.category), r.qty,
+            r.wCw, r.wHw, r.wTot, Number(r.subCw.toFixed(1)), Number(r.subHw.toFixed(1)), Number(r.subTot.toFixed(1)),
+            Number(r.subLu.toFixed(1)), Number(r.subGph.toFixed(1))
+        ]),
+        ['TOTAL', '', '', '', '', '', Number(res.wsfu.cwWsfu.toFixed(1)), Number(res.wsfu.hwWsfu.toFixed(1)), Number(res.wsfu.totWsfu.toFixed(1)), Number(res.wsfu.totalLu.toFixed(1)), Number(res.wsfu.ashraeGrossGph.toFixed(1))]
+    ];
+    const stdRows = [
+        ['STANDARDS COMPARISON (EIT THAILAND vs IPC / UPC / ASPE / BS EN 806-3)'],
+        ['Criterion', 'EIT Thailand', 'IPC / UPC / ASPE', 'BS EN 806-3', 'Status', 'Note'],
+        ...res.conflicts.map(c => [safe(c.topic), safe(c.eitVal), safe(c.ipcVal), safe(c.bsenVal), safe(c.isConflict ? 'DIFFERENCE' : 'MATCH'), safe(c.note)])
+    ];
+    return { summaryRows, fixtureRows, stdRows };
+}
+
+function exportWaterDemandExcel() {
+    if (typeof XLSX === 'undefined') {
+        if (window.MagicSecurity) window.MagicSecurity.showToast('Excel library is still loading; please retry.', 'warning');
+        return;
+    }
+    const res = window._lastWaterDemandSolution || solveWaterDemandProject();
+    const { summaryRows, fixtureRows, stdRows } = buildWaterDemandExportSheetsData(res);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summaryRows), '01_Executive_Summary');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(fixtureRows), '02_Fixture_WSFU_Schedule');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(stdRows), '03_Tanks_HotWater_Standards');
+    const safeCode = (res.project.projectTitle || 'WaterDemand').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 30);
+    XLSX.writeFile(wb, `MAGIC_WaterDemand_${safeCode}.xlsx`);
+    if (window.MagicSecurity) window.MagicSecurity.showToast('Exported 3-sheet Water Demand Workbook (.xlsx)', 'success');
+}
+
+function buildWaterDemandReportExtraHtml() {
+    const res = window._lastWaterDemandSolution || solveWaterDemandProject();
+    const esc = window.escapeHtml || (s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+    const active = res.fixtureRows.filter(r => r.qty > 0);
+    return `
+        <div class="mt-6 space-y-5">
+            <div>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600 border-b border-slate-300 pb-1 mb-2">Cold &amp; Hot Water Fixture Schedule (${esc(res.project.projectTitle)})</h3>
+                <table class="w-full text-[11px] border-collapse">
+                    <thead>
+                        <tr class="bg-slate-100 text-slate-700 border-b border-slate-300">
+                            <th class="p-1.5 text-left">Fixture</th>
+                            <th class="p-1.5 text-center">Qty</th>
+                            <th class="p-1.5 text-right">CW WSFU</th>
+                            <th class="p-1.5 text-right">HW WSFU</th>
+                            <th class="p-1.5 text-right">Total WSFU</th>
+                            <th class="p-1.5 text-right">ASHRAE HW</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${active.map(r => `
+                            <tr class="border-b border-slate-200">
+                                <td class="p-1.5 font-bold">${esc(r.fixture.name)}</td>
+                                <td class="p-1.5 text-center font-mono">${r.qty}</td>
+                                <td class="p-1.5 text-right font-mono">${r.subCw.toFixed(1)}</td>
+                                <td class="p-1.5 text-right font-mono">${r.subHw.toFixed(1)}</td>
+                                <td class="p-1.5 text-right font-mono font-bold">${r.subTot.toFixed(1)}</td>
+                                <td class="p-1.5 text-right font-mono">${r.subGph.toFixed(0)} GPH</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                <div class="p-3 rounded-lg bg-slate-50 border border-slate-200">
+                    <div class="font-bold uppercase text-[10px] text-slate-500 mb-1">Cold &amp; Hot Storage + Pipe Summary</div>
+                    <div><strong>Total / CW / HW Peak:</strong> ${res.flow.activePeakLps.toFixed(2)} / ${res.flow.coldPeakLps.toFixed(2)} / ${res.flow.hotPeakLps.toFixed(2)} L/s</div>
+                    <div><strong>Main / CW / HW / HWR Pipes:</strong> DN${res.pipes.pipeMain.dn} / DN${res.pipes.pipeCold.dn} / DN${res.pipes.pipeHot.dn} / DN${res.pipes.pipeHwr.dn}</div>
+                    <div><strong>Cold Reserve Tank:</strong> ${res.tank.grossStorageM3.toFixed(1)} m&sup3; (Ground ${res.tank.groundTankM3.toFixed(1)} + Roof ${res.tank.roofTankM3.toFixed(1)} m&sup3;)</div>
+                    <div><strong>Hot Water Heater &amp; Tank:</strong> ${res.hotWater.hwStorageTankL} L @ ${res.project.hotStorageTempC}&deg;C &bull; ${res.hotWater.hwElectricKw.toFixed(1)} kW (HP ${res.hotWater.hwHeatPumpElecKw.toFixed(1)} kW)</div>
+                </div>
+                <div class="p-3 rounded-lg bg-slate-50 border border-slate-200">
+                    <div class="font-bold uppercase text-[10px] text-slate-500 mb-1">EIT vs. International Standard Comparison</div>
+                    ${res.conflicts.map(c => `<div class="mb-1"><strong>${esc(c.topic)}:</strong> EIT ${esc(c.eitVal)} | IPC ${esc(c.ipcVal)} | BS EN ${esc(c.bsenVal)}</div>`).join('')}
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+function printWaterDemandReport() {
+    if (window.MagicIO && typeof window.MagicIO.exportSeparationReport === 'function') {
+        window.MagicIO.exportSeparationReport('waterDemandPage', 'print');
+    } else {
+        window.print();
+    }
+}
+
+function getWaterDemandProjectData() {
+    return JSON.parse(JSON.stringify(window.waterDemandProject || createDefaultWaterDemandProject('office')));
+}
+
+function setWaterDemandProjectData(data) {
+    window.waterDemandProject = normalizeWaterDemandProject(data);
+    saveWaterDemandProject();
+    if (document.getElementById('wsfu_table_body')) {
+        populateWSFUTable();
+        renderWaterDemandDesigner();
+    }
 }
 
 
@@ -162,21 +1095,6 @@ function calcPond() {
 }
 
 
-
-const _origCalcWater = calcWater;
-calcWater = function() {
-    _origCalcWater();
-    if (window.MagicStore) {
-        const wsfu = parseFloat(document.getElementById('wsfu_total')?.innerText) || 0;
-        const gpm = parseFloat(document.getElementById('wsfu_res_gpm')?.innerText) || 0;
-        const tank = parseFloat(document.getElementById('wsfu_res_tank_m3')?.innerText) || 0;
-        window.MagicStore.publish({
-            waterTotalWsfu: wsfu,
-            waterPeakGpm: gpm,
-            waterTankM3: tank
-        }, 'waterDemandPage');
-    }
-};
 
 const _origCalcStorm = calcStorm;
 calcStorm = function() {

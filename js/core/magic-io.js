@@ -153,6 +153,7 @@
 
                 ${moduleId === 'sprinklerPage' && typeof buildSprinklerReportExtraHtml === 'function' ? buildSprinklerReportExtraHtml() : ''}
                 ${moduleId === 'openChannelPage' && typeof buildOpenChannelReportExtraHtml === 'function' ? buildOpenChannelReportExtraHtml() : ''}
+                ${moduleId === 'waterDemandPage' && typeof buildWaterDemandReportExtraHtml === 'function' ? buildWaterDemandReportExtraHtml() : ''}
 
                 <!-- Sign-off Footer -->
                 <div class="mt-6 pt-4 border-t border-slate-200 grid grid-cols-3 gap-4 text-xs text-slate-600">
@@ -186,7 +187,8 @@
                 mccBranches: typeof mccBranches !== 'undefined' ? mccBranches : [],
                 ms_nodes: typeof ms_nodes !== 'undefined' ? ms_nodes : [],
                 sprinklerProject: typeof getSprinklerProjectData === 'function' ? getSprinklerProjectData() : null,
-                openChannelProject: typeof getOpenChannelProjectData === 'function' ? getOpenChannelProjectData() : null
+                openChannelProject: typeof getOpenChannelProjectData === 'function' ? getOpenChannelProjectData() : null,
+                waterDemandProject: typeof getWaterDemandProjectData === 'function' ? getWaterDemandProjectData() : null
             };
 
             const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -259,6 +261,9 @@
                     }
                     if (data.openChannelProject && typeof data.openChannelProject === 'object' && typeof setOpenChannelProjectData === 'function') {
                         setOpenChannelProjectData(data.openChannelProject);
+                    }
+                    if (data.waterDemandProject && typeof data.waterDemandProject === 'object' && typeof setWaterDemandProjectData === 'function') {
+                        setWaterDemandProjectData(data.waterDemandProject);
                     }
                     if (window.MagicRegistry) {
                         window.MagicRegistry.getAll().forEach(m => {

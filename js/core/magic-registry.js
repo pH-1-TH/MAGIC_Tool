@@ -204,15 +204,15 @@
         // Plumbing & Sanitary (3)
         {
             id: 'waterDemandPage',
-            title: 'Water Demand & Tank Sizer',
+            title: 'Cold/Hot Water & Hunter Curve',
             discipline: 'plumbing',
             disciplineLabel: 'Plumbing & Sanitary',
-            standard: "ASPE / IPC Hunter's Curve",
-            desc: 'Calculate fixture units (WSFU), peak flow demand, supply pipe diameter, and storage volume.',
+            standard: "EIT / IPC / UPC / ASPE / ASHRAE Ch.51 / BS EN 806-3",
+            desc: 'Cold & hot WSFU fixtures, true Hunter Curve, CW/HW/HWR pipes, Ground/Roof reserve tanks & ASHRAE Ch. 51 hot water sizing.',
             color: 'cyan',
             canvasId: 'wsfuChart',
             calcFn: () => typeof calcWater === 'function' && calcWater(),
-            getBadge: (s) => `${(s.waterPeakGpm || 0).toFixed(1)} GPM • Tank: ${(s.waterTankM3 || 0).toFixed(1)} m³`
+            getBadge: (s) => `${(s.waterPeakGpm || 0).toFixed(1)} GPM • CW ${(s.waterTankM3 || 0).toFixed(1)} m³ • HW ${s.waterHotTankL || 0} L`
         },
         {
             id: 'stormPage',
