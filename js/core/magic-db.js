@@ -433,6 +433,16 @@ const magicKnowledgeBase = {
             "P_Cooling = (Q_Cooling / COP_eff)·(1 - f_econ + 0.15·f_econ) + P_Pumps_Fans(LF)",
             "pPUE (Cooling) = (P_IT + P_Cooling) / P_IT"
         ]
+    },
+    wuePage: {
+        title: "Data Center WUE (Water Usage Effectiveness) Calculator",
+        standard: "ISO/IEC 30134-9 / The Green Grid WUE / ASHRAE TC 9.9",
+        summary: "Calculates Site WUE (L/kWh_IT), Source WUE (including grid EWIF), hourly/daily/annual site water demand, and PUE–WUE trade-off from IT load, local weather (DB/WB/RH), Water-Cooled vs. Air-Cooled chiller COP & split, Cooling Tower COC, and Direct Liquid Cooling (DLC) dry/hybrid rejection performance.",
+        formulas: [
+            "WUE_site = Annual Site Water (L) / Annual IT Energy (kWh)  [L/kWh_IT]",
+            "WUE_source = WUE_site + PUE_est × EWIF  [L/kWh_IT]",
+            "E_tower = (Q_rej × 3600 × f_evap) / 2425,  M_tower = E + D + max(0, E/(COC-1) - D)"
+        ]
     }
 };
 

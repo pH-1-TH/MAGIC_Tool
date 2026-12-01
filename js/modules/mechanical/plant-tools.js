@@ -692,3 +692,444 @@ function updatePUE() {
     }
 }
 
+// ============================================================================
+// MODULE 10: DATA CENTER WUE CALCULATOR (ISO/IEC 30134-9 / GREEN GRID / ASHRAE TC 9.9)
+// ============================================================================
+
+const WUE_CLIMATE_PRESETS = {
+    BKK: { db: 32.0, wb: 26.5, rh: 72, humid: 0.00, ewif: 1.80 },
+    SGP: { db: 31.0, wb: 26.8, rh: 78, humid: 0.00, ewif: 1.50 },
+    CNX: { db: 29.0, wb: 23.0, rh: 66, humid: 0.00, ewif: 1.80 },
+    TYO: { db: 20.0, wb: 16.5, rh: 68, humid: 0.02, ewif: 1.60 },
+    PHX: { db: 30.0, wb: 17.0, rh: 30, humid: 0.08, ewif: 1.90 },
+    LON: { db: 14.0, wb: 11.2, rh: 74, humid: 0.03, ewif: 1.20 }
+};
+
+const WUE_ARCH_PRESETS = {
+    AIR_ZERO: {
+        pctWater: 0, pctAir: 100, pctDlc: 0,
+        wcCop: 5.80, acCop: 3.30, coc: 4.5, acAdiab: 0,
+        dlcRejType: 'DRY', dlcTemp: 40.0, dlcCop: 14.0
+    },
+    WATER_STD: {
+        pctWater: 100, pctAir: 0, pctDlc: 0,
+        wcCop: 5.80, acCop: 3.20, coc: 4.5, acAdiab: 0,
+        dlcRejType: 'TOWER', dlcTemp: 32.0, dlcCop: 11.0
+    },
+    HYBRID_50_50: {
+        pctWater: 50, pctAir: 50, pctDlc: 0,
+        wcCop: 6.00, acCop: 3.40, coc: 5.0, acAdiab: 15,
+        dlcRejType: 'HYBRID', dlcTemp: 38.0, dlcCop: 12.0
+    },
+    AI_DLC_HYBRID: {
+        pctWater: 0, pctAir: 30, pctDlc: 70,
+        wcCop: 6.20, acCop: 3.50, coc: 5.0, acAdiab: 0,
+        dlcRejType: 'HYBRID', dlcTemp: 40.0, dlcCop: 14.0
+    }
+};
+
+function applyWueClimate(key) {
+    const c = WUE_CLIMATE_PRESETS[key];
+    if (!c) {
+        updateWUE();
+        return;
+    }
+    const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    setV('wue_oa_db', c.db.toFixed(1));
+    setV('wue_oa_wb', c.wb.toFixed(1));
+    setV('wue_oa_rh', c.rh);
+    setV('wue_humid_l_kwh', c.humid.toFixed(2));
+    setV('wue_ewif', c.ewif.toFixed(2));
+    updateWUE();
+}
+
+function applyWuePreset(key) {
+    const p = WUE_ARCH_PRESETS[key];
+    if (!p) return;
+    const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    setV('wue_pct_water', p.pctWater);
+    setV('wue_pct_air', p.pctAir);
+    setV('wue_pct_dlc', p.pctDlc);
+    setV('wue_wc_cop', p.wcCop.toFixed(2));
+    setV('wue_ac_cop', p.acCop.toFixed(2));
+    setV('wue_coc', p.coc.toFixed(1));
+    setV('wue_ac_adiabatic_pct', p.acAdiab);
+    setV('wue_dlc_rej_type', p.dlcRejType);
+    setV('wue_dlc_temp', p.dlcTemp.toFixed(1));
+    setV('wue_dlc_cop', p.dlcCop.toFixed(1));
+    updateWUE();
+}
+
+function setWueLoadFactor(lfPct) {
+    const lfEl = document.getElementById('wue_load_factor');
+    const slider = document.getElementById('wue_load_slider');
+    if (lfEl) lfEl.value = lfPct;
+    if (slider) slider.value = lfPct;
+    updateWUE();
+}
+
+function syncWueLoadInput(source) {
+    const lfEl = document.getElementById('wue_load_factor');
+    const slider = document.getElementById('wue_load_slider');
+    if (source === 'slider' && slider && lfEl) {
+        lfEl.value = slider.value;
+    } else if (source === 'number' && lfEl && slider) {
+        slider.value = Math.max(10, Math.min(100, parseFloat(lfEl.value) || 75));
+    }
+    updateWUE();
+}
+
+function syncWueRatios(changedField) {
+    const wEl = document.getElementById('wue_pct_water');
+    const aEl = document.getElementById('wue_pct_air');
+    const dEl = document.getElementById('wue_pct_dlc');
+    if (!wEl || !aEl || !dEl) return;
+
+    let w = Math.max(0, Math.min(100, parseFloat(wEl.value) || 0));
+    let a = Math.max(0, Math.min(100, parseFloat(aEl.value) || 0));
+    let d = Math.max(0, Math.min(100, parseFloat(dEl.value) || 0));
+
+    if (changedField === 'dlc') {
+        const rem = Math.max(0, 100 - d);
+        const curRoom = w + a;
+        if (curRoom > 0) {
+            w = Math.round((w / curRoom) * rem);
+            a = rem - w;
+        } else {
+            w = rem;
+            a = 0;
+        }
+    } else if (changedField === 'water') {
+        if (w + d > 100) {
+            d = Math.max(0, 100 - w);
+            a = 0;
+        } else {
+            a = Math.max(0, 100 - w - d);
+        }
+    } else if (changedField === 'air') {
+        if (a + d > 100) {
+            d = Math.max(0, 100 - a);
+            w = 0;
+        } else {
+            w = Math.max(0, 100 - a - d);
+        }
+    }
+
+    wEl.value = Math.round(w);
+    aEl.value = Math.round(a);
+    dEl.value = Math.round(d);
+    updateWUE();
+}
+
+function setWueWaterShareOfRoom(waterSharePct) {
+    const dEl = document.getElementById('wue_pct_dlc');
+    const wEl = document.getElementById('wue_pct_water');
+    const aEl = document.getElementById('wue_pct_air');
+    if (!dEl || !wEl || !aEl) return;
+    const d = Math.max(0, Math.min(100, parseFloat(dEl.value) || 0));
+    const rem = Math.max(0, 100 - d);
+    const clampedShare = Math.max(0, Math.min(100, waterSharePct));
+    const newW = Math.round((clampedShare / 100) * rem);
+    const newA = Math.max(0, rem - newW);
+    wEl.value = newW;
+    aEl.value = newA;
+    updateWUE();
+}
+
+function calcWueScenario(params) {
+    const pItActualKw = Math.max(0.1, params.itRatedKw * (params.loadFactorPct / 100));
+    const elecOhFrac = Math.max(0, params.elecOhPct / 100);
+    const pElecOhKw = pItActualKw * elecOhFrac;
+    const qCoolingTotalKw = pItActualKw + pElecOhKw;
+
+    // Weather-adjusted effective COP & Cooling Tower Evaporative Latent Split (ASHRAE)
+    const wcCopEff = Math.max(1.5, params.wcCop * (1 - 0.018 * (params.oaWb - 24.0)));
+    const acCopEff = Math.max(1.2, params.acCop * (1 - 0.016 * (params.oaDb - 32.0)));
+    const evapFrac = Math.max(0.65, Math.min(0.92, 0.72 + 0.010 * (params.oaWb - 18.0) + 0.006 * Math.max(0, params.oaDb - params.oaWb)));
+    const hFg = 2425; // kJ/kg latent heat of vaporization at ~32°C
+
+    // Normalize cooling mix
+    const sumMix = Math.max(1, params.pctWater + params.pctAir + params.pctDlc);
+    const fWater = params.pctWater / sumMix;
+    const fAir = params.pctAir / sumMix;
+    const fDlc = params.pctDlc / sumMix;
+
+    const qWaterKw = qCoolingTotalKw * fWater;
+    const qAirKw = qCoolingTotalKw * fAir;
+    const qDlcKw = qCoolingTotalKw * fDlc;
+
+    const safeCoc = Math.max(1.1, params.coc);
+
+    // 1. Water-Cooled Chiller + Open Cooling Tower
+    const pWcCompKw = qWaterKw / wcCopEff;
+    const pWcAuxKw = qWaterKw * 0.085; // CHWP + CWP + CT Fan + CRAH
+    const qRejWcKw = qWaterKw + pWcCompKw;
+    const cWcLph = (qRejWcKw / (4.184 * 5.5)) * 3600;
+    const evapWcLph = (qRejWcKw * 3600 * evapFrac) / hFg;
+    const driftWcLph = cWcLph * (params.driftPct / 100);
+    const bdWcLph = Math.max(0, (evapWcLph / (safeCoc - 1)) - driftWcLph);
+    const wWcLph = evapWcLph + driftWcLph + bdWcLph;
+
+    // 2. Air-Cooled Chiller / Dry Cooler (+ optional Adiabatic Trim)
+    const pAcCompKw = qAirKw / acCopEff;
+    const pAcAuxKw = qAirKw * 0.065;
+    const qRejAcKw = qAirKw + pAcCompKw;
+    const acAdiabFrac = Math.max(0, Math.min(1, params.acAdiabaticPct / 100));
+    const evapAdiabLph = (qRejAcKw * acAdiabFrac * 0.35 * 3600) / hFg;
+    const wAdiabLph = evapAdiabLph * 1.05; // 5% flush/bleed
+
+    // 3. Direct Liquid Cooling (DLC / Immersion)
+    const pDlcAuxKw = qDlcKw / Math.max(2.0, params.dlcCop);
+    const qRejDlcKw = qDlcKw + pDlcAuxKw;
+    const marginC = params.dlcTemp - params.oaDb;
+    let dlcDryFrac = 1.0;
+    let wDlcLph = 0;
+
+    if (params.dlcRejType === 'DRY') {
+        dlcDryFrac = 1.0;
+        wDlcLph = 0;
+    } else if (params.dlcRejType === 'TOWER') {
+        dlcDryFrac = 0.0;
+        const cDlcLph = (qRejDlcKw / (4.184 * 5.5)) * 3600;
+        const evapDlcLph = (qRejDlcKw * 3600 * evapFrac) / hFg;
+        const driftDlcLph = cDlcLph * (params.driftPct / 100);
+        const bdDlcLph = Math.max(0, (evapDlcLph / (safeCoc - 1)) - driftDlcLph);
+        wDlcLph = evapDlcLph + driftDlcLph + bdDlcLph;
+    } else {
+        // HYBRID Dry Cooler + Climate-Adaptive Adiabatic Fluid Cooler
+        dlcDryFrac = Math.max(0.15, Math.min(0.95, 0.15 + (marginC / 12.0) * 0.80));
+        const evapDlcLph = (qRejDlcKw * (1 - dlcDryFrac) * 3600 * evapFrac) / hFg;
+        const bdDlcLph = Math.max(0, evapDlcLph / (safeCoc - 1));
+        wDlcLph = evapDlcLph + bdDlcLph;
+    }
+
+    // 4. Humidification Water (for low-RH climates)
+    const wHumidLph = pItActualKw * Math.max(0, params.humidLPerKwh);
+
+    // Apply Safety Factor
+    const sfMult = 1 + Math.max(0, params.sfPct) / 100;
+    const evapWcDesignM3h = (evapWcLph * sfMult) / 1000;
+    const bdDriftWcDesignM3h = ((bdWcLph + driftWcLph) * sfMult) / 1000;
+    const dlcDesignM3h = (wDlcLph * sfMult) / 1000;
+    const adiabHumidDesignM3h = ((wAdiabLph + wHumidLph) * sfMult) / 1000;
+
+    const totalM3h = evapWcDesignM3h + bdDriftWcDesignM3h + dlcDesignM3h + adiabHumidDesignM3h;
+    const totalM3d = totalM3h * 24;
+    const totalM3y = totalM3h * params.opHrs;
+    const totalGpm = totalM3h * 4.40287;
+
+    const annualItKwh = pItActualKw * params.opHrs;
+    const wueSite = annualItKwh > 0 ? (totalM3y * 1000) / annualItKwh : 0;
+
+    const pCoolingTotalKw = pWcCompKw + pWcAuxKw + pAcCompKw + pAcAuxKw + pDlcAuxKw;
+    const pTotalFacilityKw = pItActualKw + pCoolingTotalKw + pElecOhKw;
+    const pueEst = pItActualKw > 0 ? pTotalFacilityKw / pItActualKw : 1.0;
+    const blendedCoolingCop = pCoolingTotalKw > 0 ? qCoolingTotalKw / pCoolingTotalKw : 0;
+    const wueSource = wueSite + (pueEst * Math.max(0, params.ewif));
+    const annualWaterCost = totalM3y * Math.max(0, params.waterRate);
+
+    const roomShare = params.pctWater + params.pctAir;
+    const waterShareOfRoomPct = roomShare > 0 ? (params.pctWater / roomShare) * 100 : 0;
+
+    return {
+        pItActualKw,
+        qCoolingTotalKw,
+        qRejTotalKw: qRejWcKw + qRejAcKw + qRejDlcKw,
+        wcCopEff,
+        acCopEff,
+        evapFrac,
+        dlcDryFrac,
+        evapWcDesignM3h,
+        bdDriftWcDesignM3h,
+        dlcDesignM3h,
+        adiabHumidDesignM3h,
+        totalM3h,
+        totalM3d,
+        totalM3y,
+        totalGpm,
+        wueSite,
+        wueSource,
+        pueEst,
+        blendedCoolingCop,
+        annualWaterCost,
+        pctWater: params.pctWater,
+        pctAir: params.pctAir,
+        pctDlc: params.pctDlc,
+        waterShareOfRoomPct
+    };
+}
+
+function getWueGradeBadge(wue) {
+    if (wue <= 0.50) {
+        return {
+            tierColor: 'text-emerald-600 dark:text-emerald-400',
+            badgeHtml: `<span class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30">🏆 Ultra-Low Water (≤ 0.50)</span>`
+        };
+    } else if (wue <= 1.20) {
+        return {
+            tierColor: 'text-sky-600 dark:text-sky-400',
+            badgeHtml: `<span class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-sky-500/15 text-sky-600 dark:text-sky-300 border border-sky-500/30">✦ Water-Efficient (0.51–1.20)</span>`
+        };
+    } else if (wue <= 1.80) {
+        return {
+            tierColor: 'text-amber-600 dark:text-amber-400',
+            badgeHtml: `<span class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30">⚡ Typical Cooling Tower (1.21–1.80)</span>`
+        };
+    }
+    return {
+        tierColor: 'text-rose-600 dark:text-rose-400',
+        badgeHtml: `<span class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-rose-500/15 text-rose-600 dark:text-rose-300 border border-rose-500/30">⚠️ Water-Intensive (&gt; 1.80)</span>`
+    };
+}
+
+function updateWUE() {
+    const itCapVal = parseFloat(document.getElementById('wue_it_cap')?.value) || 1000;
+    const itCapUnit = document.getElementById('wue_it_unit')?.value || 'kW';
+    const itRatedKw = itCapUnit === 'MW' ? itCapVal * 1000 : itCapVal;
+
+    const loadFactorPct = Math.max(10, Math.min(100, parseFloat(document.getElementById('wue_load_factor')?.value) || 75));
+    const elecOhPct = Math.max(0, parseFloat(document.getElementById('wue_elec_oh_pct')?.value) || 8.0);
+    const opHrs = Math.max(100, parseFloat(document.getElementById('wue_op_hrs')?.value) || 8760);
+
+    const oaDb = parseFloat(document.getElementById('wue_oa_db')?.value) ?? 32.0;
+    const oaWb = parseFloat(document.getElementById('wue_oa_wb')?.value) ?? 26.5;
+    const humidLPerKwh = Math.max(0, parseFloat(document.getElementById('wue_humid_l_kwh')?.value) || 0);
+    const ewif = Math.max(0, parseFloat(document.getElementById('wue_ewif')?.value) || 1.80);
+
+    const pctWater = Math.max(0, Math.min(100, parseFloat(document.getElementById('wue_pct_water')?.value) || 0));
+    const pctAir = Math.max(0, Math.min(100, parseFloat(document.getElementById('wue_pct_air')?.value) || 0));
+    const pctDlc = Math.max(0, Math.min(100, parseFloat(document.getElementById('wue_pct_dlc')?.value) || 0));
+
+    const wcCop = Math.max(1.5, parseFloat(document.getElementById('wue_wc_cop')?.value) || 5.8);
+    const acCop = Math.max(1.2, parseFloat(document.getElementById('wue_ac_cop')?.value) || 3.2);
+    const coc = Math.max(1.1, parseFloat(document.getElementById('wue_coc')?.value) || 4.5);
+    const driftPct = Math.max(0, parseFloat(document.getElementById('wue_drift')?.value) || 0.005);
+    const acAdiabaticPct = Math.max(0, Math.min(100, parseFloat(document.getElementById('wue_ac_adiabatic_pct')?.value) || 0));
+
+    const dlcRejType = document.getElementById('wue_dlc_rej_type')?.value || 'HYBRID';
+    const dlcTemp = parseFloat(document.getElementById('wue_dlc_temp')?.value) || 38.0;
+    const dlcCop = Math.max(2.0, parseFloat(document.getElementById('wue_dlc_cop')?.value) || 12.0);
+
+    const waterRate = Math.max(0, parseFloat(document.getElementById('wue_water_rate')?.value) || 25);
+    const currency = document.getElementById('wue_currency')?.value || '฿';
+    const sfPct = Math.max(0, parseFloat(document.getElementById('wue_sf')?.value) || 0);
+
+    const baseParams = {
+        itRatedKw, loadFactorPct, elecOhPct, opHrs,
+        oaDb, oaWb, humidLPerKwh, ewif,
+        pctWater, pctAir, pctDlc,
+        wcCop, acCop, coc, driftPct, acAdiabaticPct,
+        dlcRejType, dlcTemp, dlcCop,
+        waterRate, sfPct
+    };
+
+    const res = calcWueScenario(baseParams);
+    const grade = getWueGradeBadge(res.wueSite);
+
+    const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.innerText = txt; };
+    const setHtml = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+    const setW = (id, pct) => { const el = document.getElementById(id); if (el) el.style.width = `${Math.max(0, pct).toFixed(1)}%`; };
+
+    // Update helper badges on input side
+    setTxt('wue_evap_frac_badge', `Evap Split: ${(res.evapFrac * 100).toFixed(0)}%`);
+    setTxt('wue_wc_kwtr', `(${(3.51685 / wcCop).toFixed(2)} kW/TR • Eff ${res.wcCopEff.toFixed(2)})`);
+    setTxt('wue_ac_kwtr', `(${(3.51685 / acCop).toFixed(2)} kW/TR • Eff ${res.acCopEff.toFixed(2)})`);
+    setTxt('wue_dlc_dry_badge', dlcRejType === 'DRY' ? 'Dry Fraction: 100% (Zero Water)' : (dlcRejType === 'TOWER' ? 'Closed Tower: 0% Dry' : `Dry Fraction: ${(res.dlcDryFrac * 100).toFixed(0)}%`));
+
+    const sumMix = pctWater + pctAir + pctDlc;
+    setTxt('wue_mix_total_badge', `Sum: ${Math.round(sumMix)}%`);
+    setW('wue_mix_bar_water', sumMix > 0 ? (pctWater / sumMix) * 100 : 0);
+    setW('wue_mix_bar_air', sumMix > 0 ? (pctAir / sumMix) * 100 : 0);
+    setW('wue_mix_bar_dlc', sumMix > 0 ? (pctDlc / sumMix) * 100 : 0);
+
+    // Primary KPIs
+    setHtml('wue_res_site', `<span class="${grade.tierColor}">${res.wueSite.toFixed(2)}</span>`);
+    setHtml('wue_res_grade_badge', grade.badgeHtml);
+    setHtml('wue_res_source_sub', `Source WUE (Incl. Grid): <strong>${res.wueSource.toFixed(2)} L/kWh<sub>IT</sub></strong>`);
+
+    setTxt('wue_res_m3h', res.totalM3h.toFixed(2));
+    setTxt('wue_res_flow_sub', `${res.totalM3d.toFixed(1)} m³/day • ${res.totalGpm.toFixed(1)} GPM${sfPct > 0 ? ` (+${sfPct}% SF)` : ''}`);
+
+    setTxt('wue_res_m3y', Math.round(res.totalM3y).toLocaleString('en-US'));
+    setTxt('wue_res_cost_sub', `${(res.totalM3y / 1000).toFixed(2)} ML/yr • Water Cost: ${currency}${Math.round(res.annualWaterCost).toLocaleString('en-US')}/yr`);
+
+    setTxt('wue_res_pue_est', res.pueEst.toFixed(2));
+    setTxt('wue_res_cop_sub', `Blended Cooling COP: ${res.blendedCoolingCop.toFixed(2)} • Actual IT: ${res.pItActualKw.toFixed(0)} kW`);
+
+    // Water Consumption Breakdown Bar & Chips
+    setTxt('wue_heat_rej_badge', `Total Cooling Load: ${res.qCoolingTotalKw.toFixed(0)} kW (${(res.qCoolingTotalKw / 3.51685).toFixed(0)} RT)`);
+    const totM3h = Math.max(0.00001, res.totalM3h);
+    const pEvap = res.totalM3h > 0 ? (res.evapWcDesignM3h / totM3h) * 100 : 0;
+    const pBd = res.totalM3h > 0 ? (res.bdDriftWcDesignM3h / totM3h) * 100 : 0;
+    const pDlc = res.totalM3h > 0 ? (res.dlcDesignM3h / totM3h) * 100 : 0;
+    const pAdiab = res.totalM3h > 0 ? (res.adiabHumidDesignM3h / totM3h) * 100 : 0;
+
+    setW('wue_bar_evap', pEvap);
+    setW('wue_bar_bd', pBd);
+    setW('wue_bar_dlc', pDlc);
+    setW('wue_bar_adiab', pAdiab);
+
+    setTxt('wue_bk_evap', `${res.evapWcDesignM3h.toFixed(2)} m³/h (${pEvap.toFixed(0)}%)`);
+    setTxt('wue_bk_bd', `${res.bdDriftWcDesignM3h.toFixed(2)} m³/h (${pBd.toFixed(0)}%)`);
+    setTxt('wue_bk_dlc', `${res.dlcDesignM3h.toFixed(2)} m³/h (${pDlc.toFixed(0)}%)`);
+    setTxt('wue_bk_adiab', `${res.adiabHumidDesignM3h.toFixed(2)} m³/h (${pAdiab.toFixed(0)}%)`);
+
+    // Sensitivity Table (Sweeping Water vs. Air share of remaining non-DLC load: 0%, 25%, 50%, 75%, 100%)
+    const remRoom = Math.max(0, 100 - pctDlc);
+    const sweepSteps = [0, 25, 50, 75, 100];
+    const tbody = document.getElementById('wue_ratio_table_body');
+    if (tbody) {
+        tbody.innerHTML = sweepSteps.map(sharePct => {
+            const sWater = (sharePct / 100) * remRoom;
+            const sAir = remRoom - sWater;
+            const pt = calcWueScenario({ ...baseParams, pctWater: sWater, pctAir: sAir, pctDlc });
+            const isSelected = remRoom > 0 && Math.abs(sharePct - res.waterShareOfRoomPct) < 5;
+            const rowClass = isSelected
+                ? 'bg-sky-50/90 dark:bg-sky-900/40 font-bold text-sky-700 dark:text-sky-300 ring-1 ring-inset ring-sky-500/40'
+                : 'hover:bg-slate-50 dark:hover:bg-slate-700/40';
+            const label = remRoom <= 0
+                ? `100% DLC`
+                : `${Math.round(sWater)}% W / ${Math.round(sAir)}% A${pctDlc > 0 ? ` (+${Math.round(pctDlc)}% DLC)` : ''}`;
+            return `
+                <tr onclick="setWueWaterShareOfRoom(${sharePct})" class="cursor-pointer transition-colors ${rowClass}">
+                    <td class="px-3 py-2 text-xs font-mono">
+                        <span class="font-bold">${label}</span>
+                        ${isSelected ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-sky-600 text-white text-[9px] font-extrabold uppercase">Active</span>` : ''}
+                    </td>
+                    <td class="px-3 py-2 text-xs text-right font-mono font-extrabold text-sky-600 dark:text-sky-400">${pt.wueSite.toFixed(2)}</td>
+                    <td class="px-3 py-2 text-xs text-right font-mono">${pt.wueSource.toFixed(2)}</td>
+                    <td class="px-3 py-2 text-xs text-right font-mono">${pt.totalM3h.toFixed(2)}</td>
+                    <td class="px-3 py-2 text-xs text-right font-mono">${Math.round(pt.totalM3y).toLocaleString('en-US')}</td>
+                    <td class="px-3 py-2 text-xs text-right font-mono font-bold text-violet-600 dark:text-violet-400">${pt.pueEst.toFixed(2)}</td>
+                    <td class="px-3 py-2 text-xs text-right font-mono">${currency}${Math.round(pt.annualWaterCost).toLocaleString('en-US')}</td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    // Generate dense curve for interactive WUE vs. PUE trade-off canvas (0% to 100% Water-Cooled share of non-DLC load)
+    const curvePoints = [];
+    for (let share = 0; share <= 100; share += 5) {
+        const sWater = (share / 100) * remRoom;
+        const sAir = remRoom - sWater;
+        const pt = calcWueScenario({ ...baseParams, pctWater: sWater, pctAir: sAir, pctDlc });
+        pt.xSharePct = share;
+        curvePoints.push(pt);
+    }
+    res.xSharePct = res.waterShareOfRoomPct;
+
+    if (typeof drawWueChart === 'function') {
+        drawWueChart('wueChart', curvePoints, res);
+    }
+
+    if (window.MagicStore && typeof window.MagicStore.publish === 'function') {
+        window.MagicStore.publish({
+            wueSite: +res.wueSite.toFixed(2),
+            wueSource: +res.wueSource.toFixed(2),
+            wueHourlyM3: +res.totalM3h.toFixed(2),
+            wueAnnualM3: Math.round(res.totalM3y)
+        }, 'wuePage');
+    }
+}
+
+

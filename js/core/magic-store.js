@@ -25,6 +25,10 @@
         pueValue: 1.33,
         pueItLoadKw: 750.0,
         pueTotalFacilityKw: 997.5,
+        wueSite: 1.15,
+        wueSource: 3.55,
+        wueHourlyM3: 0.86,
+        wueAnnualM3: 7540,
 
         // Electrical shared outputs
         elecConnectedKw: 0.0,
@@ -225,6 +229,52 @@
                             itUnit.value = 'kW';
                             itCap.value = (state.hvacCoolingLoadKw).toFixed(0);
                             if (typeof updatePUE === 'function') updatePUE();
+                        }
+                    }
+                }
+            ],
+            wuePage: [
+                {
+                    label: "Pull IT Load from PUE Estimator",
+                    getDesc: () => `${(state.pueItLoadKw || 750).toFixed(0)} kW IT`,
+                    apply: () => {
+                        const itCap = document.getElementById('wue_it_cap');
+                        const itUnit = document.getElementById('wue_it_unit');
+                        const pueCap = document.getElementById('pue_it_cap');
+                        const pueUnit = document.getElementById('pue_it_unit');
+                        const pueLf = document.getElementById('pue_load_factor');
+                        if (itCap && itUnit) {
+                            if (pueCap && pueUnit) {
+                                itCap.value = pueCap.value;
+                                itUnit.value = pueUnit.value;
+                            } else {
+                                itUnit.value = 'kW';
+                                itCap.value = (state.pueItLoadKw || 750).toFixed(0);
+                            }
+                            if (pueLf && typeof setWueLoadFactor === 'function') {
+                                setWueLoadFactor(parseFloat(pueLf.value) || 75);
+                            } else if (typeof updateWUE === 'function') {
+                                updateWUE();
+                            }
+                        }
+                    }
+                },
+                {
+                    label: "Pull Global Climate (DB/WB)",
+                    getDesc: () => {
+                        const gs = window.MagicSettings ? window.MagicSettings.getGlobal() : null;
+                        return gs ? `${gs.oaDbC ?? 35}°C / ${gs.oaWbC ?? 28}°C` : '35°C / 28°C';
+                    },
+                    apply: () => {
+                        const gs = window.MagicSettings ? window.MagicSettings.getGlobal() : null;
+                        const dbEl = document.getElementById('wue_oa_db');
+                        const wbEl = document.getElementById('wue_oa_wb');
+                        const cliEl = document.getElementById('wue_climate_preset');
+                        if (gs && dbEl && wbEl) {
+                            dbEl.value = Number(gs.oaDbC ?? 35).toFixed(1);
+                            wbEl.value = Number(gs.oaWbC ?? 28).toFixed(1);
+                            if (cliEl) cliEl.value = 'CUSTOM';
+                            if (typeof updateWUE === 'function') updateWUE();
                         }
                     }
                 }

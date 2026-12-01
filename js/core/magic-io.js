@@ -445,6 +445,7 @@
                 { disc: 'Mechanical & HVAC', key: 'ductSizeText', label: 'Sized Main Duct', val: `${s.ductSizeText} @ ${(s.ductFlowLps || 0).toFixed(0)} LPS` },
                 { disc: 'Mechanical & HVAC', key: 'pipeSizeText', label: 'Sized Hydronic Pipe', val: `${s.pipeSizeText} @ ${(s.pipeFlowLpm || 0).toFixed(0)} LPM` },
                 { disc: 'Mechanical & HVAC', key: 'ctMakeupM3Day', label: 'Cooling Tower Make-up Water', val: `${(s.ctMakeupM3Hr || 0).toFixed(2)} m³/h • ${(s.ctMakeupM3Day || 0).toFixed(1)} m³/day` },
+                { disc: 'Mechanical & HVAC', key: 'pueValue', label: 'Data Center PUE & WUE', val: `PUE: ${(s.pueValue || 1.33).toFixed(2)} • Site WUE: ${(s.wueSite || 1.15).toFixed(2)} L/kWh (${(s.wueHourlyM3 || 0.86).toFixed(2)} m³/h)` },
                 { disc: 'Electrical Engineering', key: 'elecConnectedKva', label: 'Equipment Schedule Connected Load', val: `${(s.elecConnectedKw || 0).toFixed(1)} kW / ${(s.elecConnectedKva || 0).toFixed(1)} kVA` },
                 { disc: 'Electrical Engineering', key: 'wiringCableSize', label: 'Active Feeder Breaker & Cable', val: `${s.wiringBreakerAt} A AT • ${s.wiringCableSize} (${(s.wiringAmps || 0).toFixed(1)} A)` },
                 { disc: 'Electrical Engineering', key: 'transformerKva', label: 'Selected Distribution Transformer', val: `${s.transformerKva} kVA (FLC: ${(s.transformerFlc || 0).toFixed(1)} A, Isc: ${(s.transformerIscKa || 0).toFixed(2)} kA)` },

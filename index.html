@@ -784,11 +784,11 @@
             <div class="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
                 <button type="button" data-disc="all" onclick="window.MagicRegistry.filterLanding('all')"
                     class="landing-disc-tab disc-tab-active shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer bg-slate-100 dark:bg-slate-700/70 text-slate-700 dark:text-slate-200">
-                    All Disciplines (21)
+                    All Disciplines (22)
                 </button>
                 <button type="button" data-disc="mechanical" onclick="window.MagicRegistry.filterLanding('mechanical')"
                     class="landing-disc-tab shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer bg-slate-100 dark:bg-slate-700/70 text-slate-700 dark:text-slate-200">
-                    ⚙️ Mechanical & HVAC (9)
+                    ⚙️ Mechanical & HVAC (10)
                 </button>
                 <button type="button" data-disc="electrical" onclick="window.MagicRegistry.filterLanding('electrical')"
                     class="landing-disc-tab shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer bg-slate-100 dark:bg-slate-700/70 text-slate-700 dark:text-slate-200">
@@ -805,7 +805,7 @@
             </div>
             <div class="relative min-w-[200px] sm:min-w-[240px]">
                 <input type="text" id="landingSearchInput" oninput="window.MagicRegistry.filterLanding(null, this.value)"
-                    placeholder="Search 21 engineering modules..."
+                    placeholder="Search 22 engineering modules..."
                     class="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700/80 text-slate-800 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none">
                 <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <circle cx="11" cy="11" r="8"></circle>
@@ -1026,6 +1026,26 @@
                 <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-700/70 flex items-center justify-between gap-2 text-[11px]">
                     <span class="std-card-slot"></span>
                     <span id="landing_badge_puePage" class="font-mono font-bold text-blue-600 dark:text-blue-400 truncate">Ready</span>
+                </div>
+            </button>
+
+            <!-- App 10: Data Center WUE Calculator -->
+            <button data-module-id="wuePage" onclick="switchView('wuePage')" class="group text-left bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 hover:shadow-md hover:border-sky-300 dark:hover:border-sky-500 transition-all duration-200 flex flex-col justify-between">
+                <div>
+                <div
+                    class="w-12 h-12 bg-sky-100 dark:bg-sky-900/50 text-sky-600 dark:text-sky-400 rounded-xl flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+                        <path d="M9.5 14.5a3.5 3.5 0 0 0 5 0" />
+                    </svg>
+                </div>
+                <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2 transition-colors">Data Center WUE Calculator</h3>
+                <p class="text-sm text-slate-500 dark:text-slate-400 transition-colors">Calculate Site &amp; Source WUE (L/kWh), water demand, and PUE trade-off from IT load, weather, chiller COP, liquid cooling &amp; air/water split.</p>
+            </div>
+                <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-700/70 flex items-center justify-between gap-2 text-[11px]">
+                    <span class="std-card-slot"></span>
+                    <span id="landing_badge_wuePage" class="font-mono font-bold text-sky-600 dark:text-sky-400 truncate">Ready</span>
                 </div>
             </button>
         </div>
@@ -7615,6 +7635,462 @@
                 </div>
             </div>
             <canvas id="pueChart" width="1000" height="380" class="w-full h-auto block mt-2 border-none"></canvas>
+        </div>
+    </div>
+
+    <!-- ================= PAGE 10 (MECHANICAL): DATA CENTER WUE CALCULATOR ================= -->
+    <div id="wuePage" class="max-w-6xl mx-auto space-y-4 hidden py-4 page-container">
+        <nav class="flex flex-wrap items-center justify-between gap-3 bg-white/80 dark:bg-slate-800/90 backdrop-blur-sm px-4 py-2.5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 mb-3">
+            <div class="flex flex-wrap items-center gap-3">
+                <button onclick="switchView('mainMenuPage')"
+                    class="flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-slate-100 hover:bg-blue-600 dark:bg-slate-700/80 dark:hover:bg-blue-600 text-slate-700 hover:text-white dark:text-slate-100 dark:hover:text-white font-semibold text-sm transition-all shadow-xs cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="m15 18-6-6 6-6" />
+                    </svg>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect width="7" height="9" x="3" y="3" rx="1" />
+                        <rect width="7" height="5" x="14" y="3" rx="1" />
+                        <rect width="7" height="9" x="14" y="12" rx="1" />
+                        <rect width="7" height="5" x="3" y="16" rx="1" />
+                    </svg>
+                    <span>Main Menu</span>
+                </button>
+                <span class="text-slate-300 dark:text-slate-600 hidden sm:inline">/</span>
+                <span class="px-2.5 py-1 rounded-md text-xs font-bold border bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20 hidden sm:inline-block">Mechanical &amp; HVAC</span>
+                <span class="text-slate-300 dark:text-slate-600 hidden md:inline">›</span>
+                <span class="text-sm font-bold text-slate-700 dark:text-slate-200 hidden md:inline">Data Center WUE Calculator</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="text-xs font-semibold text-slate-400 hidden sm:inline">Switch Tool:</span>
+                <select onchange="if(this.value) switchView(this.value)"
+                    class="text-xs font-semibold py-1.5 px-2.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-200 outline-none focus:ring-2 focus:ring-sky-500 cursor-pointer">
+                    <optgroup label="Mechanical &amp; HVAC">
+                        <option value="analyzerPage">System Analyzer</option>
+                        <option value="loadAnalyzerPage">Room Load Analyzer</option>
+                        <option value="multiStagePage">Multi-Stage Analyzer</option>
+                        <option value="ductSizerPage">Duct Sizer</option>
+                        <option value="pipeSizerPage">Hydraulic Pipe Sizer</option>
+                        <option value="ctPage">Cooling Tower Make-up</option>
+                        <option value="roiPage">Chiller ROI Calculator</option>
+                        <option value="fuelTankPage">Generator Fuel Tank Sizer</option>
+                        <option value="puePage">Data Center PUE Estimator</option>
+                        <option value="wuePage" selected>Data Center WUE Calculator</option>
+                    </optgroup>
+                    <optgroup label="Electrical Engineering">
+                        <option value="eqListPage">Electrical Load Estimator</option>
+                        <option value="wiringPage">Wiring &amp; Breaker Sizer</option>
+                        <option value="transformerPage">Transformer Sizer</option>
+                        <option value="motorSizerPage">Motor &amp; Starter Selector</option>
+                        <option value="shortCircuitPage">Short Circuit Calculator</option>
+                        <option value="starterSimulatorPage">Starter Type Simulator</option>
+                    </optgroup>
+                    <optgroup label="Plumbing &amp; Sanitary">
+                        <option value="waterDemandPage">Water Demand &amp; Tank Sizer</option>
+                        <option value="stormPage">Storm Drainage Sizer</option>
+                        <option value="pondPage">Retention Pond Volume</option>
+                    </optgroup>
+                    <optgroup label="Fire Protection">
+                        <option value="sprinklerPage">Sprinkler Hydraulic Calculator</option>
+                        <option value="warehouseSprinklerPage">Warehouse Sprinkler (ESFR)</option>
+                        <option value="fireWaterPage">Fire Water Consumption</option>
+                    </optgroup>
+                </select>
+            </div>
+        </nav>
+
+        <header class="flex flex-col md:flex-row justify-between items-start md:items-center bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 gap-4 transition-colors">
+            <div>
+                <h1 class="text-3xl font-bold text-slate-900 dark:text-white transition-colors">Data Center WUE Calculator</h1>
+                <p class="text-slate-500 dark:text-slate-400 mt-1 transition-colors">
+                    Calculate Water Usage Effectiveness (Site &amp; Source WUE), hourly/annual water demand, and PUE–WUE trade-off from IT load, weather, chiller COP, liquid cooling &amp; air/water split.
+                </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="applyWuePreset('AIR_ZERO')"
+                    class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-sky-600 hover:text-white transition cursor-pointer">
+                    🌬️ 100% Air-Cooled
+                </button>
+                <button type="button" onclick="applyWuePreset('WATER_STD')"
+                    class="px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-500/15 text-sky-600 dark:text-sky-300 border border-sky-500/30 hover:bg-sky-600 hover:text-white transition cursor-pointer">
+                    💧 100% Water-Cooled
+                </button>
+                <button type="button" onclick="applyWuePreset('HYBRID_50_50')"
+                    class="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-500/30 hover:bg-indigo-600 hover:text-white transition cursor-pointer">
+                    ⚖️ Hybrid 50/50 Split
+                </button>
+                <button type="button" onclick="applyWuePreset('AI_DLC_HYBRID')"
+                    class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30 hover:bg-emerald-600 hover:text-white transition cursor-pointer">
+                    🚀 AI DLC 70% + Air 30%
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Grid: Left Inputs (5 cols) + Right KPIs & Breakdown (7 cols) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Left Column: Essential WUE Parameters -->
+            <div class="lg:col-span-5 bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 border-t-4 border-t-sky-500 space-y-5 transition-colors">
+                <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 pb-2">
+                    <h2 class="text-lg font-bold text-slate-800 dark:text-slate-100">IT Load, Weather &amp; Cooling Inputs</h2>
+                    <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">ISO/IEC 30134-9</span>
+                </div>
+
+                <!-- 1. IT Power & Load Factor -->
+                <div class="space-y-3">
+                    <div class="text-[11px] font-extrabold uppercase tracking-wider text-sky-600 dark:text-sky-400">1. IT Power &amp; Operating Basis</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="wue_it_cap" class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Rated IT Power</label>
+                            <div class="flex gap-1.5">
+                                <input type="number" id="wue_it_cap" value="1000" min="10" step="50" oninput="updateWUE()"
+                                    class="w-full p-2 text-sm font-mono font-bold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-sky-500">
+                                <select id="wue_it_unit" onchange="updateWUE()"
+                                    class="p-2 text-xs font-bold rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-800 dark:text-white outline-none">
+                                    <option value="kW" selected>kW</option>
+                                    <option value="MW">MW</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div>
+                            <label for="wue_load_factor" class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Avg. IT Load Factor (%)</label>
+                            <div class="flex items-center gap-1.5">
+                                <input type="number" id="wue_load_factor" value="75" min="10" max="100" step="5" oninput="syncWueLoadInput('number')"
+                                    class="w-full p-2 text-sm font-mono font-bold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-sky-500">
+                                <span class="text-xs font-bold text-slate-400">%</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input type="range" id="wue_load_slider" min="10" max="100" step="5" value="75" oninput="syncWueLoadInput('slider')"
+                            class="w-full accent-sky-500 cursor-pointer">
+                        <div class="flex gap-1 shrink-0">
+                            <button type="button" onclick="setWueLoadFactor(25)" class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-slate-100 hover:bg-sky-100 dark:bg-slate-700 dark:hover:bg-sky-900/50 text-slate-600 dark:text-slate-300 cursor-pointer">25%</button>
+                            <button type="button" onclick="setWueLoadFactor(50)" class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-slate-100 hover:bg-sky-100 dark:bg-slate-700 dark:hover:bg-sky-900/50 text-slate-600 dark:text-slate-300 cursor-pointer">50%</button>
+                            <button type="button" onclick="setWueLoadFactor(75)" class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-slate-100 hover:bg-sky-100 dark:bg-slate-700 dark:hover:bg-sky-900/50 text-slate-600 dark:text-slate-300 cursor-pointer">75%</button>
+                            <button type="button" onclick="setWueLoadFactor(100)" class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-slate-100 hover:bg-sky-100 dark:bg-slate-700 dark:hover:bg-sky-900/50 text-slate-600 dark:text-slate-300 cursor-pointer">100%</button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="wue_elec_oh_pct" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">UPS/PDU Heat Gain (% IT)</label>
+                            <input type="number" id="wue_elec_oh_pct" value="8.0" min="0" max="30" step="0.5" oninput="updateWUE()"
+                                class="w-full p-2 text-xs font-mono font-bold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-sky-500">
+                        </div>
+                        <div>
+                            <label for="wue_op_hrs" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Operating Hours / Yr</label>
+                            <input type="number" id="wue_op_hrs" value="8760" min="100" max="8784" step="100" oninput="updateWUE()"
+                                class="w-full p-2 text-xs font-mono font-bold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-sky-500">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. Weather & Climate Data -->
+                <div class="pt-3 border-t border-slate-200 dark:border-slate-700 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-600 dark:text-amber-400">2. Weather &amp; Climate Data</div>
+                        <span id="wue_evap_frac_badge" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400">Evap Split: 82%</span>
+                    </div>
+                    <select id="wue_climate_preset" onchange="applyWueClimate(this.value)"
+                        class="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-xs font-bold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer">
+                        <option value="BKK" selected>Bangkok / Tropical Hot &amp; Humid (32.0°C DB / 26.5°C WB / 72% RH)</option>
+                        <option value="SGP">Singapore / Equatorial (31.0°C DB / 26.8°C WB / 78% RH)</option>
+                        <option value="CNX">Chiang Mai / Northern Thailand (29.0°C DB / 23.0°C WB / 66% RH)</option>
+                        <option value="TYO">Tokyo / Temperate Maritime (20.0°C DB / 16.5°C WB / 68% RH)</option>
+                        <option value="PHX">Phoenix / Hot &amp; Arid Desert (30.0°C DB / 17.0°C WB / 30% RH)</option>
+                        <option value="LON">London / Cool Temperate (14.0°C DB / 11.2°C WB / 74% RH)</option>
+                        <option value="CUSTOM">Custom Local Weather Data</option>
+                    </select>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label for="wue_oa_db" class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Avg DB (°C)</label>
+                            <input type="number" id="wue_oa_db" value="32.0" min="-10" max="50" step="0.5" oninput="document.getElementById('wue_climate_preset').value='CUSTOM'; updateWUE()"
+                                class="w-full p-2 text-xs font-mono font-bold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-amber-500">
+                        </div>
+                        <div>
+                            <label for="wue_oa_wb" class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Avg WB (°C)</label>
+                            <input type="number" id="wue_oa_wb" value="26.5" min="-15" max="38" step="0.5" oninput="document.getElementById('wue_climate_preset').value='CUSTOM'; updateWUE()"
+                                class="w-full p-2 text-xs font-mono font-bold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-amber-500">
+                        </div>
+                        <div>
+                            <label for="wue_oa_rh" class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Avg RH (%)</label>
+                            <input type="number" id="wue_oa_rh" value="72" min="5" max="100" step="1" oninput="document.getElementById('wue_climate_preset').value='CUSTOM'; updateWUE()"
+                                class="w-full p-2 text-xs font-mono font-bold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-amber-500">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label for="wue_humid_l_kwh" class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Humidification (L/kWh IT)</label>
+                            <input type="number" id="wue_humid_l_kwh" value="0.00" min="0" max="1.0" step="0.01" oninput="updateWUE()"
+                                class="w-full p-2 text-xs font-mono font-bold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-amber-500">
+                        </div>
+                        <div>
+                            <label for="wue_ewif" class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Grid EWIF (L/kWh Elec)</label>
+                            <input type="number" id="wue_ewif" value="1.80" min="0" max="8" step="0.1" oninput="updateWUE()"
+                                class="w-full p-2 text-xs font-mono font-bold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-amber-500">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. Cooling Mix Ratio (Air-Cooled vs. Water-Cooled vs. Liquid Cooling) -->
+                <div class="pt-3 border-t border-slate-200 dark:border-slate-700 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <div class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">3. Cooling Mix Ratio (Total = 100%)</div>
+                        <span id="wue_mix_total_badge" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">Sum: 100%</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div class="p-2 rounded-lg bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200/70 dark:border-sky-800/50">
+                            <label for="wue_pct_water" class="block text-[10px] font-extrabold uppercase text-sky-700 dark:text-sky-300 mb-1">Water-Cooled (%)</label>
+                            <input type="number" id="wue_pct_water" value="60" min="0" max="100" step="5" oninput="syncWueRatios('water')"
+                                class="w-full p-1.5 text-sm font-mono font-black rounded border border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-sky-500">
+                        </div>
+                        <div class="p-2 rounded-lg bg-slate-100/80 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700">
+                            <label for="wue_pct_air" class="block text-[10px] font-extrabold uppercase text-slate-600 dark:text-slate-300 mb-1">Air-Cooled (%)</label>
+                            <input type="number" id="wue_pct_air" value="20" min="0" max="100" step="5" oninput="syncWueRatios('air')"
+                                class="w-full p-1.5 text-sm font-mono font-black rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-slate-500">
+                        </div>
+                        <div class="p-2 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/50">
+                            <label for="wue_pct_dlc" class="block text-[10px] font-extrabold uppercase text-emerald-700 dark:text-emerald-300 mb-1">Liquid DLC (%)</label>
+                            <input type="number" id="wue_pct_dlc" value="20" min="0" max="100" step="5" oninput="syncWueRatios('dlc')"
+                                class="w-full p-1.5 text-sm font-mono font-black rounded border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                    </div>
+                    <!-- Live Visual Ratio Bar -->
+                    <div class="w-full h-3 rounded-full overflow-hidden flex bg-slate-200 dark:bg-slate-700">
+                        <div id="wue_mix_bar_water" class="bg-sky-500 h-full transition-all duration-300" style="width: 60%"></div>
+                        <div id="wue_mix_bar_air" class="bg-slate-500 h-full transition-all duration-300" style="width: 20%"></div>
+                        <div id="wue_mix_bar_dlc" class="bg-emerald-500 h-full transition-all duration-300" style="width: 20%"></div>
+                    </div>
+                </div>
+
+                <!-- 4. Chiller Plant & Cooling Tower Performance -->
+                <div class="pt-3 border-t border-slate-200 dark:border-slate-700 space-y-3">
+                    <div class="text-[11px] font-extrabold uppercase tracking-wider text-cyan-600 dark:text-cyan-400">4. Chiller Plant &amp; Cooling Tower Performance</div>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label for="wue_wc_cop" class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                                Water Chiller COP <span id="wue_wc_kwtr" class="text-[10px] text-slate-400 font-mono">(0.61 kW/TR)</span>
+                            </label>
+                            <input type="number" id="wue_wc_cop" value="5.80" min="1.5" max="12" step="0.1" oninput="updateWUE()"
+                                class="w-full p-2 text-xs font-mono font-bold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-cyan-500">
+                        </div>
+                        <div>
+                            <label for="wue_ac_cop" class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                                Air Chiller COP <span id="wue_ac_kwtr" class="text-[10px] text-slate-400 font-mono">(1.10 kW/TR)</span>
+                            </label>
+                            <input type="number" id="wue_ac_cop" value="3.20" min="1.2" max="8" step="0.1" oninput="updateWUE()"
+                                class="w-full p-2 text-xs font-mono font-bold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-cyan-500">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label for="wue_coc" class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Tower COC</label>
+                            <input type="number" id="wue_coc" value="4.5" min="1.5" max="10" step="0.5" oninput="updateWUE()"
+                                class="w-full p-2 text-xs font-mono font-bold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-cyan-500">
+                        </div>
+                        <div>
+                            <label for="wue_drift" class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Drift (%)</label>
+                            <input type="number" id="wue_drift" value="0.005" min="0" max="0.2" step="0.001" oninput="updateWUE()"
+                                class="w-full p-2 text-xs font-mono font-bold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-cyan-500">
+                        </div>
+                        <div>
+                            <label for="wue_ac_adiabatic_pct" class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Air Adiabatic (%)</label>
+                            <input type="number" id="wue_ac_adiabatic_pct" value="0" min="0" max="100" step="5" oninput="updateWUE()"
+                                class="w-full p-2 text-xs font-mono font-bold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-cyan-500">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 5. Liquid Cooling (DLC / Immersion) Performance -->
+                <div class="pt-3 border-t border-slate-200 dark:border-slate-700 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">5. Liquid Cooling (DLC) Performance</div>
+                        <span id="wue_dlc_dry_badge" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">Dry Fraction: 70%</span>
+                    </div>
+                    <div>
+                        <label for="wue_dlc_rej_type" class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">DLC Heat Rejection Architecture</label>
+                        <select id="wue_dlc_rej_type" onchange="updateWUE()"
+                            class="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-xs font-bold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer">
+                            <option value="HYBRID" selected>Hybrid Dry Cooler + Adiabatic Trim (Climate-Adaptive)</option>
+                            <option value="DRY">Dry Cooler Only (Zero-Water Warm Water Loop)</option>
+                            <option value="TOWER">Closed-Loop Cooling Tower / CDU Fluid Cooler</option>
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label for="wue_dlc_temp" class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Coolant Supply Temp (°C)</label>
+                            <input type="number" id="wue_dlc_temp" value="38.0" min="15" max="55" step="1" oninput="updateWUE()"
+                                class="w-full p-2 text-xs font-mono font-bold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                        <div>
+                            <label for="wue_dlc_cop" class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">DLC Loop Sys COP</label>
+                            <input type="number" id="wue_dlc_cop" value="12.0" min="3.0" max="30.0" step="0.5" oninput="updateWUE()"
+                                class="w-full p-2 text-xs font-mono font-bold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 6. Water Tariff & Safety Margin -->
+                <div class="pt-3 border-t border-slate-200 dark:border-slate-700 grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label for="wue_water_rate" class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Water Cost / m³</label>
+                        <div class="flex gap-1">
+                            <select id="wue_currency" onchange="updateWUE()"
+                                class="p-2 text-xs font-bold rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-800 dark:text-white outline-none">
+                                <option value="฿" selected>฿</option>
+                                <option value="$">$</option>
+                                <option value="€">€</option>
+                            </select>
+                            <input type="number" id="wue_water_rate" value="25" min="0" step="1" oninput="updateWUE()"
+                                class="w-full p-2 text-xs font-mono font-bold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-sky-500">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="wue_sf" class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Water Safety Margin (%)</label>
+                        <input type="number" id="wue_sf" value="0" min="0" max="100" step="5" oninput="updateWUE()"
+                            class="w-full p-2 text-xs font-mono font-bold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-sky-500">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: KPIs, Water Breakdown & Sensitivity Schedule -->
+            <div class="lg:col-span-7 space-y-5">
+                <!-- Primary KPI Grid -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <!-- KPI 1: Site WUE + Grade Badge -->
+                    <div class="bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 border-l-4 border-l-sky-500 flex flex-col justify-between">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">Site WUE (Annual)</div>
+                            <div id="wue_res_grade_badge"></div>
+                        </div>
+                        <div class="mt-2 flex items-baseline gap-2">
+                            <div id="wue_res_site" class="text-4xl font-black font-mono text-sky-600 dark:text-sky-400">1.15</div>
+                            <span class="text-sm font-bold text-slate-400">L / kWh<sub>IT</sub></span>
+                        </div>
+                        <div id="wue_res_source_sub" class="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-1.5">
+                            Source WUE (Incl. Grid): 3.60 L/kWh<sub>IT</sub>
+                        </div>
+                    </div>
+
+                    <!-- KPI 2: Hourly & Daily Water Demand -->
+                    <div class="bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 border-l-4 border-l-cyan-500 flex flex-col justify-between">
+                        <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">Site Make-up Water Flow</div>
+                        <div class="mt-2 flex items-baseline gap-2">
+                            <div id="wue_res_m3h" class="text-3xl font-black font-mono text-cyan-600 dark:text-cyan-400">0.86</div>
+                            <span class="text-sm font-bold text-slate-400">m³ / h</span>
+                        </div>
+                        <div id="wue_res_flow_sub" class="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-1.5">
+                            20.7 m³/day • 3.8 GPM
+                        </div>
+                    </div>
+
+                    <!-- KPI 3: Annual Water Consumption & OPEX -->
+                    <div class="bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 border-l-4 border-l-emerald-500 flex flex-col justify-between">
+                        <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">Annual Site Water &amp; OPEX</div>
+                        <div class="mt-2 flex items-baseline gap-2">
+                            <div id="wue_res_m3y" class="text-3xl font-black font-mono text-emerald-600 dark:text-emerald-400">7,540</div>
+                            <span class="text-sm font-bold text-slate-400">m³ / yr</span>
+                        </div>
+                        <div id="wue_res_cost_sub" class="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-1.5">
+                            7.54 ML/yr • Water Cost: ฿188,500/yr
+                        </div>
+                    </div>
+
+                    <!-- KPI 4: Est. PUE & Cooling COP Trade-off -->
+                    <div class="bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 border-l-4 border-l-violet-500 flex flex-col justify-between">
+                        <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">Estimated PUE (Energy Trade-off)</div>
+                        <div class="mt-2 flex items-baseline gap-2">
+                            <div id="wue_res_pue_est" class="text-3xl font-black font-mono text-violet-600 dark:text-violet-400">1.31</div>
+                            <span class="text-xs font-bold text-slate-400">Est. PUE</span>
+                        </div>
+                        <div id="wue_res_cop_sub" class="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-1.5">
+                            Blended Cooling COP: 5.75 • Actual IT: 750 kW
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Water Consumption Breakdown Bar & Details -->
+                <div class="bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                            Site Water Consumption Breakdown
+                        </h3>
+                        <span id="wue_heat_rej_badge" class="text-xs font-mono font-bold text-sky-600 dark:text-sky-400">
+                            Total Heat Rejected: 810 kW (230 RT)
+                        </span>
+                    </div>
+
+                    <div class="w-full h-5 rounded-full overflow-hidden flex bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                        <div id="wue_bar_evap" class="bg-sky-500 h-full transition-all duration-300" style="width: 65%" title="Water-Cooled Evaporation"></div>
+                        <div id="wue_bar_bd" class="bg-indigo-500 h-full transition-all duration-300" style="width: 20%" title="Blowdown & Drift"></div>
+                        <div id="wue_bar_dlc" class="bg-emerald-500 h-full transition-all duration-300" style="width: 10%" title="Liquid Cooling (DLC) Water"></div>
+                        <div id="wue_bar_adiab" class="bg-amber-500 h-full transition-all duration-300" style="width: 5%" title="Air Adiabatic & Humidification"></div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                        <div class="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 dark:bg-slate-900/50 border border-slate-200/70 dark:border-slate-700/70">
+                            <span class="flex items-center gap-2 font-semibold text-slate-700 dark:text-slate-200"><span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>Tower Evaporation</span>
+                            <span id="wue_bk_evap" class="font-mono font-bold text-slate-800 dark:text-white">0.00 m³/h (0%)</span>
+                        </div>
+                        <div class="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 dark:bg-slate-900/50 border border-slate-200/70 dark:border-slate-700/70">
+                            <span class="flex items-center gap-2 font-semibold text-slate-700 dark:text-slate-200"><span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>Blowdown &amp; Drift</span>
+                            <span id="wue_bk_bd" class="font-mono font-bold text-slate-800 dark:text-white">0.00 m³/h (0%)</span>
+                        </div>
+                        <div class="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 dark:bg-slate-900/50 border border-slate-200/70 dark:border-slate-700/70">
+                            <span class="flex items-center gap-2 font-semibold text-slate-700 dark:text-slate-200"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Liquid Cooling (DLC)</span>
+                            <span id="wue_bk_dlc" class="font-mono font-bold text-slate-800 dark:text-white">0.00 m³/h (0%)</span>
+                        </div>
+                        <div class="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 dark:bg-slate-900/50 border border-slate-200/70 dark:border-slate-700/70">
+                            <span class="flex items-center gap-2 font-semibold text-slate-700 dark:text-slate-200"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>Adiabatic &amp; Humid.</span>
+                            <span id="wue_bk_adiab" class="font-mono font-bold text-slate-800 dark:text-white">0.00 m³/h (0%)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Air vs. Water Cooling Split Sensitivity Table -->
+                <div class="bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div>
+                            <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                                Air-Cooled vs. Water-Cooled Ratio Sensitivity (Click Row to Apply)
+                            </h3>
+                            <p class="text-xs text-slate-400">Holds Liquid Cooling (DLC %) constant while sweeping remaining room load between Air-Cooled and Water-Cooled chillers</p>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-100 dark:bg-slate-900/80 text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
+                                    <th class="px-3 py-2">Water / Air Split</th>
+                                    <th class="px-3 py-2 text-right">Site WUE</th>
+                                    <th class="px-3 py-2 text-right">Source WUE</th>
+                                    <th class="px-3 py-2 text-right">Hourly (m³/h)</th>
+                                    <th class="px-3 py-2 text-right">Annual (m³/yr)</th>
+                                    <th class="px-3 py-2 text-right">Est. PUE</th>
+                                    <th class="px-3 py-2 text-right">Water Cost/yr</th>
+                                </tr>
+                            </thead>
+                            <tbody id="wue_ratio_table_body" class="divide-y divide-slate-200/70 dark:divide-slate-700/60">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Interactive WUE vs. PUE Trade-off Curve -->
+        <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 mt-6 p-4 overflow-hidden transition-colors">
+            <div class="flex flex-wrap items-center justify-between gap-2 px-2 pb-2 border-b border-slate-100 dark:border-slate-700/60">
+                <h2 class="text-lg font-bold text-slate-800 dark:text-slate-100">Site WUE vs. Estimated PUE Trade-off Curve (Across Water-Cooled Share)</h2>
+                <div class="flex flex-wrap items-center gap-3 text-xs">
+                    <span class="flex items-center gap-1.5 text-sky-500 font-semibold"><span class="w-2.5 h-2.5 rounded-full bg-sky-500 inline-block"></span>Site WUE (L/kWh)</span>
+                    <span class="flex items-center gap-1.5 text-violet-500 font-semibold"><span class="w-2.5 h-2.5 rounded-full bg-violet-500 inline-block"></span>Est. PUE (Dashed)</span>
+                    <span class="text-sky-600 dark:text-sky-300 bg-sky-50 dark:bg-sky-900/30 px-2.5 py-0.5 rounded-full border border-sky-200 dark:border-sky-800/60 font-medium">
+                        Hover / Touch to inspect • Click curve to set Water-Cooled Share
+                    </span>
+                </div>
+            </div>
+            <canvas id="wueChart" width="1000" height="380" class="w-full h-auto block mt-2 border-none"></canvas>
         </div>
     </div>
 

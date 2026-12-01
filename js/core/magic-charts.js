@@ -2726,4 +2726,324 @@ function drawPueChart(canvasId, curvePoints, activePoint) {
     ctx.restore();
 }
 
+function drawWueChart(canvasId, curvePoints, activePoint) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas || !Array.isArray(curvePoints) || curvePoints.length === 0) return;
+    bindCanvasTouchBridge(canvas);
+
+    const rect = canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    const logicalW = rect.width > 100 ? rect.width : 1000;
+    const logicalH = rect.height > 100 ? rect.height : 380;
+    if (canvas.width !== Math.round(logicalW * dpr) || canvas.height !== Math.round(logicalH * dpr)) {
+        canvas.width = Math.round(logicalW * dpr);
+        canvas.height = Math.round(logicalH * dpr);
+    }
+
+    const ctx = canvas.getContext('2d');
+    const isDark = document.documentElement.classList.contains('dark');
+
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, logicalW, logicalH);
+
+    const margins = { top: 34, right: 68, bottom: 48, left: 68 };
+    const w = logicalW - margins.left - margins.right;
+    const h = logicalH - margins.top - margins.bottom;
+
+    const minX = 0, maxX = 100;
+    const rawMaxWue = Math.max(...curvePoints.map(p => p.wueSite), 1.85);
+    const minWue = 0.0;
+    const maxWue = Math.max(2.0, Math.ceil(rawMaxWue * 5) / 5 + 0.20);
+
+    const rawMaxPue = Math.max(...curvePoints.map(p => p.pueEst), 1.65);
+    const minPue = 1.00;
+    const maxPue = Math.max(1.70, Math.ceil(rawMaxPue * 10) / 10 + 0.10);
+
+    const getX = (share) => margins.left + ((share - minX) / (maxX - minX)) * w;
+    const getYWue = (val) => margins.top + h - ((val - minWue) / (maxWue - minWue)) * h;
+    const getYPue = (val) => margins.top + h - ((val - minPue) / (maxPue - minPue)) * h;
+
+    // 1. Background WUE Efficiency Tier Bands
+    const tiers = [
+        { from: 0.00, to: 0.50, label: 'Ultra-Low Water (≤ 0.50 L/kWh)', fill: isDark ? 'rgba(16, 185, 129, 0.08)' : 'rgba(16, 185, 129, 0.07)', text: '#10b981' },
+        { from: 0.50, to: 1.20, label: 'Water-Efficient (0.51–1.20)', fill: isDark ? 'rgba(14, 165, 233, 0.07)' : 'rgba(14, 165, 233, 0.06)', text: '#0ea5e9' },
+        { from: 1.20, to: 1.80, label: 'Typical Cooling Tower (1.21–1.80)', fill: isDark ? 'rgba(245, 158, 11, 0.07)' : 'rgba(245, 158, 11, 0.06)', text: '#f59e0b' },
+        { from: 1.80, to: maxWue, label: 'Water-Intensive (> 1.80)', fill: isDark ? 'rgba(244, 63, 94, 0.07)' : 'rgba(244, 63, 94, 0.05)', text: '#f43f5e' }
+    ];
+
+    tiers.forEach(t => {
+        if (t.from >= maxWue) return;
+        const yTop = getYWue(Math.min(maxWue, t.to));
+        const yBot = getYWue(Math.max(minWue, t.from));
+        ctx.fillStyle = t.fill;
+        ctx.fillRect(margins.left, yTop, w, Math.max(0, yBot - yTop));
+        if (yBot - yTop >= 18) {
+            ctx.font = '600 10px Inter, sans-serif';
+            ctx.fillStyle = t.text;
+            ctx.textAlign = 'right';
+            ctx.fillText(t.label, margins.left + w - 8, yTop + 13);
+        }
+    });
+
+    // 2. Gridlines & Dual Axes (Left: Site WUE, Right: Est. PUE)
+    ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.16)' : 'rgba(148, 163, 184, 0.28)';
+    ctx.lineWidth = 1;
+    ctx.font = '600 11px Inter, sans-serif';
+
+    const yDivs = 5;
+    for (let i = 0; i <= yDivs; i++) {
+        const frac = i / yDivs;
+        const wueVal = minWue + frac * (maxWue - minWue);
+        const pueVal = minPue + frac * (maxPue - minPue);
+        const py = getYWue(wueVal);
+
+        ctx.beginPath();
+        ctx.moveTo(margins.left, py);
+        ctx.lineTo(margins.left + w, py);
+        ctx.stroke();
+
+        ctx.fillStyle = isDark ? '#38bdf8' : '#0284c7';
+        ctx.textAlign = 'right';
+        ctx.fillText(wueVal.toFixed(2), margins.left - 8, py + 4);
+
+        ctx.fillStyle = isDark ? '#a78bfa' : '#7c3aed';
+        ctx.textAlign = 'left';
+        ctx.fillText(pueVal.toFixed(2), margins.left + w + 8, py + 4);
+    }
+
+    ctx.fillStyle = isDark ? '#94a3b8' : '#475569';
+    for (let xVal = 0; xVal <= 100; xVal += 10) {
+        const px = getX(xVal);
+        ctx.beginPath();
+        ctx.moveTo(px, margins.top);
+        ctx.lineTo(px, margins.top + h);
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.fillText(`${xVal}%`, px, margins.top + h + 18);
+    }
+
+    // Axis Titles
+    ctx.font = 'bold 12px Inter, sans-serif';
+    ctx.fillStyle = isDark ? '#e2e8f0' : '#1e293b';
+    ctx.textAlign = 'center';
+    ctx.fillText('Water-Cooled Share of Room Load (% — Remainder is Air-Cooled)', margins.left + w / 2, margins.top + h + 38);
+
+    ctx.save();
+    ctx.translate(18, margins.top + h / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillStyle = isDark ? '#38bdf8' : '#0284c7';
+    ctx.fillText('Site WUE (L / kWh IT)', 0, 0);
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(logicalW - 14, margins.top + h / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillStyle = isDark ? '#a78bfa' : '#7c3aed';
+    ctx.fillText('Estimated PUE (Energy)', 0, 0);
+    ctx.restore();
+
+    // 3. Draw Estimated PUE Dashed Curve (Right Axis)
+    ctx.beginPath();
+    ctx.strokeStyle = '#8b5cf6';
+    ctx.lineWidth = 2.4;
+    ctx.setLineDash([6, 4]);
+    curvePoints.forEach((pt, idx) => {
+        const px = getX(pt.xSharePct);
+        const py = getYPue(Math.min(maxPue, Math.max(minPue, pt.pueEst)));
+        if (idx === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 4. Draw Site WUE Solid Curve + Area Fill (Left Axis)
+    const grad = ctx.createLinearGradient(0, margins.top, 0, margins.top + h);
+    grad.addColorStop(0, 'rgba(14, 165, 233, 0.28)');
+    grad.addColorStop(1, 'rgba(14, 165, 233, 0.02)');
+
+    ctx.beginPath();
+    curvePoints.forEach((pt, idx) => {
+        const px = getX(pt.xSharePct);
+        const py = getYWue(Math.min(maxWue, pt.wueSite));
+        if (idx === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+    });
+    ctx.lineTo(getX(curvePoints[curvePoints.length - 1].xSharePct), margins.top + h);
+    ctx.lineTo(getX(curvePoints[0].xSharePct), margins.top + h);
+    ctx.closePath();
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.strokeStyle = '#0ea5e9';
+    ctx.lineWidth = 3.2;
+    curvePoints.forEach((pt, idx) => {
+        const px = getX(pt.xSharePct);
+        const py = getYWue(Math.min(maxWue, pt.wueSite));
+        if (idx === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+
+    // 5. Active Operating Point Marker
+    if (activePoint) {
+        const ax = getX(activePoint.xSharePct);
+        const ayWue = getYWue(Math.min(maxWue, activePoint.wueSite));
+        const ayPue = getYPue(Math.min(maxPue, Math.max(minPue, activePoint.pueEst)));
+
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = isDark ? '#f8fafc' : '#0f172a';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(ax, margins.top + h);
+        ctx.lineTo(ax, Math.min(ayWue, ayPue));
+        ctx.stroke();
+        ctx.restore();
+
+        // PUE active dot
+        ctx.beginPath();
+        ctx.arc(ax, ayPue, 5, 0, 2 * Math.PI);
+        ctx.fillStyle = '#8b5cf6';
+        ctx.fill();
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = isDark ? '#ffffff' : '#0f172a';
+        ctx.stroke();
+
+        // WUE active glow + dot
+        ctx.beginPath();
+        ctx.arc(ax, ayWue, 9, 0, 2 * Math.PI);
+        ctx.fillStyle = 'rgba(14, 165, 233, 0.25)';
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(ax, ayWue, 5.5, 0, 2 * Math.PI);
+        ctx.fillStyle = '#0ea5e9';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = isDark ? '#ffffff' : '#0f172a';
+        ctx.stroke();
+
+        const callout = `Active: WUE ${activePoint.wueSite.toFixed(2)} L/kWh • PUE ${activePoint.pueEst.toFixed(2)} (${activePoint.totalM3h.toFixed(2)} m³/h)`;
+        ctx.font = 'bold 11px Inter, sans-serif';
+        const cw = ctx.measureText(callout).width + 16;
+        let cx = ax + 12;
+        if (cx + cw > margins.left + w) cx = ax - cw - 12;
+        const cy = Math.max(margins.top + 8, Math.min(margins.top + h - 28, ayWue - 28));
+
+        ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.94)' : 'rgba(255, 255, 255, 0.96)';
+        ctx.strokeStyle = '#0ea5e9';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(cx, cy, cw, 22, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
+        ctx.textAlign = 'left';
+        ctx.fillText(callout, cx + 8, cy + 15);
+    }
+
+    // 6. Interactive Hover & Click-to-Set Water-Cooled Ratio
+    window._wueChartState = {
+        curvePoints,
+        activePoint,
+        hoverShare: window._wueChartState?.hoverShare ?? null
+    };
+
+    if (!canvas.dataset.wueBound) {
+        canvas.dataset.wueBound = 'true';
+        canvas.style.cursor = 'pointer';
+
+        canvas.addEventListener('mousemove', (e) => {
+            const r = canvas.getBoundingClientRect();
+            const mx = e.clientX - r.left;
+            const my = e.clientY - r.top;
+            const cw = r.width - margins.left - margins.right;
+            if (mx < margins.left || mx > r.width - margins.right || my < margins.top || my > r.height - margins.bottom) {
+                if (window._wueChartState?.hoverShare !== null) {
+                    window._wueChartState.hoverShare = null;
+                    drawWueChart(canvasId, window._wueChartState.curvePoints, window._wueChartState.activePoint);
+                }
+                return;
+            }
+            const rawShare = minX + ((mx - margins.left) / cw) * (maxX - minX);
+            const snapped = Math.max(0, Math.min(100, Math.round(rawShare / 5) * 5));
+            if (window._wueChartState.hoverShare !== snapped) {
+                window._wueChartState.hoverShare = snapped;
+                drawWueChart(canvasId, window._wueChartState.curvePoints, window._wueChartState.activePoint);
+            }
+        });
+
+        canvas.addEventListener('mouseleave', () => {
+            if (window._wueChartState && window._wueChartState.hoverShare !== null) {
+                window._wueChartState.hoverShare = null;
+                drawWueChart(canvasId, window._wueChartState.curvePoints, window._wueChartState.activePoint);
+            }
+        });
+
+        canvas.addEventListener('click', () => {
+            const hShare = window._wueChartState?.hoverShare;
+            if (hShare !== null && hShare !== undefined && typeof setWueWaterShareOfRoom === 'function') {
+                setWueWaterShareOfRoom(hShare);
+            }
+        });
+    }
+
+    const hShare = window._wueChartState?.hoverShare;
+    if (hShare !== null && hShare !== undefined) {
+        const hPt = curvePoints.find(p => Math.abs(p.xSharePct - hShare) < 2.6);
+        if (hPt) {
+            const hx = getX(hPt.xSharePct);
+            const hy = getYWue(Math.min(maxWue, hPt.wueSite));
+
+            ctx.save();
+            ctx.setLineDash([3, 3]);
+            ctx.strokeStyle = isDark ? '#38bdf8' : '#0284c7';
+            ctx.beginPath();
+            ctx.moveTo(hx, margins.top);
+            ctx.lineTo(hx, margins.top + h);
+            ctx.stroke();
+            ctx.restore();
+
+            ctx.beginPath();
+            ctx.arc(hx, hy, 4.5, 0, 2 * Math.PI);
+            ctx.fillStyle = '#38bdf8';
+            ctx.fill();
+
+            const t1 = `Mix: ${Math.round(hPt.pctWater)}% Water / ${Math.round(hPt.pctAir)}% Air / ${Math.round(hPt.pctDlc)}% DLC`;
+            const t2 = `Site WUE: ${hPt.wueSite.toFixed(2)} L/kWh • Source WUE: ${hPt.wueSource.toFixed(2)} • Est. PUE: ${hPt.pueEst.toFixed(2)}`;
+            const t3 = `Flow: ${hPt.totalM3h.toFixed(2)} m³/h • ${Math.round(hPt.totalM3y).toLocaleString('en-US')} m³/yr (Click to apply)`;
+
+            ctx.font = '600 10.5px Inter, sans-serif';
+            const bw = Math.max(ctx.measureText(t1).width, ctx.measureText(t2).width, ctx.measureText(t3).width) + 18;
+            const bh = 54;
+            let bx = hx + 12;
+            if (bx + bw > margins.left + w) bx = hx - bw - 12;
+            const by = Math.max(margins.top + 6, Math.min(margins.top + h - bh - 6, hy - 28));
+
+            ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.95)' : 'rgba(255, 255, 255, 0.97)';
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.roundRect(bx, by, bw, bh, 6);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'top';
+            ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
+            ctx.fillText(t1, bx + 9, by + 6);
+            ctx.fillStyle = '#0ea5e9';
+            ctx.fillText(t2, bx + 9, by + 22);
+            ctx.fillStyle = isDark ? '#94a3b8' : '#475569';
+            ctx.fillText(t3, bx + 9, by + 37);
+        }
+    }
+
+    ctx.restore();
+}
+
 

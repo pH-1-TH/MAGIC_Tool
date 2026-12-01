@@ -114,6 +114,18 @@
             calcFn: () => typeof updatePUE === 'function' && updatePUE(),
             getBadge: (s) => `PUE: ${(s.pueValue || 1.33).toFixed(2)} • IT: ${(s.pueItLoadKw || 750).toFixed(0)} kW`
         },
+        {
+            id: 'wuePage',
+            title: 'Data Center WUE Calculator',
+            discipline: 'mechanical',
+            disciplineLabel: 'Mechanical & HVAC',
+            standard: 'ISO/IEC 30134-9 / Green Grid',
+            desc: 'Calculate Site & Source WUE (L/kWh), water demand, and PUE trade-off from IT power, weather, chiller COP, DLC & air/water split.',
+            color: 'sky',
+            canvasId: 'wueChart',
+            calcFn: () => typeof updateWUE === 'function' && updateWUE(),
+            getBadge: (s) => `WUE: ${(s.wueSite || 1.15).toFixed(2)} L/kWh • ${(s.wueHourlyM3 || 0.86).toFixed(2)} m³/h`
+        },
 
         // Electrical Engineering (6)
         {
@@ -503,16 +515,24 @@
                 const navEl = pageEl.querySelector('nav');
                 if (!navEl) return;
 
-                // Ensure every module's "Switch Tool" dropdown includes Data Center PUE Estimator
+                // Ensure every module's "Switch Tool" dropdown includes Data Center PUE & WUE tools
                 const navSelect = navEl.querySelector('select');
-                if (navSelect && !navSelect.querySelector('option[value="puePage"]')) {
+                if (navSelect) {
                     const mechGroup = navSelect.querySelector('optgroup[label*="Mechanical"]');
-                    const opt = document.createElement('option');
-                    opt.value = 'puePage';
-                    opt.textContent = 'Data Center PUE Estimator';
-                    if (mod.id === 'puePage') opt.selected = true;
-                    if (mechGroup) mechGroup.appendChild(opt);
-                    else navSelect.appendChild(opt);
+                    const extraMech = [
+                        { id: 'puePage', label: 'Data Center PUE Estimator' },
+                        { id: 'wuePage', label: 'Data Center WUE Calculator' }
+                    ];
+                    extraMech.forEach(item => {
+                        if (!navSelect.querySelector(`option[value="${item.id}"]`)) {
+                            const opt = document.createElement('option');
+                            opt.value = item.id;
+                            opt.textContent = item.label;
+                            if (mod.id === item.id) opt.selected = true;
+                            if (mechGroup) mechGroup.appendChild(opt);
+                            else navSelect.appendChild(opt);
+                        }
+                    });
                 }
 
                 // Build SSOT Cross-Module Sync buttons if defined

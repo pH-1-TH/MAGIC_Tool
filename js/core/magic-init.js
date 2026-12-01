@@ -53,6 +53,7 @@ window.addEventListener('load', () => {
         if (typeof calcESFR === 'function') calcESFR();
         if (typeof updateFuel === 'function') updateFuel();
         if (typeof updatePUE === 'function') updatePUE();
+        if (typeof updateWUE === 'function') updateWUE();
         if (typeof calcStarter === 'function') calcStarter();
 
         if (typeof window.updateLandingBadges === 'function') {

@@ -1,9 +1,6 @@
-/* ============================================================================
- * M.A.G.I.C. Engineering Tools Suite - Core Stylesheet & Print/Report Rules
- * Adaptive UX/UI Engine: iPhone 16 Pro, Samsung Galaxy Ultra, Laptop & 4K PC
- * ============================================================================ */
-
-:root {
+resource=======================================================================* M.A.G.I.C. Engineering Tools Suite - Core Stylesheet & Print/Report Rules * Adaptive UX/UI Engine: iPhone 16 Pro,
+Samsung Galaxy Ultra,
+Laptop & 4K PC *============================================================================*/:root {
     --safe-top: env(safe-area-inset-top, 0px);
     --safe-right: env(safe-area-inset-right, 0px);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -80,14 +77,17 @@ button:active:not(:disabled) {
     width: 8px;
     height: 8px;
 }
+
 ::-webkit-scrollbar-track {
     background: rgba(148, 163, 184, 0.12);
     border-radius: 4px;
 }
+
 ::-webkit-scrollbar-thumb {
     background: rgba(100, 116, 139, 0.45);
     border-radius: 4px;
 }
+
 ::-webkit-scrollbar-thumb:hover {
     background: rgba(100, 116, 139, 0.7);
 }
@@ -118,8 +118,13 @@ button:active:not(:disabled) {
 }
 
 @keyframes marquee {
-    0% { transform: translateX(100vw); }
-    100% { transform: translateX(-100%); }
+    0% {
+        transform: translateX(100vw);
+    }
+
+    100% {
+        transform: translateX(-100%);
+    }
 }
 
 /* Page & View Transitions */
@@ -129,8 +134,15 @@ button:active:not(:disabled) {
 }
 
 @keyframes fadeIn {
-    from { opacity: 0; transform: translateY(4px); }
-    to { opacity: 1; transform: translateY(0); }
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
 
 /* Discipline Pill Tabs */
@@ -302,12 +314,12 @@ canvas {
     }
 
     /* Keep module navigation bar compact and touch-friendly */
-    .page-container > nav {
+    .page-container>nav {
         padding: 0.55rem 0.75rem !important;
         gap: 0.5rem !important;
     }
 
-    .page-container > nav select {
+    .page-container>nav select {
         width: 100%;
         max-width: 190px;
         font-size: 0.78rem !important;
@@ -366,15 +378,18 @@ canvas {
 
 /* Large Desktops & Ultrawide Monitors (>= 1536px: PC 1440p / 4K) */
 @media (min-width: 1536px) {
+
     #mainMenuPage,
     #globalSettingsPage,
     #equipmentSchedulePage,
     .page-container.max-w-6xl {
-        max-width: 88rem !important; /* 1408px comfortable engineering workspace */
+        max-width: 88rem !important;
+        /* 1408px comfortable engineering workspace */
     }
 
     .page-container.max-w-5xl {
-        max-width: 80rem !important; /* 1280px */
+        max-width: 80rem !important;
+        /* 1280px */
     }
 }
 
@@ -385,6 +400,7 @@ canvas {
         padding: 0 !important;
         color: #0f172a !important;
     }
+
     .marquee-container,
     nav,
     .no-print,
@@ -398,25 +414,31 @@ canvas {
     #infoModal {
         display: none !important;
     }
-    body.printing-master-report > *:not(#printReportContainer) {
+
+    body.printing-master-report>*:not(#printReportContainer) {
         display: none !important;
     }
+
     body.printing-master-report #printReportContainer {
         display: block !important;
     }
+
     .report-page-break {
         page-break-after: always;
         break-after: page;
     }
+
     canvas {
         max-width: 100% !important;
         page-break-inside: avoid;
     }
+
     .stat-card {
         border: 1px solid #cbd5e1 !important;
         background-color: #ffffff !important;
         color: #0f172a !important;
     }
+
     * {
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
