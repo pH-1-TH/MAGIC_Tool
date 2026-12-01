@@ -1482,9 +1482,16 @@ function drawCtChart(canvasId, data, currentCoc, currentM) {
     };
 
     const isDark = document.documentElement.classList.contains('dark');
-    const margins = { top: 28, bottom: 44, left: 68, right: 24 };
+    const margins = { top: 24, bottom: 44, left: 74, right: 20 };
     const chartW = width - margins.left - margins.right;
     const chartH = height - margins.top - margins.bottom;
+
+    const fmtAxisVal = (v) => {
+        if (v === 0) return '0';
+        if (v >= 1000000) return `${(v / 1000000).toFixed(1)}M`;
+        if (v >= 10000) return `${(v / 1000).toFixed(v % 1000 === 0 ? 0 : 1)}k`;
+        return Math.round(v).toLocaleString();
+    };
 
     const minCoc = 1.35, maxCoc = 10.2;
     const maxDataY = Math.max(evalAtCoc(1.5).my, currentM || 0, ...data.map(d => d.y));
@@ -1563,16 +1570,29 @@ function drawCtChart(canvasId, data, currentCoc, currentM) {
         const ay = getY(minAsymptoteY);
         ctx.save();
         ctx.setLineDash([5, 5]);
-        ctx.strokeStyle = isDark ? 'rgba(16, 185, 129, 0.45)' : 'rgba(5, 150, 105, 0.45)';
-        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = isDark ? 'rgba(16, 185, 129, 0.55)' : 'rgba(5, 150, 105, 0.55)';
+        ctx.lineWidth = 1.25;
         ctx.beginPath();
         ctx.moveTo(margins.left, ay);
         ctx.lineTo(margins.left + chartW, ay);
         ctx.stroke();
-        ctx.fillStyle = isDark ? '#34d399' : '#059669';
+
+        // Place asymptote label cleanly BELOW the dashed line inside a subtle pill so it never overlaps curve/dots
+        const asymText = `Min Evap+Drift: ${Math.round(minAsymptoteY).toLocaleString()} m³/yr`;
         ctx.font = '600 10px Inter, sans-serif';
-        ctx.textAlign = 'right';
-        ctx.fillText(`Min Evap+Drift Limit: ${Math.round(minAsymptoteY).toLocaleString()} m³/yr`, margins.left + chartW - 6, ay - 6);
+        const asymW = ctx.measureText(asymText).width + 12;
+        const asymX = margins.left + chartW - asymW - 8;
+        const asymY = Math.min(margins.top + chartH - 20, ay + 5);
+        ctx.setLineDash([]);
+        ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.88)' : 'rgba(255, 255, 255, 0.90)';
+        ctx.beginPath();
+        ctx.roundRect(asymX, asymY, asymW, 17, 4);
+        ctx.fill();
+
+        ctx.fillStyle = isDark ? '#34d399' : '#059669';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(asymText, asymX + 6, asymY + 8.5);
         ctx.restore();
     }
 
@@ -1627,7 +1647,7 @@ function drawCtChart(canvasId, data, currentCoc, currentM) {
         const y = getY(val);
         ctx.textAlign = 'right';
         ctx.textBaseline = 'middle';
-        ctx.fillText(Math.round(val).toLocaleString(), margins.left - 8, y);
+        ctx.fillText(fmtAxisVal(val), margins.left - 10, y);
     }
 
     xTicks.forEach(c => {
@@ -1643,7 +1663,7 @@ function drawCtChart(canvasId, data, currentCoc, currentM) {
     ctx.fillText('Cycles of Concentration (COC)', margins.left + chartW / 2, margins.top + chartH + 26);
 
     ctx.save();
-    ctx.translate(15, margins.top + chartH / 2);
+    ctx.translate(14, margins.top + chartH / 2);
     ctx.rotate(-Math.PI / 2);
     ctx.textAlign = 'center';
     ctx.fillText('Annual Water (m³/year)', 0, 0);
@@ -1761,27 +1781,41 @@ function drawCtChart(canvasId, data, currentCoc, currentM) {
         ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
         ctx.fillText(line4, tx + 11, ty + 60);
     } else {
-        // Default Callout Pill on Active Operating Point when not hovering
+        // Default Callout Pill anchored in clean upper-right space above the decaying curve with leader line
         const curMh = state.currentMh ?? ((state.currentMd || (currentM / (state.days || 365))) / (state.hrs || 24));
         const pillText = `COC ${currentCoc.toFixed(1)}: ${curMh.toFixed(2)} m³/h • ${(state.currentMd || (currentM / (state.days || 365))).toFixed(1)} m³/d${sfPct > 0 ? ` (+${sfPct}%)` : ''}`;
         ctx.font = 'bold 11px Inter, sans-serif';
         const pw = ctx.measureText(pillText).width + 16;
-        let bx = px + 10;
-        if (bx + pw > margins.left + chartW - 4) bx = px - pw - 10;
-        const by = Math.max(margins.top + 6, py - 28);
+        const bx = Math.max(margins.left + 8, margins.left + chartW - pw - 8);
+        const by = margins.top + 10;
 
-        ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.90)' : 'rgba(255, 255, 255, 0.94)';
+        // Subtle dashed leader line connecting callout pill to active operating dot
+        const anchorX = Math.max(bx + 12, Math.min(bx + pw - 12, px));
+        const anchorY = by + 24;
+        if (py > anchorY + 8) {
+            ctx.save();
+            ctx.setLineDash([3, 3]);
+            ctx.strokeStyle = isDark ? 'rgba(129, 140, 248, 0.55)' : 'rgba(79, 70, 229, 0.45)';
+            ctx.lineWidth = 1.1;
+            ctx.beginPath();
+            ctx.moveTo(anchorX, anchorY);
+            ctx.lineTo(px, py - 8);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.92)' : 'rgba(255, 255, 255, 0.96)';
         ctx.strokeStyle = isDark ? '#818cf8' : '#4f46e5';
         ctx.lineWidth = 1.2;
         ctx.beginPath();
-        ctx.roundRect(bx, by, pw, 22, 6);
+        ctx.roundRect(bx, by, pw, 24, 6);
         ctx.fill();
         ctx.stroke();
 
         ctx.fillStyle = isDark ? '#e0e7ff' : '#312e81';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText(pillText, bx + 8, by + 11);
+        ctx.fillText(pillText, bx + 8, by + 12);
     }
 
     ctx.restore();
@@ -2638,7 +2672,8 @@ function drawPueChart(canvasId, curvePoints, activePoint) {
         ctx.font = 'bold 11px Inter, sans-serif';
         const cw = ctx.measureText(callout).width + 16;
         let cx = ax + 12;
-        if (cx + cw > margins.left + w) cx = ax - cw - 12;
+        if (cx + cw > margins.left + w - 6) cx = ax - cw - 12;
+        cx = Math.max(margins.left + 6, Math.min(margins.left + w - cw - 6, cx));
         const cy = Math.max(margins.top + 8, ay - 28);
 
         ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.94)' : 'rgba(255, 255, 255, 0.96)';
@@ -2958,7 +2993,8 @@ function drawWueChart(canvasId, curvePoints, activePoint) {
         ctx.font = 'bold 11px Inter, sans-serif';
         const cw = ctx.measureText(callout).width + 16;
         let cx = ax + 12;
-        if (cx + cw > margins.left + w) cx = ax - cw - 12;
+        if (cx + cw > margins.left + w - 6) cx = ax - cw - 12;
+        cx = Math.max(margins.left + 6, Math.min(margins.left + w - cw - 6, cx));
         const cy = Math.max(margins.top + 8, Math.min(margins.top + h - 28, ayWue - 28));
 
         ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.94)' : 'rgba(255, 255, 255, 0.96)';

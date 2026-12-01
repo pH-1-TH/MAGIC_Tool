@@ -256,8 +256,15 @@ button:active:not(:disabled) {
 
 canvas {
     max-width: 100%;
-    height: auto !important;
     touch-action: pan-y;
+}
+
+canvas.h-auto {
+    height: auto;
+}
+
+canvas.h-full {
+    height: 100% !important;
 }
 
 #mobileBottomNav {
