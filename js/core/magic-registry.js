@@ -76,7 +76,7 @@
             color: 'indigo',
             canvasId: 'ctChart',
             calcFn: () => typeof updateCoolingTower === 'function' && updateCoolingTower(),
-            getBadge: (s) => `Make-up: ${(s.ctMakeupM3Day || 0).toFixed(1)} m³/day`
+            getBadge: (s) => `Make-up: ${(s.ctMakeupM3Hr || 0).toFixed(2)} m³/h (${(s.ctMakeupM3Day || 0).toFixed(1)} m³/d)`
         },
         {
             id: 'roiPage',

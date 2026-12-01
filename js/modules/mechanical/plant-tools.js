@@ -104,6 +104,14 @@ function runCtCalc() {
     updateCoolingTower();
 }
 
+function setCtSafetyFactor(val) {
+    const sfEl = document.getElementById('ct_sf');
+    if (sfEl) {
+        sfEl.value = val;
+        updateCoolingTower();
+    }
+}
+
 function updateCoolingTower() {
     const Q_input = parseFloat(document.getElementById('ct_q').value) || 0;
     const Q_unit = document.getElementById('ct_q_unit').value;
@@ -120,6 +128,10 @@ function updateCoolingTower() {
     const safeCOC = coc <= 1 ? 1.01 : coc;
 
     const driftPct = parseFloat(document.getElementById('ct_drift').value) || 0.005;
+    const sfEl = document.getElementById('ct_sf');
+    const sfRaw = sfEl ? parseFloat(sfEl.value) : 0;
+    const sfPct = Number.isFinite(sfRaw) ? Math.max(0, sfRaw) : 0;
+    const sfMult = 1 + (sfPct / 100);
     const hrs = parseFloat(document.getElementById('ct_hrs').value) || 24;
     const days = parseFloat(document.getElementById('ct_days').value) || 365;
 
@@ -137,7 +149,8 @@ function updateCoolingTower() {
     let B_m3h = (E_m3h / (safeCOC - 1)) - D_m3h;
     if (B_m3h < 0) B_m3h = 0; // Prevent negative blowdown if drift is exceptionally high
 
-    const M_m3h = E_m3h + D_m3h + B_m3h;
+    const M_net_m3h = E_m3h + D_m3h + B_m3h;
+    const M_m3h = M_net_m3h * sfMult;
 
     const M_m3d = M_m3h * hrs;
     const M_m3y = M_m3d * days;
@@ -152,16 +165,25 @@ function updateCoolingTower() {
     document.getElementById('ct_B_h').innerHTML = `${B_m3h.toFixed(2)} <span class="text-sm font-normal text-slate-500">m³/h</span>`;
     document.getElementById('ct_B_d').innerText = (B_m3h * hrs).toFixed(1);
 
-    let E_pct = M_m3h > 0 ? (E_m3h / M_m3h) * 100 : 0;
-    let D_pct = M_m3h > 0 ? (D_m3h / M_m3h) * 100 : 0;
-    let B_pct = M_m3h > 0 ? (B_m3h / M_m3h) * 100 : 0;
+    let E_pct = M_net_m3h > 0 ? (E_m3h / M_net_m3h) * 100 : 0;
+    let D_pct = M_net_m3h > 0 ? (D_m3h / M_net_m3h) * 100 : 0;
+    let B_pct = M_net_m3h > 0 ? (B_m3h / M_net_m3h) * 100 : 0;
 
     document.getElementById('ct_E_pct').innerText = `${E_pct.toFixed(1)}%`;
     document.getElementById('ct_D_pct').innerText = `${D_pct.toFixed(1)}%`;
     document.getElementById('ct_B_pct').innerText = `${B_pct.toFixed(1)}%`;
 
+    const mHEl = document.getElementById('ct_M_h');
+    if (mHEl) mHEl.innerText = M_m3h.toFixed(2);
     document.getElementById('ct_M_d').innerText = M_m3d.toFixed(1);
     document.getElementById('ct_M_y').innerText = M_m3y.toLocaleString('en-US', { maximumFractionDigits: 0 });
+
+    const sfNoteEl = document.getElementById('ct_M_sf_note');
+    if (sfNoteEl) {
+        sfNoteEl.innerText = sfPct > 0
+            ? `Includes +${sfPct}% Safety Factor (Net: ${M_net_m3h.toFixed(2)} m³/h • ${(M_net_m3h * hrs).toFixed(1)} m³/day)`
+            : `Net theoretical demand (0% Safety Factor)`;
+    }
 
     // Generate Summary Table and Chart Data for different COCs
     const cocArray = [1.5, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0];
@@ -170,11 +192,11 @@ function updateCoolingTower() {
 
     cocArray.forEach(c => {
         let simB = Math.max(0, (E_m3h / (c - 1)) - D_m3h);
-        let simM = E_m3h + D_m3h + simB;
+        let simM = (E_m3h + D_m3h + simB) * sfMult;
         let simMd = simM * hrs;
         let simMy = simMd * days;
 
-        chartData.push({ x: c, y: simMy, md: simMd, bd: simB * hrs });
+        chartData.push({ x: c, y: simMy, mh: simM, md: simMd, bd: simB * hrs });
 
         let isSelected = Math.abs(c - safeCOC) < 0.08;
         let rowClass = isSelected
@@ -186,6 +208,7 @@ function updateCoolingTower() {
             title="Click to set COC to ${c.toFixed(1)}"
             class="cursor-pointer border-b border-slate-100 dark:border-slate-700/50 ${rowClass}">
             <td class="p-2.5 border-r border-slate-100 dark:border-slate-700/50 text-center font-mono">${c.toFixed(1)}</td>
+            <td class="p-2.5 text-right font-mono">${simM.toFixed(2)}</td>
             <td class="p-2.5 text-right font-mono">${simMd.toFixed(1)}</td>
             <td class="p-2.5 text-right font-mono">${simMy.toLocaleString('en-US', { maximumFractionDigits: 0 })}</td>
         </tr>
@@ -195,8 +218,9 @@ function updateCoolingTower() {
 
     // Persist state for smooth curve & interactive hover
     window._ctChartState = {
-        E_m3h, D_m3h, hrs, days,
+        E_m3h, D_m3h, hrs, days, sfPct, sfMult,
         currentCoc: safeCOC,
+        currentMh: M_m3h,
         currentMd: M_m3d,
         currentMy: M_m3y,
         data: chartData,
@@ -300,11 +324,13 @@ function updateFuel() {
 const _origUpdateCoolingTower = updateCoolingTower;
 updateCoolingTower = function() {
     _origUpdateCoolingTower();
-    if (window.MagicStore) {
+    if (window.MagicStore && typeof window.MagicStore.publish === 'function') {
+        const mh = parseFloat(document.getElementById('ct_M_h')?.innerText) || 0;
         const md = parseFloat(document.getElementById('ct_M_d')?.innerText) || 0;
         const q = parseFloat(document.getElementById('ct_q')?.value) || 0;
         window.MagicStore.publish({
             ctHeatRejectionKw: q,
+            ctMakeupM3Hr: mh,
             ctMakeupM3Day: md
         }, 'ctPage');
     }

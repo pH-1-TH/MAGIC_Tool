@@ -308,7 +308,8 @@ const magicKnowledgeBase = {
         standard: "CTI / ASHRAE HVAC Systems & Equipment",
         summary: "Quantifies Evaporation, Drift, and Blowdown water losses across Cycles of Concentration (COC 1.5 to 10.0).",
         formulas: [
-            "E = 0.0018 × C × ΔT_C, B = E / (COC - 1) - D, M = E + D + B"
+            "E = 0.0018 × C × ΔT_C, B = E / (COC - 1) - D",
+            "M_design = (E + D + B) × (1 + SF / 100)  [m³/h, m³/day, m³/yr]"
         ]
     },
     roiPage: {

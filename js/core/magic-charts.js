@@ -1439,19 +1439,21 @@ function drawCtChart(canvasId, data, currentCoc, currentM) {
     ctx.clearRect(0, 0, width, height);
 
     const state = window._ctChartState || {
-        E_m3h: 1.5, D_m3h: 0.01, hrs: 24, days: 365,
-        currentCoc: currentCoc || 4, currentMy: currentM || 18000,
+        E_m3h: 1.5, D_m3h: 0.01, hrs: 24, days: 365, sfPct: 0, sfMult: 1,
+        currentCoc: currentCoc || 4, currentMh: 2.0, currentMy: currentM || 18000,
         data: data || [], hoverCoc: null
     };
+    const sfMult = state.sfMult || 1;
+    const sfPct = state.sfPct || 0;
 
     const evalAtCoc = (c) => {
         const safeC = Math.max(1.2, c);
         const b_h = Math.max(0, (state.E_m3h / (safeC - 1)) - state.D_m3h);
-        const m_h = state.E_m3h + state.D_m3h + b_h;
+        const m_h = (state.E_m3h + state.D_m3h + b_h) * sfMult;
         const md = m_h * state.hrs;
         const my = md * state.days;
         const bd = b_h * state.hrs;
-        return { coc: safeC, md, my, bd };
+        return { coc: safeC, mh: m_h, md, my, bd };
     };
 
     const isDark = document.documentElement.classList.contains('dark');
@@ -1531,7 +1533,7 @@ function drawCtChart(canvasId, data, currentCoc, currentM) {
     ctx.stroke();
 
     // 2. Theoretical Minimum Make-up Asymptote (Evaporation + Drift only, COC -> infinity)
-    const minAsymptoteY = (state.E_m3h + state.D_m3h) * state.hrs * state.days;
+    const minAsymptoteY = (state.E_m3h + state.D_m3h) * sfMult * state.hrs * state.days;
     if (minAsymptoteY > 0 && minAsymptoteY < maxY) {
         const ay = getY(minAsymptoteY);
         ctx.save();
@@ -1697,10 +1699,10 @@ function drawCtChart(canvasId, data, currentCoc, currentM) {
 
         // Floating Tooltip Card
         const isActiveTier = Math.abs(hInfo.coc - currentCoc) < 0.08;
-        const line1 = `COC: ${hInfo.coc.toFixed(1)}${isActiveTier ? ' (Active)' : ''}`;
-        const line2 = `Daily: ${hInfo.md.toFixed(1)} m³/day`;
+        const line1 = `COC: ${hInfo.coc.toFixed(1)}${isActiveTier ? ' (Active)' : ''}${sfPct > 0 ? ` • +${sfPct}% SF` : ''}`;
+        const line2 = `Hourly: ${hInfo.mh.toFixed(2)} m³/h • Daily: ${hInfo.md.toFixed(1)} m³/d`;
         const line3 = `Annual: ${Math.round(hInfo.my).toLocaleString('en-US')} m³/yr`;
-        const line4 = `Blowdown: ${hInfo.bd.toFixed(1)} m³/day`;
+        const line4 = `Blowdown (net): ${hInfo.bd.toFixed(1)} m³/day`;
 
         ctx.font = 'bold 11.5px Inter, sans-serif';
         const w1 = ctx.measureText(line1).width;
@@ -1735,7 +1737,8 @@ function drawCtChart(canvasId, data, currentCoc, currentM) {
         ctx.fillText(line4, tx + 11, ty + 60);
     } else {
         // Default Callout Pill on Active Operating Point when not hovering
-        const pillText = `COC ${currentCoc.toFixed(1)}: ${(state.currentMd || (currentM / (state.days || 365))).toFixed(1)} m³/d (${Math.round(currentM).toLocaleString()} m³/yr)`;
+        const curMh = state.currentMh ?? ((state.currentMd || (currentM / (state.days || 365))) / (state.hrs || 24));
+        const pillText = `COC ${currentCoc.toFixed(1)}: ${curMh.toFixed(2)} m³/h • ${(state.currentMd || (currentM / (state.days || 365))).toFixed(1)} m³/d${sfPct > 0 ? ` (+${sfPct}%)` : ''}`;
         ctx.font = 'bold 11px Inter, sans-serif';
         const pw = ctx.measureText(pillText).width + 16;
         let bx = px + 10;
