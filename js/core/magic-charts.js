@@ -99,7 +99,7 @@ function setNfpaPoint(density, area) {
     const densEl = document.getElementById('fire_density');
     if (areaEl) areaEl.value = Math.round(area);
     if (densEl) densEl.value = Number(density).toFixed(2);
-    calcFire();
+    if (typeof calcFire === 'function') calcFire(true);
 }
 
 function drawNfpaChart(area, density) {
@@ -3110,4 +3110,244 @@ function drawWueChart(canvasId, curvePoints, activePoint) {
     ctx.restore();
 }
 
+function drawFirePumpCurve(canvasId, res) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas || !res || !isCanvasVisible(canvas)) return;
+    bindCanvasTouchBridge(canvas);
+
+    const rect = canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    const width = rect.width > 120 ? rect.width : 680;
+    const height = rect.height > 120 ? rect.height : 330;
+    if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+    }
+
+    const ctx = canvas.getContext('2d');
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, width, height);
+
+    const isDark = document.documentElement.classList.contains('dark');
+    const margins = { left: 66, right: 24, top: 28, bottom: 48 };
+    const w = width - margins.left - margins.right;
+    const h = height - margins.top - margins.bottom;
+
+    const qRated = res.pump.ratedPumpGpm || 500;
+    const pRated = res.pump.ratedPumpPsi || 80;
+    const pChurn = res.pump.churnPsi || (pRated * 1.2);
+    const p150 = res.pump.peak150Psi || (pRated * 0.68);
+    const qReq = res.supply.qTotalDemandGpm || (qRated * 0.85);
+    const pReq = res.hydraulics.requiredPressurePsi || (pRated * 0.9);
+    const pStatic = res.hydraulics.elevPsi || 0;
+
+    const maxQ = Math.max(qRated * 1.65, qReq * 1.25);
+    const maxP = Math.max(res.pump.maxChurnLimitPsi * 1.12, pReq * 1.25, 100);
+
+    const getX = (q) => margins.left + (Math.min(maxQ, Math.max(0, q)) / maxQ) * w;
+    const getY = (p) => margins.top + h - (Math.min(maxP, Math.max(0, p)) / maxP) * h;
+
+    // Smooth quadratic through (0, pChurn), (qRated, pRated), (1.5*qRated, p150)
+    const pumpHeadAt = (q) => {
+        const u = q / qRated;
+        if (u <= 0) return pChurn;
+        // Lagrange interpolation at u = 0, 1, 1.5
+        const l0 = ((u - 1) * (u - 1.5)) / ((0 - 1) * (0 - 1.5));
+        const l1 = ((u - 0) * (u - 1.5)) / ((1 - 0) * (1 - 1.5));
+        const l2 = ((u - 0) * (u - 1)) / ((1.5 - 0) * (1.5 - 1));
+        return Math.max(0, pChurn * l0 + pRated * l1 + p150 * l2);
+    };
+    const kSys = qReq > 0 ? Math.max(0, pReq - pStatic) / Math.pow(qReq, 1.85) : 0;
+    const sysHeadAt = (q) => pStatic + kSys * Math.pow(Math.max(0, q), 1.85);
+
+    // 1. Gridlines
+    ctx.strokeStyle = isDark ? 'rgba(51, 65, 85, 0.55)' : 'rgba(226, 232, 240, 0.9)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    const yTicks = 5;
+    for (let i = 0; i <= yTicks; i++) {
+        const pv = (maxP / yTicks) * i;
+        const py = getY(pv);
+        ctx.moveTo(margins.left, py);
+        ctx.lineTo(margins.left + w, py);
+        ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
+        ctx.font = '600 10.5px Inter, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`${Math.round(pv)} psi`, margins.left - 8, py);
+    }
+    const xTicks = 5;
+    for (let i = 0; i <= xTicks; i++) {
+        const qv = (maxQ / xTicks) * i;
+        const px = getX(qv);
+        ctx.moveTo(px, margins.top);
+        ctx.lineTo(px, margins.top + h);
+        ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
+        ctx.font = '600 10.5px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText(`${Math.round(qv)}`, px, margins.top + h + 7);
+    }
+    ctx.stroke();
+
+    ctx.strokeStyle = isDark ? '#64748b' : '#475569';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(margins.left, margins.top, w, h);
+
+    // Axis titles
+    ctx.fillStyle = isDark ? '#cbd5e1' : '#334155';
+    ctx.font = 'bold 11px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Flow Rate (US GPM)', margins.left + w / 2, margins.top + h + 27);
+
+    // 2. NFPA 20 Churn Limit Dashed Line (140%)
+    const churnLimY = getY(res.pump.maxChurnLimitPsi);
+    ctx.save();
+    ctx.setLineDash([5, 4]);
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(margins.left, churnLimY);
+    ctx.lineTo(margins.left + w, churnLimY);
+    ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = '#f59e0b';
+    ctx.font = 'bold 10px Inter, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(`NFPA 20 Max 140% Churn (${Math.round(res.pump.maxChurnLimitPsi)} psi)`, margins.left + w - 6, churnLimY - 3);
+
+    // 3. System Resistance Curve
+    ctx.beginPath();
+    ctx.strokeStyle = '#0ea5e9';
+    ctx.lineWidth = 2.4;
+    for (let i = 0; i <= 40; i++) {
+        const q = (maxQ * 0.92 * i) / 40;
+        const p = sysHeadAt(q);
+        if (p > maxP * 1.05 && i > 0) break;
+        const x = getX(q);
+        const y = getY(p);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // 4. NFPA 20 Pump Curve (0 to 150%+ flow)
+    ctx.beginPath();
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 3;
+    for (let i = 0; i <= 50; i++) {
+        const q = (qRated * 1.55 * i) / 50;
+        const p = pumpHeadAt(q);
+        const x = getX(q);
+        const y = getY(p);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // 5. Key Markers (100% Rated, 150% Peak, Required Demand Point)
+    const drawDot = (q, p, color, label, alignRight = false) => {
+        const x = getX(q);
+        const y = getY(p);
+        ctx.beginPath();
+        ctx.arc(x, y, 5, 0, 2 * Math.PI);
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = isDark ? '#ffffff' : '#0f172a';
+        ctx.stroke();
+
+        ctx.font = 'bold 10px Inter, sans-serif';
+        ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
+        ctx.textAlign = alignRight ? 'right' : 'left';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText(label, Math.max(margins.left + 6, Math.min(margins.left + w - 6, x + (alignRight ? -8 : 8))), Math.max(margins.top + 14, y - 6));
+    };
+
+    drawDot(0, pChurn, '#ef4444', `Churn ${Math.round(pChurn)} psi`);
+    drawDot(qRated, pRated, '#ef4444', `100% Rated: ${qRated} GPM @ ${pRated} psi`);
+    drawDot(qRated * 1.5, p150, '#ef4444', `150%: ${Math.round(qRated * 1.5)} GPM @ ${Math.round(p150)} psi`, true);
+    drawDot(qReq, pReq, '#0ea5e9', `Req: ${Math.round(qReq)} GPM @ ${Math.round(pReq)} psi`);
+
+    // 6. Interactive Hover State
+    window._sprinklerPumpChartState = {
+        res, pumpHeadAt, sysHeadAt, maxQ, maxP, margins, w, h,
+        hoverQ: window._sprinklerPumpChartState?.hoverQ ?? null
+    };
+
+    if (!canvas.dataset.pumpBound) {
+        canvas.dataset.pumpBound = 'true';
+        canvas.style.cursor = 'crosshair';
+        canvas.addEventListener('mousemove', (e) => {
+            const st = window._sprinklerPumpChartState;
+            if (!st) return;
+            const r = canvas.getBoundingClientRect();
+            const mx = e.clientX - r.left;
+            const my = e.clientY - r.top;
+            const cw = r.width - st.margins.left - st.margins.right;
+            if (mx < st.margins.left || mx > r.width - st.margins.right || my < st.margins.top || my > r.height - st.margins.bottom) {
+                if (st.hoverQ !== null) {
+                    st.hoverQ = null;
+                    drawFirePumpCurve(canvasId, st.res);
+                }
+                return;
+            }
+            const qHover = Math.max(0, Math.min(st.res.pump.ratedPumpGpm * 1.55, ((mx - st.margins.left) / cw) * st.maxQ));
+            st.hoverQ = qHover;
+            drawFirePumpCurve(canvasId, st.res);
+        });
+        canvas.addEventListener('mouseleave', () => {
+            const st = window._sprinklerPumpChartState;
+            if (st && st.hoverQ !== null) {
+                st.hoverQ = null;
+                drawFirePumpCurve(canvasId, st.res);
+            }
+        });
+    }
+
+    const hq = window._sprinklerPumpChartState?.hoverQ;
+    if (hq !== null && hq !== undefined) {
+        const hx = getX(hq);
+        const hpPump = pumpHeadAt(hq);
+        const hpSys = sysHeadAt(hq);
+        const hy = getY(hpPump);
+
+        ctx.save();
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = isDark ? '#94a3b8' : '#475569';
+        ctx.beginPath();
+        ctx.moveTo(hx, margins.top);
+        ctx.lineTo(hx, margins.top + h);
+        ctx.stroke();
+        ctx.restore();
+
+        const line1 = `Flow: ${Math.round(hq)} GPM (${Math.round(hq * 3.785)} LPM)`;
+        const line2 = `Pump: ${hpPump.toFixed(1)} psi (${(hpPump * 0.06895).toFixed(2)} bar) | Sys: ${hpSys.toFixed(1)} psi`;
+        ctx.font = '600 10.5px Inter, sans-serif';
+        const bw = Math.max(ctx.measureText(line1).width, ctx.measureText(line2).width) + 16;
+        const bh = 38;
+        let bx = hx + 10;
+        if (bx + bw > margins.left + w) bx = hx - bw - 10;
+        const by = Math.max(margins.top + 6, Math.min(margins.top + h - bh - 6, hy - 20));
+
+        ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.94)' : 'rgba(255, 255, 255, 0.96)';
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, bw, bh, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
+        ctx.fillText(line1, bx + 8, by + 5);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillText(line2, bx + 8, by + 20);
+    }
+
+    ctx.restore();
+}
 

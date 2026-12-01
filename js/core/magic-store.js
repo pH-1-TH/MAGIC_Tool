@@ -60,6 +60,11 @@
         sprinklerDensity: 0.10,
         sprinklerAreaFt2: 1500,
         sprinklerDemandGpm: 173,
+        sprinklerTotalHeads: 42,
+        sprinklerPumpGpm: 500,
+        sprinklerPumpBar: 5.5,
+        sprinklerTankM3: 115.0,
+        sprinklerStorageHr: 1.0,
         esfrHeadSpec: 'K-25.2 ESFR',
         fireWaterTotalGpm: 475.0,
         fireWaterPumpGpm: 500,
@@ -114,7 +119,7 @@
                 if (state[k] !== updates[k]) {
                     state[k] = updates[k];
                     state._lastUpdated[k] = { source: sourceModule, time: new Date().toLocaleTimeString() };
-                    changed.append(k);
+                    changed.push(k);
                 }
             });
             if (changed.length > 0) {

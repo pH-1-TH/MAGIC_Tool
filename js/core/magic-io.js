@@ -151,6 +151,8 @@
                     </div>
                 ` : ''}
 
+                ${moduleId === 'sprinklerPage' && typeof buildSprinklerReportExtraHtml === 'function' ? buildSprinklerReportExtraHtml() : ''}
+
                 <!-- Sign-off Footer -->
                 <div class="mt-6 pt-4 border-t border-slate-200 grid grid-cols-3 gap-4 text-xs text-slate-600">
                     <div>Prepared By: <strong>${esc(eff.engineerName || 'Lead Engineer')}</strong></div>
@@ -181,7 +183,8 @@
                 eqRecords: typeof eqRecords !== 'undefined' ? eqRecords : [],
                 transLoads: typeof transLoads !== 'undefined' ? transLoads : [],
                 mccBranches: typeof mccBranches !== 'undefined' ? mccBranches : [],
-                ms_nodes: typeof ms_nodes !== 'undefined' ? ms_nodes : []
+                ms_nodes: typeof ms_nodes !== 'undefined' ? ms_nodes : [],
+                sprinklerProject: typeof getSprinklerProjectData === 'function' ? getSprinklerProjectData() : null
             };
 
             const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -248,6 +251,9 @@
                         ms_nodes = data.ms_nodes.filter(n => n && typeof n === 'object');
                         if (typeof renderMsInputs === 'function') renderMsInputs();
                         if (typeof syncMsState === 'function') syncMsState();
+                    }
+                    if (data.sprinklerProject && typeof data.sprinklerProject === 'object' && typeof setSprinklerProjectData === 'function') {
+                        setSprinklerProjectData(data.sprinklerProject);
                     }
                     if (window.MagicRegistry) {
                         window.MagicRegistry.getAll().forEach(m => {

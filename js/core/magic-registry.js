@@ -242,15 +242,15 @@
         // Fire Protection (3)
         {
             id: 'sprinklerPage',
-            title: 'Sprinkler Hydraulic Calculator',
+            title: 'Building Sprinkler Designer',
             discipline: 'fire',
             disciplineLabel: 'Fire Protection',
-            standard: 'NFPA 13 Fig. 19.3.3.1.1',
-            desc: 'Calculate K-factor head flow, pipe friction loss, and interactive Area/Density demand.',
+            standard: 'EIT 3002-51 / NFPA 13, 14, 20, 22',
+            desc: 'Guided 5-step building sprinkler layout, room-by-room schedule, Hazen-Williams hydraulics, NFPA 20 pump & tank sizing with storage time (hr).',
             color: 'red',
             canvasId: 'nfpaChart',
             calcFn: () => typeof calcFire === 'function' && calcFire(),
-            getBadge: (s) => `Head: ${(s.sprinklerHeadGpm || 14.8).toFixed(1)} GPM • Sys: ${s.sprinklerDemandGpm || 173} GPM`
+            getBadge: (s) => `${s.sprinklerTotalHeads || 0} Hds • Pump: ${s.sprinklerPumpGpm || 500} GPM • ${(s.sprinklerTankM3 || 115).toFixed(0)} m³ (${(s.sprinklerStorageHr || 1).toFixed(2)} hr)`
         },
         {
             id: 'warehouseSprinklerPage',

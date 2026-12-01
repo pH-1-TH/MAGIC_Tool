@@ -6427,132 +6427,634 @@
             </div>
         </nav>
             <header
-                class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
-                <h1 class="text-3xl font-bold">Sprinkler Hydraulic Calculator</h1>
-                <p class="text-slate-500 dark:text-slate-400 mt-1">Sprinkler head flow, K-factor, and pipe friction loss analysis.</p>
+                class="bg-white dark:bg-slate-800 p-5 sm:p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h1 class="text-2xl sm:text-3xl font-bold">Building Sprinkler Hydraulic Designer</h1>
+                        <p class="text-slate-500 dark:text-slate-400 text-sm mt-1">Guided 5-step sprinkler layout, Hazen-Williams hydraulics, NFPA 20 fire pump, and water tank sizing (EIT 3002-51 &amp; NFPA 13 / 14 / 20 / 22).</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" id="spr_std_eit_btn" onclick="setSprinklerStandard('EIT_NFPA')"
+                            class="px-3 py-2 rounded-lg text-xs font-bold border bg-red-600 text-white border-red-600 transition cursor-pointer">EIT 3002-51 + NFPA</button>
+                        <button type="button" id="spr_std_nfpa_btn" onclick="setSprinklerStandard('NFPA_US')"
+                            class="px-3 py-2 rounded-lg text-xs font-bold border bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-600 transition cursor-pointer">NFPA (US)</button>
+                    </div>
+                </div>
+
+                <!-- Live Building Summary KPI Strip -->
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mt-4 pt-4 border-t border-slate-200 dark:border-slate-700">
+                    <div class="stat-card border-l-4 border-l-red-500 !p-3">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Sprinklers</div>
+                        <div id="spr_kpi_heads" class="text-lg font-black text-slate-900 dark:text-white tabular-nums">-- Heads</div>
+                        <div id="spr_kpi_heads_sub" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">-- rooms</div>
+                    </div>
+                    <div class="stat-card border-l-4 border-l-orange-500 !p-3">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">System Demand</div>
+                        <div id="spr_kpi_demand" class="text-lg font-black text-orange-600 dark:text-orange-400 tabular-nums">-- GPM</div>
+                        <div id="spr_kpi_demand_sub" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">-- LPM</div>
+                    </div>
+                    <div class="stat-card border-l-4 border-l-rose-600 !p-3">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">NFPA 20 Fire Pump</div>
+                        <div id="spr_kpi_pump" class="text-lg font-black text-rose-600 dark:text-rose-400 tabular-nums">-- GPM</div>
+                        <div id="spr_kpi_pump_sub" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">@ -- psi</div>
+                    </div>
+                    <div class="stat-card border-l-4 border-l-blue-500 !p-3">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Water Tank Capacity</div>
+                        <div id="spr_kpi_tank" class="text-lg font-black text-blue-600 dark:text-blue-400 tabular-nums">-- m³</div>
+                        <div id="spr_kpi_tank_sub" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">-- US Gal</div>
+                    </div>
+                    <div class="stat-card border-l-4 border-l-emerald-500 !p-3 col-span-2 sm:col-span-1">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Storage Time</div>
+                        <div id="spr_kpi_time" class="text-lg font-black text-emerald-600 dark:text-emerald-400 tabular-nums">-- hr</div>
+                        <div id="spr_kpi_time_sub" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">-- min supply</div>
+                    </div>
+                </div>
+
+                <!-- 5-Step Guided Wizard Stepper -->
+                <div class="flex items-center gap-2 overflow-x-auto mt-4 pt-3 border-t border-slate-100 dark:border-slate-700/70 pb-1">
+                    <button type="button" id="spr_step_btn_1" onclick="setSprinklerStep(1)">1. Building Setup</button>
+                    <span class="text-slate-300 dark:text-slate-600 text-xs">/</span>
+                    <button type="button" id="spr_step_btn_2" onclick="setSprinklerStep(2)">2. Rooms &amp; Visual Layout</button>
+                    <span class="text-slate-300 dark:text-slate-600 text-xs">/</span>
+                    <button type="button" id="spr_step_btn_3" onclick="setSprinklerStep(3)">3. Hydraulics &amp; Curves</button>
+                    <span class="text-slate-300 dark:text-slate-600 text-xs">/</span>
+                    <button type="button" id="spr_step_btn_4" onclick="setSprinklerStep(4)">4. Fire Pump &amp; Tank</button>
+                    <span class="text-slate-300 dark:text-slate-600 text-xs">/</span>
+                    <button type="button" id="spr_step_btn_5" onclick="setSprinklerStep(5)">5. Room Schedule &amp; Report</button>
+                </div>
             </header>
 
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <div class="lg:col-span-4 space-y-6">
-                    <div
-                        class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 border-t-4 border-t-red-500">
-                        <h2 class="text-lg font-bold mb-4">Sprinkler Head</h2>
-                        <div class="space-y-4">
+            <!-- STEP 1: Building Profile & Templates -->
+            <section id="spr_step_1" class="space-y-6">
+                <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
+                    <h2 class="text-lg font-bold mb-1">1. Choose a Starter Building (or Start Custom)</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Pick a building template to load typical rooms and hazards in 1 click, then adjust floors and height below.</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                        <button type="button" data-preset="office" onclick="applySprinklerPreset('office')" class="spr-preset-card text-left p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-red-400 transition cursor-pointer">
+                            <div class="font-bold text-sm text-slate-900 dark:text-white">Small Office (3F)</div>
+                            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Lobby, Open Office, Meeting, Mech Room, Car Park</div>
+                        </button>
+                        <button type="button" data-preset="hotel" onclick="applySprinklerPreset('hotel')" class="spr-preset-card text-left p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-red-400 transition cursor-pointer">
+                            <div class="font-bold text-sm text-slate-900 dark:text-white">Hotel / Condo (8F)</div>
+                            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">High-Rise (&ge;23 m) Guest Rooms, Kitchen (OH2), Car Park</div>
+                        </button>
+                        <button type="button" data-preset="mall" onclick="applySprinklerPreset('mall')" class="spr-preset-card text-left p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-red-400 transition cursor-pointer">
+                            <div class="font-bold text-sm text-slate-900 dark:text-white">Community Mall (3F)</div>
+                            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Retail (OH2), Food Court (OH1), Stock Storage (EH1)</div>
+                        </button>
+                        <button type="button" data-preset="school" onclick="applySprinklerPreset('school')" class="spr-preset-card text-left p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-red-400 transition cursor-pointer">
+                            <div class="font-bold text-sm text-slate-900 dark:text-white">School Building (4F)</div>
+                            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Classrooms (LH), Library (OH2), Hall, Science Lab</div>
+                        </button>
+                        <button type="button" data-preset="custom" onclick="applySprinklerPreset('custom')" class="spr-preset-card text-left p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-red-400 transition cursor-pointer">
+                            <div class="font-bold text-sm text-slate-900 dark:text-white">Blank Custom Building</div>
+                            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Start cleanly with 1 room and build your own project</div>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
+                    <h2 class="text-lg font-bold mb-4">Building Geometry &amp; Standpipe Basis</h2>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <div class="sm:col-span-2 lg:col-span-1">
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Project / Building Name</label>
+                            <input type="text" id="spr_bldg_name" oninput="updateSprinklerProjectField('buildingName', this.value)"
+                                class="w-full p-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 outline-none focus:ring-2 focus:ring-red-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Number of Floors Above Grade</label>
+                            <input type="number" id="spr_floors" min="1" max="120" step="1" oninput="updateSprinklerProjectField('floors', this.value)"
+                                class="w-full p-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 outline-none focus:ring-2 focus:ring-red-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Typical Floor Height (m)</label>
+                            <input type="number" id="spr_floor_h" min="2.4" max="12" step="0.1" oninput="updateSprinklerProjectField('floorHeightM', this.value)"
+                                class="w-full p-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 outline-none focus:ring-2 focus:ring-red-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Fire Pump Elevation (m, e.g. -3.5 Basement)</label>
+                            <input type="number" id="spr_pump_elev" min="-30" max="50" step="0.5" oninput="updateSprinklerProjectField('pumpElevM', this.value)"
+                                class="w-full p-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 outline-none focus:ring-2 focus:ring-red-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Standpipe / Fire Hose Allowance</label>
+                            <select id="spr_standpipe_mode" onchange="updateSprinklerProjectField('standpipeMode', this.value)"
+                                class="w-full p-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 outline-none focus:ring-2 focus:ring-red-500">
+                                <option value="auto">Auto (EIT / NFPA 14 by Building Height)</option>
+                                <option value="none">Sprinkler Only (0 GPM Hose)</option>
+                                <option value="class2">Class II Hose Reel / Light (100 GPM)</option>
+                                <option value="class1_single">Class I/III Single Standpipe (500 GPM)</option>
+                                <option value="highrise_multi">High-Rise Multi-Riser (750 GPM)</option>
+                            </select>
+                        </div>
+                        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 flex flex-col justify-center">
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Building Height &amp; Static Lift</div>
+                            <div id="spr_bldg_height_badge" class="text-xs font-extrabold text-slate-800 dark:text-slate-100 mt-0.5">-- m</div>
+                            <div id="spr_max_head_elev" class="text-[11px] font-mono text-blue-600 dark:text-blue-400 mt-0.5">-- m static lift</div>
+                        </div>
+                    </div>
+                    <div class="mt-6 flex justify-end">
+                        <button type="button" onclick="setSprinklerStep(2)" class="px-5 py-2.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-xs transition cursor-pointer">Next: Add Rooms &amp; View Sprinkler Layout &rarr;</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- STEP 2: Room-by-Room Builder & Scaled Visual SVG Layout -->
+            <section id="spr_step_2" class="hidden space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <!-- Left Column: Room Inventory -->
+                    <div class="lg:col-span-4 space-y-4">
+                        <div class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
+                            <div class="flex items-center justify-between gap-2 mb-3">
+                                <h2 class="text-sm font-bold">Building Rooms</h2>
+                                <span class="text-[11px] text-slate-400">Click a room to edit</span>
+                            </div>
+                            <div class="flex flex-wrap gap-1.5 mb-3">
+                                <button type="button" onclick="addSprinklerRoom('office')" class="px-2 py-1 rounded-md text-[11px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/25 hover:bg-blue-500/20 cursor-pointer">+ Office</button>
+                                <button type="button" onclick="addSprinklerRoom('parking')" class="px-2 py-1 rounded-md text-[11px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 hover:bg-emerald-500/20 cursor-pointer">+ Parking</button>
+                                <button type="button" onclick="addSprinklerRoom('retail')" class="px-2 py-1 rounded-md text-[11px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25 hover:bg-amber-500/20 cursor-pointer">+ Retail</button>
+                                <button type="button" onclick="addSprinklerRoom('corridor')" class="px-2 py-1 rounded-md text-[11px] font-bold bg-slate-500/10 text-slate-600 dark:text-slate-300 border border-slate-500/25 hover:bg-slate-500/20 cursor-pointer">+ Corridor</button>
+                                <button type="button" onclick="addSprinklerRoom('kitchen')" class="px-2 py-1 rounded-md text-[11px] font-bold bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/25 hover:bg-orange-500/20 cursor-pointer">+ Kitchen</button>
+                                <button type="button" onclick="addSprinklerRoom('storage')" class="px-2 py-1 rounded-md text-[11px] font-bold bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/25 hover:bg-red-500/20 cursor-pointer">+ Storage</button>
+                            </div>
+                            <div id="spr_room_list" class="space-y-2 max-h-[460px] overflow-y-auto pr-1"></div>
+                        </div>
+                    </div>
+
+                    <!-- Right Column: Selected Room Editor & Live Scaled SVG Blueprint -->
+                    <div class="lg:col-span-8 space-y-4">
+                        <div class="bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 space-y-4">
+                            <div class="grid grid-cols-2 sm:grid-cols-6 gap-3">
+                                <div class="col-span-2">
+                                    <label class="block text-[11px] font-semibold text-slate-500 mb-1">Room Name</label>
+                                    <input type="text" id="spr_rm_name" oninput="updateSelectedRoomField('name', this.value)"
+                                        class="w-full p-2 text-xs font-bold border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-500 mb-1">Floor / Zone</label>
+                                    <input type="text" id="spr_rm_floor" oninput="updateSelectedRoomField('floor', this.value)"
+                                        class="w-full p-2 text-xs border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-500 mb-1">Length L (m)</label>
+                                    <input type="number" id="spr_rm_l" min="1.5" max="200" step="0.5" oninput="updateSelectedRoomField('lengthM', this.value)"
+                                        class="w-full p-2 text-xs font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-500 mb-1">Width W (m)</label>
+                                    <input type="number" id="spr_rm_w" min="1.5" max="200" step="0.5" oninput="updateSelectedRoomField('widthM', this.value)"
+                                        class="w-full p-2 text-xs font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-500 mb-1">Identical Qty</label>
+                                    <input type="number" id="spr_rm_qty" min="1" max="200" step="1" oninput="updateSelectedRoomField('qty', this.value)"
+                                        class="w-full p-2 text-xs font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 outline-none">
+                                </div>
+                            </div>
+
+                            <!-- Beginner-Friendly Visual Hazard Selector -->
                             <div>
-                                <label
-                                    class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">K-Factor</label>
-                                <select id="fire_k"
-                                    class="w-full p-2 border border-slate-300 dark:border-slate-600 rounded focus:ring-2 focus:ring-red-500 outline-none bg-white dark:bg-slate-700"
-                                    onchange="calcFire()">
-                                    <option value="5.6">K 5.6 (Standard Light/Ord)</option>
-                                    <option value="8.0">K 8.0 (Large Orifice)</option>
-                                    <option value="11.2">K 11.2 (Extra Hazard)</option>
-                                    <option value="14.0">K 14.0 (ESFR)</option>
-                                    <option value="25.2">K 25.2 (ESFR High Ceiling)</option>
+                                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">What type of space is this room? (Hazard Classification)</div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+                                    <button type="button" data-hazard="LH" onclick="updateSelectedRoomField('hazard', 'LH')" class="spr-hz-btn">
+                                        <div class="font-bold text-xs text-blue-600 dark:text-blue-400">Light Hazard (LH)</div>
+                                        <div class="text-[10px] text-slate-500 leading-tight mt-0.5">Offices, Classrooms, Hotel Rooms</div>
+                                        <div class="text-[10px] font-mono text-slate-400 mt-1">0.10 gpm/ft&sup2; • &le;18.6 m&sup2;/hd</div>
+                                    </button>
+                                    <button type="button" data-hazard="OH1" onclick="updateSelectedRoomField('hazard', 'OH1')" class="spr-hz-btn">
+                                        <div class="font-bold text-xs text-emerald-600 dark:text-emerald-400">Ord. Hazard 1 (OH1)</div>
+                                        <div class="text-[10px] text-slate-500 leading-tight mt-0.5">Car Parks, Dining, Mech Rooms</div>
+                                        <div class="text-[10px] font-mono text-slate-400 mt-1">0.15 gpm/ft&sup2; • &le;12.1 m&sup2;/hd</div>
+                                    </button>
+                                    <button type="button" data-hazard="OH2" onclick="updateSelectedRoomField('hazard', 'OH2')" class="spr-hz-btn">
+                                        <div class="font-bold text-xs text-amber-600 dark:text-amber-400">Ord. Hazard 2 (OH2)</div>
+                                        <div class="text-[10px] text-slate-500 leading-tight mt-0.5">Retail Shops, Kitchens, Libraries</div>
+                                        <div class="text-[10px] font-mono text-slate-400 mt-1">0.20 gpm/ft&sup2; • &le;12.1 m&sup2;/hd</div>
+                                    </button>
+                                    <button type="button" data-hazard="EH1" onclick="updateSelectedRoomField('hazard', 'EH1')" class="spr-hz-btn">
+                                        <div class="font-bold text-xs text-red-600 dark:text-red-400">Extra Hazard 1 (EH1)</div>
+                                        <div class="text-[10px] text-slate-500 leading-tight mt-0.5">High Storage, BOH, Printing</div>
+                                        <div class="text-[10px] font-mono text-slate-400 mt-1">0.30 gpm/ft&sup2; • &le;9.3 m&sup2;/hd</div>
+                                    </button>
+                                    <button type="button" data-hazard="EH2" onclick="updateSelectedRoomField('hazard', 'EH2')" class="spr-hz-btn">
+                                        <div class="font-bold text-xs text-rose-600 dark:text-rose-400">Extra Hazard 2 (EH2)</div>
+                                        <div class="text-[10px] text-slate-500 leading-tight mt-0.5">Flammables, Foam, Spray Booth</div>
+                                        <div class="text-[10px] font-mono text-slate-400 mt-1">0.40 gpm/ft&sup2; • &le;9.3 m&sup2;/hd</div>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Head Spec Controls -->
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-500 mb-1">Ceiling Ht (m)</label>
+                                    <input type="number" id="spr_rm_ceil" min="2" max="20" step="0.1" oninput="updateSelectedRoomField('ceilingM', this.value)"
+                                        class="w-full p-2 text-xs font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-500 mb-1">Head K-Factor</label>
+                                    <select id="spr_rm_k" onchange="updateSelectedRoomField('kFactor', this.value)"
+                                        class="w-full p-2 text-xs border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 outline-none">
+                                        <option value="5.6">K-5.6 (K-80 SI Std)</option>
+                                        <option value="8.0">K-8.0 (K-115 Large)</option>
+                                        <option value="11.2">K-11.2 (K-160 ELO)</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-500 mb-1">Response / Type</label>
+                                    <select id="spr_rm_resp" onchange="updateSelectedRoomField('response', this.value)"
+                                        class="w-full p-2 text-xs border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 outline-none">
+                                        <option value="QR">Quick Response (QR)</option>
+                                        <option value="SR">Standard Response (SR)</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-500 mb-1">Bulb Temp / Orient.</label>
+                                    <div class="grid grid-cols-2 gap-1.5">
+                                        <select id="spr_rm_temp" onchange="updateSelectedRoomField('tempC', this.value)"
+                                            class="p-2 text-xs border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 outline-none">
+                                            <option value="68">68&deg;C Red</option>
+                                            <option value="79">79&deg;C Yel</option>
+                                            <option value="93">93&deg;C Grn</option>
+                                        </select>
+                                        <select id="spr_rm_orient" onchange="updateSelectedRoomField('orientation', this.value)"
+                                            class="p-2 text-xs border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 outline-none">
+                                            <option value="Pendent">Pendent</option>
+                                            <option value="Upright">Upright</option>
+                                            <option value="Sidewall">Sidewall</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Scaled Visual SVG Blueprint -->
+                            <div id="spr_room_svg_wrap" class="w-full"></div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                                <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700">
+                                    <div class="text-[10px] font-bold uppercase text-slate-400">Head Grid Count</div>
+                                    <div id="spr_rm_heads_out" class="font-bold text-slate-900 dark:text-white mt-0.5 tabular-nums">--</div>
+                                </div>
+                                <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700">
+                                    <div class="text-[10px] font-bold uppercase text-slate-400">Head Spacing &amp; Coverage</div>
+                                    <div id="spr_rm_spacing_out" class="font-bold text-slate-900 dark:text-white mt-0.5 tabular-nums">--</div>
+                                </div>
+                                <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700">
+                                    <div class="text-[10px] font-bold uppercase text-slate-400">Zone Remote Demand</div>
+                                    <div id="spr_rm_flow_out" class="font-bold text-red-600 dark:text-red-400 mt-0.5 tabular-nums">--</div>
+                                </div>
+                            </div>
+                            <div id="spr_rm_note_out" class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">--</div>
+                        </div>
+
+                        <div class="flex justify-between items-center">
+                            <button type="button" onclick="setSprinklerStep(1)" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer">&larr; Back</button>
+                            <button type="button" onclick="setSprinklerStep(3)" class="px-5 py-2.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-xs transition cursor-pointer">Next: Pipe Hydraulics &amp; NFPA Curve &rarr;</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- STEP 3: Governing Remote Area & 3-Segment Hazen-Williams Hydraulics -->
+            <section id="spr_step_3" class="hidden space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div class="lg:col-span-5 space-y-4">
+                        <div class="bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 space-y-4">
+                            <div>
+                                <div class="text-[10px] font-bold uppercase tracking-wider text-red-500">Governing Remote Area Zone</div>
+                                <div id="spr_gov_banner" class="text-sm font-extrabold text-slate-900 dark:text-white mt-0.5">--</div>
+                                <select id="spr_gov_override" onchange="updateSprinklerProjectField('governingOverrideId', this.value)"
+                                    class="w-full mt-2 p-2 text-xs border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 outline-none">
+                                    <option value="auto">Auto-Detect Most Demanding Zone</option>
                                 </select>
                             </div>
-                            <div>
-                                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Min.
-                                    Pressure (psi)</label>
-                                <input type="number" id="fire_p_min" value="7"
-                                    class="w-full p-2 border border-slate-300 dark:border-slate-600 rounded focus:ring-2 focus:ring-red-500 outline-none bg-white dark:bg-slate-700"
-                                    oninput="calcFire()">
-                                
+
+                            <div class="grid grid-cols-2 gap-3 text-xs">
+                                <div>
+                                    <label class="block font-semibold text-slate-500 mb-1">Pipe C-Factor</label>
+                                    <select id="spr_c_factor" onchange="updateSprinklerProjectField('cFactor', this.value)"
+                                        class="w-full p-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                        <option value="120">Wet Black Steel (C=120)</option>
+                                        <option value="100">Dry Steel / Old (C=100)</option>
+                                        <option value="150">CPVC / Copper (C=150)</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block font-semibold text-slate-500 mb-1">Fitting Equiv. (%)</label>
+                                    <input type="number" id="spr_fitting_pct" min="0" max="100" step="5" oninput="updateSprinklerProjectField('fittingFactorPct', this.value)"
+                                        class="w-full p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                </div>
+                                <div>
+                                    <label class="block font-semibold text-slate-500 mb-1">Branch Pipe / Length (m)</label>
+                                    <div class="grid grid-cols-2 gap-1.5">
+                                        <select id="spr_branch_dn" onchange="updateSprinklerProjectField('branchDn', this.value)" class="p-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                            <option value="25">DN25</option><option value="32">DN32</option><option value="40">DN40</option><option value="50">DN50</option>
+                                        </select>
+                                        <input type="number" id="spr_branch_len" min="1" max="500" step="1" oninput="updateSprinklerProjectField('branchLenM', this.value)" class="p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block font-semibold text-slate-500 mb-1">Cross Main / Length (m)</label>
+                                    <div class="grid grid-cols-2 gap-1.5">
+                                        <select id="spr_cross_dn" onchange="updateSprinklerProjectField('crossDn', this.value)" class="p-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                            <option value="50">DN50</option><option value="65">DN65</option><option value="80">DN80</option><option value="100">DN100</option>
+                                        </select>
+                                        <input type="number" id="spr_cross_len" min="1" max="500" step="1" oninput="updateSprinklerProjectField('crossLenM', this.value)" class="p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block font-semibold text-slate-500 mb-1">Feed Main/Riser / Run (m)</label>
+                                    <div class="grid grid-cols-2 gap-1.5">
+                                        <select id="spr_main_dn" onchange="updateSprinklerProjectField('mainDn', this.value)" class="p-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                            <option value="80">DN80</option><option value="100">DN100</option><option value="125">DN125</option><option value="150">DN150</option><option value="200">DN200</option>
+                                        </select>
+                                        <input type="number" id="spr_main_len" min="1" max="1000" step="1" oninput="updateSprinklerProjectField('mainLenM', this.value)" class="p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block font-semibold text-slate-500 mb-1">Alarm Valve / Safety (psi)</label>
+                                    <div class="grid grid-cols-2 gap-1.5">
+                                        <input type="number" id="spr_valve_loss" min="0" max="40" step="1" oninput="updateSprinklerProjectField('valveLossPsi', this.value)" class="p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700" title="Alarm check valve loss">
+                                        <input type="number" id="spr_safety_psi" min="0" max="40" step="1" oninput="updateSprinklerProjectField('safetyCushionPsi', this.value)" class="p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700" title="Safety cushion psi">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="p-3.5 rounded-xl bg-red-600 text-white">
+                                <div class="text-[10px] font-bold uppercase tracking-wider opacity-85">Total Required Pump Discharge Head</div>
+                                <div id="spr_req_pressure_out" class="text-lg font-black tabular-nums mt-0.5">-- psi</div>
+                                <div id="spr_pressure_breakdown" class="text-[11px] opacity-90 mt-1">--</div>
+                            </div>
+                        </div>
+
+                        <!-- Collapsible Single-Head / Legacy Quick Check (preserves all legacy IDs cleanly) -->
+                        <details class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
+                            <summary class="text-xs font-bold cursor-pointer select-none text-slate-700 dark:text-slate-200">Quick Single-Head &amp; Single-Pipe Check (Legacy K-Factor View)</summary>
+                            <div class="mt-3 space-y-3 text-xs">
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div>
+                                        <label class="block text-slate-500 mb-1">K-Factor</label>
+                                        <select id="fire_k" class="w-full p-1.5 border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-700" onchange="calcFire(true)">
+                                            <option value="5.6">K 5.6 (Std)</option>
+                                            <option value="8.0">K 8.0 (Large)</option>
+                                            <option value="11.2">K 11.2 (ELO)</option>
+                                            <option value="14.0">K 14.0 (ESFR)</option>
+                                            <option value="25.2">K 25.2 (ESFR)</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-slate-500 mb-1">Min. Pressure (psi)</label>
+                                        <input type="number" id="fire_p_min" value="7" class="w-full p-1.5 border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-700" oninput="calcFire(true)">
+                                    </div>
+                                    <div>
+                                        <label class="block text-slate-500 mb-1">Pipe Dia (mm)</label>
+                                        <input type="number" id="fire_pipe_d" value="25" class="w-full p-1.5 border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-700" oninput="calcFire(true)">
+                                    </div>
+                                    <div>
+                                        <label class="block text-slate-500 mb-1">Length (m) / C</label>
+                                        <div class="grid grid-cols-2 gap-1">
+                                            <input type="number" id="fire_pipe_l" value="10" class="p-1.5 border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-700" oninput="calcFire(true)">
+                                            <select id="fire_c" class="p-1.5 border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-700" onchange="calcFire(true)">
+                                                <option value="120">120</option><option value="100">100</option><option value="150">150</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div class="p-2 rounded bg-slate-50 dark:bg-slate-900"><span class="text-slate-400 block">Head Flow</span><strong id="fire_res_q" class="text-red-600">-- GPM</strong> <span id="fire_res_q_lpm" class="text-slate-400">-- LPM</span></div>
+                                    <div class="p-2 rounded bg-slate-50 dark:bg-slate-900"><span class="text-slate-400 block">Segment Loss</span><strong id="fire_res_loss" class="text-orange-600">-- psi</strong> <span id="fire_res_loss_bar" class="text-slate-400">-- bar</span></div>
+                                </div>
+                            </div>
+                        </details>
+                    </div>
+
+                    <div class="lg:col-span-7 space-y-4">
+                        <div class="bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
+                            <h3 class="font-bold text-sm mb-3">3-Segment Hazen-Williams Pipe Friction Summary</h3>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-xs border-collapse">
+                                    <thead>
+                                        <tr class="border-b border-slate-200 dark:border-slate-700 text-[10px] uppercase text-slate-400">
+                                            <th class="py-1.5 pr-2 text-left">Pipe Segment</th>
+                                            <th class="py-1.5 px-2 text-left">Size (Sch.40)</th>
+                                            <th class="py-1.5 px-2 text-right">Eq. Len</th>
+                                            <th class="py-1.5 px-2 text-right">Flow</th>
+                                            <th class="py-1.5 px-2 text-right">Velocity</th>
+                                            <th class="py-1.5 pl-2 text-right">Friction Drop</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="spr_hyd_segments_body"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-5 overflow-hidden">
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                                <div>
+                                    <h3 class="font-bold text-sm inline-flex items-center gap-2">NFPA 13 Fig. 19.3.3.1.1 Area / Density Curve <span class="std-hover-wrap" onclick="event.stopPropagation()"><span class="std-icon-trigger" aria-label="Design Curve">i</span><span class="std-hover-card std-hover-card--bottom"><span class="block text-[9px] font-bold uppercase tracking-wider text-blue-400 mb-0.5">Design Curve</span><span class="block text-xs font-extrabold text-white mb-1">NFPA 13 Fig. 19.3.3.1.1</span><span class="block text-[11px] text-slate-300 leading-snug">Interactive Design Area (ft&sup2;) vs. Density curves across Light, Ordinary, and Extra Hazard occupancies.</span></span></span></h3>
+                                    <p class="text-[11px] text-slate-400">Synced with governing room; click curve or hazard pill to explore alternate Area / Density</p>
+                                </div>
+                                <div class="flex flex-wrap gap-1 text-[11px]">
+                                    <button type="button" onclick="setNfpaPoint(0.10, 1500)" class="px-2 py-1 rounded font-semibold bg-blue-500/10 text-blue-500 border border-blue-500/30 cursor-pointer">Light</button>
+                                    <button type="button" onclick="setNfpaPoint(0.15, 1500)" class="px-2 py-1 rounded font-semibold bg-emerald-500/10 text-emerald-500 border border-emerald-500/30 cursor-pointer">Ord 1</button>
+                                    <button type="button" onclick="setNfpaPoint(0.20, 1500)" class="px-2 py-1 rounded font-semibold bg-amber-500/10 text-amber-500 border border-amber-500/30 cursor-pointer">Ord 2</button>
+                                    <button type="button" onclick="setNfpaPoint(0.30, 2500)" class="px-2 py-1 rounded font-semibold bg-red-500/10 text-red-500 border border-red-500/30 cursor-pointer">Extra 1</button>
+                                    <button type="button" onclick="setNfpaPoint(0.40, 2500)" class="px-2 py-1 rounded font-semibold bg-rose-700/10 text-rose-500 border border-rose-500/30 cursor-pointer">Extra 2</button>
+                                </div>
+                            </div>
+                            <div class="relative h-[360px] bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg">
+                                <canvas id="nfpaChart" width="780" height="360" class="w-full h-full cursor-crosshair"></canvas>
+                            </div>
+                            <div class="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                                <div class="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700">
+                                    <label class="text-[10px] font-bold text-slate-400">Curve Area (sq ft)</label>
+                                    <input type="number" id="fire_area" value="1500" class="block w-full text-sm font-bold bg-transparent outline-none" oninput="calcFire(true)">
+                                </div>
+                                <div class="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700">
+                                    <label class="text-[10px] font-bold text-slate-400">Curve Density (gpm/ft&sup2;)</label>
+                                    <input type="number" id="fire_density" value="0.10" step="0.01" class="block w-full text-sm font-bold bg-transparent outline-none" oninput="calcFire(true)">
+                                </div>
+                                <div class="p-2.5 rounded-lg bg-red-600 text-white flex flex-col justify-center">
+                                    <span class="text-[10px] font-bold uppercase opacity-80">Area/Density Curve (+15%)</span>
+                                    <span id="fire_res_total_q" class="text-sm font-black">-- GPM</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex justify-between items-center">
+                            <button type="button" onclick="setSprinklerStep(2)" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer">&larr; Back</button>
+                            <button type="button" onclick="setSprinklerStep(4)" class="px-5 py-2.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-xs transition cursor-pointer">Next: Fire Pump &amp; Water Tank Sizing &rarr;</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- STEP 4: Fire Pump, Jockey Pump & Fire Water Tank (with EIT vs NFPA Conflict Panel) -->
+            <section id="spr_step_4" class="hidden space-y-6">
+                <!-- EIT 3002-51 vs NFPA Side-by-Side Comparison & Conflict Box -->
+                <div id="spr_conflict_box" class="bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm border border-amber-500/40"></div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <!-- Pump & Tank Parameters -->
+                    <div class="lg:col-span-5 space-y-4">
+                        <div class="bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 border-t-4 border-t-red-600 space-y-4">
+                            <h3 class="text-base font-bold">Fundamental NFPA 20 Fire Pump &amp; Jockey</h3>
+                            <div class="grid grid-cols-2 gap-3 text-xs">
+                                <div>
+                                    <label class="block font-semibold text-slate-500 mb-1">Hydraulic Imbalance (%)</label>
+                                    <input type="number" id="spr_hyd_imbalance" min="0" max="50" step="1" oninput="updateSprinklerProjectField('hydImbalancePct', this.value)"
+                                        class="w-full p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                </div>
+                                <div>
+                                    <label class="block font-semibold text-slate-500 mb-1">Pump Efficiency (%)</label>
+                                    <input type="number" id="spr_pump_eff" min="40" max="88" step="1" oninput="updateSprinklerProjectField('pumpEffPct', this.value)"
+                                        class="w-full p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                </div>
+                            </div>
+                            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 space-y-1.5 text-xs">
+                                <div class="flex justify-between"><span class="text-slate-500">Rated Flow:</span><strong id="spr_pump_rated_out" class="font-mono text-red-600 dark:text-red-400">-- GPM</strong></div>
+                                <div class="flex justify-between"><span class="text-slate-500">Rated Head:</span><strong id="spr_pump_head_out" class="font-mono">-- psi</strong></div>
+                                <div class="flex justify-between"><span class="text-slate-500">Driver Sizing:</span><strong id="spr_pump_driver_out" class="font-mono">-- kW</strong></div>
+                                <div id="spr_pump_checks_out" class="text-[11px] text-slate-500 dark:text-slate-400 pt-1.5 border-t border-slate-200 dark:border-slate-700">--</div>
+                                <div class="pt-1.5 border-t border-slate-200 dark:border-slate-700">
+                                    <span class="text-[10px] font-bold uppercase text-slate-400 block">Jockey Pump &amp; Pressure Switches</span>
+                                    <span id="spr_jockey_out" class="font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-200">--</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 border-t-4 border-t-blue-600 space-y-4">
+                            <div class="flex items-center justify-between gap-2">
+                                <h3 class="text-base font-bold">Fire Water Storage Tank</h3>
+                                <span id="spr_duration_min_lbl" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400">-- min</span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2.5 text-xs">
+                                <div>
+                                    <label class="block font-semibold text-slate-500 mb-1">Storage Time (hr)</label>
+                                    <input type="number" id="spr_duration_hr" min="0.25" max="4.0" step="0.25" oninput="setSprinklerDurationHours(this.value)"
+                                        class="w-full p-2 font-mono font-bold border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                </div>
+                                <div>
+                                    <label class="block font-semibold text-slate-500 mb-1">Tank Margin (%)</label>
+                                    <input type="number" id="spr_tank_margin" min="0" max="50" step="5" oninput="updateSprinklerProjectField('tankMarginPct', this.value)"
+                                        class="w-full p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                </div>
+                                <div>
+                                    <label class="block font-semibold text-slate-500 mb-1">Water Depth (m)</label>
+                                    <input type="number" id="spr_tank_depth" min="1.5" max="8" step="0.2" oninput="updateSprinklerProjectField('tankDepthM', this.value)"
+                                        class="w-full p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap gap-1.5">
+                                <button type="button" onclick="setSprinklerDurationHours(0.5)" class="px-2 py-1 rounded text-[11px] font-bold bg-slate-100 dark:bg-slate-700 hover:bg-blue-600 hover:text-white cursor-pointer">0.5 hr (30m)</button>
+                                <button type="button" onclick="setSprinklerDurationHours(1.0)" class="px-2 py-1 rounded text-[11px] font-bold bg-slate-100 dark:bg-slate-700 hover:bg-blue-600 hover:text-white cursor-pointer">1.0 hr (60m)</button>
+                                <button type="button" onclick="setSprinklerDurationHours(1.5)" class="px-2 py-1 rounded text-[11px] font-bold bg-slate-100 dark:bg-slate-700 hover:bg-blue-600 hover:text-white cursor-pointer">1.5 hr (90m)</button>
+                                <button type="button" onclick="setSprinklerDurationHours(2.0)" class="px-2 py-1 rounded text-[11px] font-bold bg-slate-100 dark:bg-slate-700 hover:bg-blue-600 hover:text-white cursor-pointer">2.0 hr (120m)</button>
+                            </div>
+                            <div class="p-3.5 rounded-xl bg-blue-600 text-white space-y-1 text-xs">
+                                <div class="text-[10px] font-bold uppercase tracking-wider opacity-85">Gross Recommended Water Tank Capacity</div>
+                                <div id="spr_tank_gross_out" class="text-lg font-black tabular-nums">-- m&sup3;</div>
+                                <div id="spr_tank_net_out" class="text-[11px] opacity-90">--</div>
+                                <div id="spr_tank_dim_out" class="text-[11px] opacity-90 font-mono pt-1 border-t border-white/20">--</div>
                             </div>
                         </div>
                     </div>
 
-                    <div
-                        class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
-                        <h2 class="text-lg font-bold mb-4 inline-flex items-center gap-2">Piping Friction Loss <span class="std-hover-wrap" onclick="event.stopPropagation()"><span class="std-icon-trigger" aria-label="Friction Formula">ⓘ</span><span class="std-hover-card std-hover-card--bottom"><span class="block text-[9px] font-bold uppercase tracking-wider text-blue-400 mb-0.5">Friction Formula</span><span class="block text-xs font-extrabold text-white mb-1">Hazen-Williams (NFPA 13)</span><span class="block text-[11px] text-slate-300 leading-snug">ΔP = 4.52 · Q^1.85 / (C^1.85 · d^4.87) psi/ft. Min head pressure ≥ 7 psi.</span></span></span></h2>
-                        <div class="space-y-4">
-                            <div>
-                                <label class="block text-sm font-medium mb-1">Pipe Diameter (mm)</label>
-                                <input type="number" id="fire_pipe_d" value="25"
-                                    class="w-full p-2 border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none" oninput="calcFire()">
+                    <!-- NFPA 20 H-Q Curve & Sync Actions -->
+                    <div class="lg:col-span-7 space-y-4">
+                        <div class="bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                                <div>
+                                    <h3 class="font-bold text-sm">NFPA 20 Centrifugal Fire Pump H-Q Curve</h3>
+                                    <p class="text-[11px] text-slate-400">Red: Pump H-Q Curve (Churn &le;140%, 100% Rated, 150% &ge;65%) • Blue: Building System Curve</p>
+                                </div>
                             </div>
-                            <div>
-                                <label class="block text-sm font-medium mb-1">Length (m)</label>
-                                <input type="number" id="fire_pipe_l" value="10"
-                                    class="w-full p-2 border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none" oninput="calcFire()">
+                            <div class="relative h-[340px] bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg">
+                                <canvas id="sprinklerPumpChart" width="680" height="340" class="w-full h-full"></canvas>
                             </div>
-                            <div>
-                                <label class="block text-sm font-medium mb-1">C-Factor</label>
-                                <select id="fire_c" class="w-full p-2 border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none"
-                                    onchange="calcFire()">
-                                    <option value="120">Black Steel (120)</option>
-                                    <option value="100">Dry Steel / Old (100)</option>
-                                    <option value="150">CPVC / Copper (150)</option>
-                                </select>
+                        </div>
+
+                        <div class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" onclick="syncSprinklerToFireWater(true)" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/30 hover:bg-blue-500/20 cursor-pointer">Sync &amp; Open Fire Water Tank Module</button>
+                                <button type="button" onclick="pushSprinklerToEquipment()" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/20 cursor-pointer">Push Pumps &amp; Tank to Equipment Schedule</button>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="setSprinklerStep(3)" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-xs font-bold cursor-pointer">&larr; Back</button>
+                                <button type="button" onclick="setSprinklerStep(5)" class="px-5 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer">Next: Full Report &rarr;</button>
                             </div>
                         </div>
                     </div>
                 </div>
+            </section>
 
-                <div class="lg:col-span-8 space-y-6">
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div class="stat-card border-l-4 border-l-red-600">
-                            <div
-                                class="text-xs text-slate-500 uppercase font-bold tracking-widest mb-1 flex justify-between">
-                                Flow Per Head (Q)
-                                <span class="cursor-help" title="Q = K * sqrt(P)">ⓘ</span>
-                            </div>
-                            <div id="fire_res_q" class="text-4xl font-black text-red-600">-- GPM</div>
-                            <div id="fire_res_q_lpm" class="text-sm font-bold text-slate-400 mt-2">-- LPM</div>
+            <!-- STEP 5: Room-by-Room Sprinkler Schedule & Building Report -->
+            <section id="spr_step_5" class="hidden space-y-6">
+                <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                        <div>
+                            <h2 class="text-lg font-bold">Room-by-Room Sprinkler Schedule &amp; System Report</h2>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">Complete summary of every room in your building, plus fundamental Fire Pump, Tank, Storage Time (hr), and EIT vs. NFPA standard comparison.</p>
                         </div>
-                        <div class="stat-card border-l-4 border-l-orange-500">
-                            <div class="text-xs text-slate-500 uppercase font-bold tracking-widest mb-1">Pipe Friction
-                                Loss</div>
-                            <div id="fire_res_loss" class="text-4xl font-black text-orange-600">-- psi</div>
-                            <div id="fire_res_loss_bar" class="text-sm font-bold text-slate-400 mt-2">-- bar</div>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="printSprinklerReport()" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:opacity-90 cursor-pointer">Print / Save PDF Report</button>
+                            <button type="button" onclick="exportSprinklerExcel()" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">Export Excel (.xlsx)</button>
+                            <button type="button" onclick="syncSprinklerToFireWater(false)" class="px-3 py-2 rounded-lg text-xs font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/30 cursor-pointer">Sync to Fire Water Tank</button>
+                            <button type="button" onclick="pushSprinklerToEquipment()" class="px-3 py-2 rounded-lg text-xs font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30 cursor-pointer">Push to Equipment Schedule</button>
                         </div>
                     </div>
 
-                    <div
-                        class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 overflow-hidden">
-                        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-                            <div>
-                                <h3 class="font-bold inline-flex items-center gap-2">Area / Density Selection Graph <span class="std-hover-wrap" onclick="event.stopPropagation()"><span class="std-icon-trigger" aria-label="Design Curve">ⓘ</span><span class="std-hover-card std-hover-card--bottom"><span class="block text-[9px] font-bold uppercase tracking-wider text-blue-400 mb-0.5">Design Curve</span><span class="block text-xs font-extrabold text-white mb-1">NFPA 13 Fig. 19.3.3.1.1</span><span class="block text-[11px] text-slate-300 leading-snug">Interactive Design Area (ft²) vs. Design Density (GPM/ft²) curves across Light, Ordinary, and Extra Hazard occupancies.</span></span></span></h3>
-                                <p class="text-xs text-slate-400">Click anywhere on the graph or select a hazard preset below to set design point</p>
-                            </div>
-                            <div class="flex flex-wrap gap-1.5 text-xs">
-                                <button type="button" onclick="setNfpaPoint(0.10, 1500)" class="px-2.5 py-1 rounded font-semibold bg-blue-500/10 text-blue-500 hover:bg-blue-500/20 border border-blue-500/30 transition">Light</button>
-                                <button type="button" onclick="setNfpaPoint(0.15, 1500)" class="px-2.5 py-1 rounded font-semibold bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 border border-emerald-500/30 transition">Ord 1</button>
-                                <button type="button" onclick="setNfpaPoint(0.20, 1500)" class="px-2.5 py-1 rounded font-semibold bg-amber-500/10 text-amber-500 hover:bg-amber-500/20 border border-amber-500/30 transition">Ord 2</button>
-                                <button type="button" onclick="setNfpaPoint(0.30, 2500)" class="px-2.5 py-1 rounded font-semibold bg-red-500/10 text-red-500 hover:bg-red-500/20 border border-red-500/30 transition">Extra 1</button>
-                                <button type="button" onclick="setNfpaPoint(0.40, 2500)" class="px-2.5 py-1 rounded font-semibold bg-rose-700/10 text-rose-500 hover:bg-rose-700/20 border border-rose-500/30 transition">Extra 2</button>
-                            </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs border-collapse">
+                            <thead>
+                                <tr class="border-b-2 border-slate-200 dark:border-slate-700 text-[10px] uppercase tracking-wider text-slate-500">
+                                    <th class="py-2 pr-2 text-left">Floor</th>
+                                    <th class="py-2 px-2 text-left">Room</th>
+                                    <th class="py-2 px-2 text-left">Hazard</th>
+                                    <th class="py-2 px-2 text-right">Area (m&sup2;)</th>
+                                    <th class="py-2 px-2 text-center">Head K</th>
+                                    <th class="py-2 px-2 text-center">Grid</th>
+                                    <th class="py-2 px-2 text-right">Spacing (m)</th>
+                                    <th class="py-2 px-2 text-right">Heads</th>
+                                    <th class="py-2 px-2 text-right">Density</th>
+                                    <th class="py-2 px-2 text-right">Zone Demand</th>
+                                    <th class="py-2 pl-2 text-center">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="spr_report_rooms_body"></tbody>
+                            <tfoot>
+                                <tr class="border-t-2 border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900/60 font-bold">
+                                    <td colspan="3" class="py-2.5 px-2">BUILDING TOTALS</td>
+                                    <td id="spr_rep_tot_area" class="py-2.5 px-2 text-right font-mono">-- m&sup2;</td>
+                                    <td colspan="3"></td>
+                                    <td id="spr_rep_tot_heads" class="py-2.5 px-2 text-right font-mono text-red-600 dark:text-red-400">-- Heads</td>
+                                    <td colspan="3" id="spr_rep_gov_zone" class="py-2.5 px-2 text-right font-mono">--</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-5 text-xs">
+                        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700">
+                            <div class="text-[10px] font-bold uppercase text-slate-400">Fire Pump &amp; Jockey Summary</div>
+                            <div id="spr_rep_pump_summary" class="font-bold text-slate-900 dark:text-white mt-1">--</div>
+                            <div id="spr_rep_jockey_summary" class="text-[11px] text-slate-500 mt-1">Jockey: --</div>
                         </div>
-                        <div
-                            class="relative h-[430px] bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg flex items-center justify-center">
-                            <canvas id="nfpaChart" width="780" height="430" class="w-full h-full cursor-crosshair"></canvas>
+                        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700">
+                            <div class="text-[10px] font-bold uppercase text-slate-400">Water Tank &amp; Storage Time (hr)</div>
+                            <div id="spr_rep_tank_summary" class="font-bold text-blue-600 dark:text-blue-400 mt-1">--</div>
+                        </div>
+                        <div class="p-4 rounded-xl bg-amber-500/5 border border-amber-500/30">
+                            <div class="text-[10px] font-bold uppercase text-amber-600 dark:text-amber-400">EIT 3002-51 vs. NFPA Comparison</div>
+                            <div id="spr_rep_conflict_summary" class="font-semibold text-slate-800 dark:text-slate-200 mt-1">--</div>
                         </div>
                     </div>
 
-                    <div
-                        class="bg-slate-50 dark:bg-slate-900/50 p-6 rounded-xl border border-slate-200 dark:border-slate-700">
-                        <h3 class="font-bold mb-2">System Demand Totals (Area / Density)</h3>
-                        <div class="grid grid-cols-2 gap-4">
-                            <div class="bg-white dark:bg-slate-800 p-4 rounded-lg shadow-sm">
-                                <label class="text-xs font-bold text-slate-400">Design Area (sq ft)</label>
-                                <input type="number" id="fire_area" value="1500"
-                                    class="block w-full text-xl font-bold bg-transparent outline-none"
-                                    oninput="calcFire()">
-                            </div>
-                            <div class="bg-white dark:bg-slate-800 p-4 rounded-lg shadow-sm">
-                                <label class="text-xs font-bold text-slate-400">Density (gpm/sq ft)</label>
-                                <input type="number" id="fire_density" value="0.10" step="0.01"
-                                    class="block w-full text-xl font-bold bg-transparent outline-none"
-                                    oninput="calcFire()">
-                            </div>
-                        </div>
-                        <div class="mt-4 flex justify-between items-center p-4 bg-red-600 text-white rounded-lg">
-                            <span class="font-bold">Total System Demand (Calculated):</span>
-                            <span id="fire_res_total_q" class="text-2xl font-black">-- GPM</span>
-                        </div>
+                    <div class="mt-5 flex justify-start">
+                        <button type="button" onclick="setSprinklerStep(4)" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-xs font-bold cursor-pointer">&larr; Back to Pump &amp; Tank</button>
                     </div>
                 </div>
-            </div>
+            </section>
         </div>
 
         <div id="warehouseSprinklerPage" class="max-w-[1400px] mx-auto space-y-4 hidden py-4 page-container">

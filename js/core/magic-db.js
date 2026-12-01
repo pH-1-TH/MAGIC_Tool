@@ -398,11 +398,14 @@ const magicKnowledgeBase = {
         ]
     },
     sprinklerPage: {
-        title: "NFPA 13 Sprinkler Hydraulic & Area/Density Calculator",
-        standard: "NFPA 13 (Fig. 19.3.3.1.1 & Hazen-Williams)",
-        summary: "Calculates single-head discharge (Q = K√P), Hazen-Williams pipe friction loss, and total sprinkler demand from interactive NFPA 13 Area/Density curves.",
+        title: "Building Sprinkler Hydraulic Designer (EIT 3002-51 & NFPA 13/14/20/22)",
+        standard: "EIT 3002-51 (Thailand) / NFPA 13, 14, 20, 22",
+        summary: "Guided 5-step building sprinkler layout, scaled SVG room blueprint, 3-segment Hazen-Williams hydraulics, side-by-side EIT vs. NFPA conflict comparison, NFPA 20 fire pump & jockey sizing, water storage tank capacity, and storage time (hr) with room-by-room schedules.",
         formulas: [
-            "q = K · √P, ΔP_psi/ft = 4.52 · Q^1.85 / (C^1.85 · d^4.87)"
+            "S_x, S_y ≤ S_max (4.6 m LH/OH, 3.7 m EH), A_head = S_x·S_y ≤ A_max (18.6/12.1/9.3 m²)",
+            "q = max(K·√7, d · A_head), ΔP_psi/ft = 4.52 · Q^1.85 / (C^1.85 · d^4.87)",
+            "P_req = P_head + ΔP_pipe + 0.0981·H_elev + P_valve + P_safety",
+            "V_tank,m³ = Q_total(GPM) × t_min × 0.0037854 × (1 + m_tank), t_hr = t_min / 60"
         ]
     },
     warehouseSprinklerPage: {
