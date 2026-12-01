@@ -423,11 +423,12 @@ const magicKnowledgeBase = {
         ]
     },
     warehouseSprinklerPage: {
-        title: "Warehouse ESFR Sprinkler Selector",
-        standard: "NFPA 13 Table 12.1 (Early Suppression Fast Response)",
-        summary: "Selects minimum ESFR K-factor, design operating pressure, and number of design heads based on ceiling height, storage height, and commodity classification.",
+        title: "Warehouse & In-Rack (IRAS) Sprinkler Hydraulic Designer",
+        standard: "EIT 3002-51 / NFPA 13 (Ch. 20–25) / FM Global DS 8-9",
+        summary: "Selects ESFR, CMDA, CMSA ceiling protection and multi-level In-Rack Sprinklers (IRAS) with horizontal barriers, flue/clearance/slope eligibility checks, riser pressure balancing, NFPA 20 fire pump & tank sizing, and EIT vs. NFPA 13 vs. FM DS 8-9 comparison.",
         formulas: [
-            "Q_head = K_ESFR · √P_design"
+            "Q_head = K · √P,  Q_IRAS,bal = Q_IRAS · √(P_riser / P_IRAS,req)",
+            "Q_combined = Q_ceil·(1 + m) + Q_IRAS,bal + Q_hose,  V_tank = Q_total · t_min · 0.0037854 · (1 + m_tank)"
         ]
     },
     fireWaterPage: {

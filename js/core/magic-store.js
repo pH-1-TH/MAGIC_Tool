@@ -75,6 +75,10 @@
         sprinklerTankM3: 115.0,
         sprinklerStorageHr: 1.0,
         esfrHeadSpec: 'K-25.2 ESFR',
+        warehouseTotalGpm: 1150,
+        warehousePumpGpm: 1250,
+        warehouseTankM3: 300.0,
+        warehouseInRackHeads: 0,
         fireWaterTotalGpm: 475.0,
         fireWaterPumpGpm: 500,
         fireWaterTankM3: 118.7,
@@ -421,6 +425,13 @@
                             aEl.value = state.sprinklerAreaFt2 || 1500;
                             if (typeof calcFireWater === 'function') calcFireWater();
                         }
+                    }
+                },
+                {
+                    label: "Pull Demand from Warehouse & In-Rack Sprinkler",
+                    getDesc: () => `${state.warehouseTotalGpm || 1150} GPM (${(state.warehouseTankM3 || 300).toFixed(1)} m³)`,
+                    apply: () => {
+                        if (typeof syncWarehouseToFireWater === 'function') syncWarehouseToFireWater(false);
                     }
                 }
             ]

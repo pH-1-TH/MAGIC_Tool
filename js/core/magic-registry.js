@@ -266,15 +266,15 @@
         },
         {
             id: 'warehouseSprinklerPage',
-            title: 'Warehouse Sprinkler (ESFR)',
+            title: 'Warehouse & In-Rack Sprinkler',
             discipline: 'fire',
             disciplineLabel: 'Fire Protection',
-            standard: 'NFPA 13 Table 12.1 (ESFR)',
-            desc: 'Select Early Suppression Fast Response (ESFR) sprinkler K-factor and design pressure for storage racks.',
+            standard: 'EIT 3002-51 / NFPA 13 Ch.20-25 / FM DS 8-9',
+            desc: 'Guided 5-step ESFR / CMDA ceiling + In-Rack (IRAS) sprinkler layout, riser balancing, pump & tank sizing with suite integration.',
             color: 'orange',
-            canvasId: null,
+            canvasId: 'warehousePumpChart',
             calcFn: () => typeof calcESFR === 'function' && calcESFR(),
-            getBadge: (s) => `Selected: ${s.esfrHeadSpec || 'K-25.2 ESFR'}`
+            getBadge: (s) => `${s.esfrHeadSpec || 'K-25.2 ESFR'} • IRAS ${s.warehouseInRackHeads || 0} hds • ${s.warehousePumpGpm || 1250} GPM`
         },
         {
             id: 'fireWaterPage',

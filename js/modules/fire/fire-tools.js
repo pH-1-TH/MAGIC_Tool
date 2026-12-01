@@ -1793,23 +1793,872 @@ function calcFireWater() {
     }
 }
 
-function calcESFR() {
-    const h = parseFloat(document.getElementById('esfr_ceiling')?.value) || 0;
-    let res = "N/A";
-    let p = "--";
-    let heads = 12;
-    if (h <= 9.1) { res = "K-14.0 ESFR"; p = "50"; }
-    else if (h <= 10.7) { res = "K-16.8 ESFR"; p = "52"; }
-    else if (h <= 12.2) { res = "K-25.2 ESFR"; p = "40"; }
-    else if (h <= 13.7) { res = "K-25.2 ESFR"; p = "50"; }
-    else if (h <= 14.6) { res = "K-25.2 ESFR"; p = "60"; }
-    else { res = "Special Design Req."; heads = "--"; }
+// ============================================================================
+// Module 19: Warehouse & In-Rack (IRAS) Sprinkler Hydraulic Designer
+// Standards: EIT 3002-51 (Thailand) / NFPA 13 (Ch. 20–25) / FM Global DS 8-9
+// ============================================================================
 
-    const headEl = document.getElementById('esfr_res_head');
-    const pEl = document.getElementById('esfr_res_pressure');
-    if (headEl) headEl.innerText = res;
-    if (pEl) pEl.innerText = `${p} psi @ ${heads} heads`;
-    if (window.MagicStore) {
-        window.MagicStore.publish({ esfrHeadSpec: res }, 'warehouseSprinklerPage');
+const WH_STORAGE_KEY = 'magic_warehouse_sprinkler_v1';
+
+const WH_COMMODITIES = {
+    '1': { code: 'CLASS_1_3',        label: 'Class I–III (Non-Combustible / Wood / Paper)', esfrOk: true,  irasFactor: 1.00, cmdaDens: 0.30, cmdaArea: 2000, irasHeads1Lvl: 6, irasHeadsMulti: 10, irasGpmHead: 30, desc: 'Wood pallets, metal/glass in cardboard, bagged goods' },
+    '2': { code: 'CLASS_4',          label: 'Class IV (Cartoned Mixed / Low Plastics)',     esfrOk: true,  irasFactor: 1.00, cmdaDens: 0.35, cmdaArea: 2000, irasHeads1Lvl: 8, irasHeadsMulti: 14, irasGpmHead: 30, desc: 'Up to 15% Group A plastics by weight/volume in cartons' },
+    '3': { code: 'GRP_A_CART_UNEXP', label: 'Group A Plastics — Cartoned Unexpanded',       esfrOk: true,  irasFactor: 1.00, cmdaDens: 0.45, cmdaArea: 2000, irasHeads1Lvl: 8, irasHeadsMulti: 14, irasGpmHead: 35, desc: 'PET/HDPE/ABS bottles, appliances, Solid plastics in cartons' },
+    '4': { code: 'GRP_A_CART_EXP',   label: 'Group A Plastics — Cartoned Expanded',         esfrOk: true,  irasFactor: 1.15, cmdaDens: 0.50, cmdaArea: 2500, irasHeads1Lvl: 8, irasHeadsMulti: 14, irasGpmHead: 45, desc: 'Polystyrene / EPS foam or cushioning inside cardboard cartons' },
+    '5': { code: 'GRP_A_EXP_UNEXP',  label: 'Group A Plastics — Exposed Unexpanded',        esfrOk: true,  irasFactor: 1.20, cmdaDens: 0.55, cmdaArea: 2500, irasHeads1Lvl: 8, irasHeadsMulti: 14, irasGpmHead: 45, desc: 'Shrink-wrapped or bare HDPE totes/crates without outer carton' },
+    '6': { code: 'GRP_A_EXP_EXP',    label: 'Group A Plastics — Exposed Expanded (High Hazard)', esfrOk: false, irasFactor: 1.35, cmdaDens: 0.60, cmdaArea: 2500, irasHeads1Lvl: 8, irasHeadsMulti: 14, irasGpmHead: 60, desc: 'Exposed foam / EPS blocks — ESFR ceiling-only prohibited without IRAS' }
+};
+
+const WH_PRESETS = {
+    logistics_12m: {
+        label: 'Logistics Hub (12 m)',
+        desc: 'Open double-row racks, Cartoned Unexpanded Plastics, ESFR ceiling-only.',
+        projectTitle: 'Standard Logistics Hub (12 m)',
+        strategy: 'auto', lengthM: 60, widthM: 36, ceilingM: 12.0, storageM: 10.2,
+        roofSlopePct: 5, commodity: '3', rackType: 'double', rackDepthM: 2.4, aisleWidthM: 2.8,
+        tierHeightM: 2.0, shelfType: 'open', flueMm: 150, systemType: 'wet'
+    },
+    highbay_15m: {
+        label: 'High-Bay DC (15 m)',
+        desc: '15 m ceiling with 13.5 m storage requiring ESFR + In-Rack (IRAS).',
+        projectTitle: 'High-Bay Distribution Center (15 m)',
+        strategy: 'esfr_iras', lengthM: 80, widthM: 42, ceilingM: 15.0, storageM: 13.5,
+        roofSlopePct: 4, commodity: '3', rackType: 'double', rackDepthM: 2.4, aisleWidthM: 2.6,
+        tierHeightM: 2.2, shelfType: 'open', flueMm: 150, systemType: 'wet'
+    },
+    plastics_11m: {
+        label: 'Plastics / E-Comm (11 m)',
+        desc: 'Exposed expanded Group A plastics protected by CMDA + Multi-Level IRAS.',
+        projectTitle: 'Plastics & E-Commerce Fulfillment (11 m)',
+        strategy: 'auto', lengthM: 54, widthM: 30, ceilingM: 11.0, storageM: 9.5,
+        roofSlopePct: 4, commodity: '6', rackType: 'double', rackDepthM: 2.4, aisleWidthM: 2.4,
+        tierHeightM: 1.9, shelfType: 'open', flueMm: 150, systemType: 'wet'
+    },
+    solid_shelf_10m: {
+        label: 'Solid-Shelf Pick (10 m)',
+        desc: 'Solid decks (>1.86 m²) triggering mandatory every-tier In-Rack sprinklers.',
+        projectTitle: 'Solid-Shelf Pick Module (10 m)',
+        strategy: 'auto', lengthM: 48, widthM: 28, ceilingM: 10.0, storageM: 8.2,
+        roofSlopePct: 4, commodity: '2', rackType: 'double', rackDepthM: 2.2, aisleWidthM: 2.4,
+        tierHeightM: 2.0, shelfType: 'solid', flueMm: 150, systemType: 'wet'
+    },
+    cold_storage_12m: {
+        label: 'Freezer / Cold (12 m)',
+        desc: 'Preaction/Dry system where wet ESFR is disallowed -> CMDA + In-Rack.',
+        projectTitle: 'Cold Storage / Freezer Rack (12 m)',
+        strategy: 'auto', lengthM: 50, widthM: 30, ceilingM: 12.0, storageM: 10.0,
+        roofSlopePct: 3, commodity: '3', rackType: 'double', rackDepthM: 2.4, aisleWidthM: 2.8,
+        tierHeightM: 2.0, shelfType: 'open', flueMm: 150, systemType: 'dry_preaction'
+    }
+};
+
+function createDefaultWarehouseProject(presetId = 'logistics_12m') {
+    const p = WH_PRESETS[presetId] || WH_PRESETS.logistics_12m;
+    return {
+        activeStep: 1,
+        presetId,
+        projectTitle: p.projectTitle,
+        standard: 'EIT_NFPA',
+        strategy: p.strategy || 'auto',
+        lengthM: p.lengthM,
+        widthM: p.widthM,
+        ceilingM: p.ceilingM,
+        storageM: p.storageM,
+        roofSlopePct: p.roofSlopePct,
+        commodity: p.commodity,
+        rackType: p.rackType,
+        rackDepthM: p.rackDepthM,
+        aisleWidthM: p.aisleWidthM,
+        tierHeightM: p.tierHeightM,
+        shelfType: p.shelfType,
+        flueMm: p.flueMm,
+        systemType: p.systemType,
+        irasK: 8.0,
+        irasLevelsOverride: 0,
+        irasBarrier: 'auto',
+        cFactor: 120,
+        mainDn: 150,
+        mainLenM: 55,
+        hydImbalancePct: 12,
+        tankMarginPct: 15,
+        pumpEffPct: 68,
+        tankDepthM: 3.5,
+        durationOverrideMin: 0
+    };
+}
+
+function normalizeWarehouseProject(raw) {
+    const base = createDefaultWarehouseProject('logistics_12m');
+    if (!raw || typeof raw !== 'object') return base;
+    const commodity = WH_COMMODITIES[String(raw.commodity)] ? String(raw.commodity) : base.commodity;
+    const ceilingM = Math.max(4.5, Math.min(25.0, Number(raw.ceilingM) || base.ceilingM));
+    const storageM = Math.max(2.5, Math.min(ceilingM - 0.3, Number(raw.storageM) || base.storageM));
+    return {
+        activeStep: Math.max(1, Math.min(5, Math.round(Number(raw.activeStep) || 1))),
+        presetId: WH_PRESETS[raw.presetId] ? raw.presetId : 'logistics_12m',
+        projectTitle: String(raw.projectTitle || base.projectTitle).slice(0, 80),
+        standard: ['EIT_NFPA', 'NFPA_13', 'FM_8_9', 'CONSERVATIVE'].includes(raw.standard) ? raw.standard : 'EIT_NFPA',
+        strategy: ['auto', 'esfr_only', 'esfr_iras', 'cmda_iras', 'cmsa_only'].includes(raw.strategy) ? raw.strategy : 'auto',
+        lengthM: Math.max(10, Math.min(500, Number(raw.lengthM) || base.lengthM)),
+        widthM: Math.max(8, Math.min(300, Number(raw.widthM) || base.widthM)),
+        ceilingM,
+        storageM,
+        roofSlopePct: Math.max(0, Math.min(35, Number(raw.roofSlopePct ?? base.roofSlopePct))),
+        commodity,
+        rackType: ['single', 'double', 'multi', 'solid_pile'].includes(raw.rackType) ? raw.rackType : 'double',
+        rackDepthM: Math.max(1.0, Math.min(8.0, Number(raw.rackDepthM ?? base.rackDepthM))),
+        aisleWidthM: Math.max(0.8, Math.min(6.0, Number(raw.aisleWidthM ?? base.aisleWidthM))),
+        tierHeightM: Math.max(1.0, Math.min(4.0, Number(raw.tierHeightM ?? base.tierHeightM))),
+        shelfType: raw.shelfType === 'solid' ? 'solid' : 'open',
+        flueMm: Math.max(0, Math.min(450, Number(raw.flueMm ?? 150))),
+        systemType: raw.systemType === 'dry_preaction' ? 'dry_preaction' : 'wet',
+        irasK: [5.6, 8.0, 11.2].includes(Number(raw.irasK)) ? Number(raw.irasK) : 8.0,
+        irasLevelsOverride: Math.max(0, Math.min(10, Math.round(Number(raw.irasLevelsOverride ?? 0)))),
+        irasBarrier: ['auto', 'yes', 'no'].includes(raw.irasBarrier) ? raw.irasBarrier : 'auto',
+        cFactor: [100, 120].includes(Number(raw.cFactor)) ? Number(raw.cFactor) : (raw.systemType === 'dry_preaction' ? 100 : 120),
+        mainDn: Number(raw.mainDn) || 150,
+        mainLenM: Math.max(10, Math.min(500, Number(raw.mainLenM) || 55)),
+        hydImbalancePct: Math.max(0, Math.min(40, Number(raw.hydImbalancePct ?? 12))),
+        tankMarginPct: Math.max(0, Math.min(50, Number(raw.tankMarginPct ?? 15))),
+        pumpEffPct: Math.max(45, Math.min(88, Number(raw.pumpEffPct ?? 68))),
+        tankDepthM: Math.max(2.0, Math.min(8.0, Number(raw.tankDepthM ?? 3.5))),
+        durationOverrideMin: Math.max(0, Math.min(240, Math.round(Number(raw.durationOverrideMin ?? 0))))
+    };
+}
+
+function loadWarehouseProject() {
+    try {
+        if (typeof localStorage !== 'undefined') {
+            const saved = localStorage.getItem(WH_STORAGE_KEY);
+            if (saved) return normalizeWarehouseProject(JSON.parse(saved));
+        }
+    } catch { }
+    return createDefaultWarehouseProject('logistics_12m');
+}
+
+function saveWarehouseProject() {
+    try {
+        if (typeof localStorage !== 'undefined' && window.warehouseProject) {
+            localStorage.setItem(WH_STORAGE_KEY, JSON.stringify(window.warehouseProject));
+        }
+    } catch { }
+}
+
+window.warehouseProject = loadWarehouseProject();
+
+function solveWarehouseSprinkler(projInput) {
+    const p = normalizeWarehouseProject(projInput || window.warehouseProject);
+    const comm = WH_COMMODITIES[p.commodity] || WH_COMMODITIES['3'];
+    const clearanceM = Math.max(0, p.ceilingM - p.storageM);
+    const tierCount = Math.max(2, Math.round(p.storageM / Math.max(1.2, p.tierHeightM)));
+
+    // 1. Check ESFR Ceiling-Only Eligibility Rules (NFPA 13 Ch. 23 & FM DS 8-9)
+    const esfrBlockers = [];
+    if (p.systemType !== 'wet') esfrBlockers.push('Dry/Preaction freezer system prohibits wet ESFR ceiling-only.');
+    if (p.roofSlopePct > 16.7) esfrBlockers.push(`Roof slope ${p.roofSlopePct}% exceeds NFPA 13 §23.2 limit (16.7% / 2:12).`);
+    if (p.shelfType === 'solid') esfrBlockers.push('Solid shelves (>1.86 m²) block vertical flue penetration; In-Rack Sprinklers mandatory.');
+    if (!comm.esfrOk) esfrBlockers.push(`${comm.label} prohibits ceiling-only ESFR.`);
+    if (clearanceM < 0.9) esfrBlockers.push(`Ceiling-to-storage clearance ${clearanceM.toFixed(2)} m < 0.90 m minimum for ESFR.`);
+    if (p.aisleWidthM < 1.2) esfrBlockers.push(`Aisle width ${p.aisleWidthM.toFixed(1)} m < 1.20 m minimum for ESFR.`);
+    if (p.flueMm < 150 && p.rackType !== 'solid_pile') esfrBlockers.push(`Longitudinal flue ${p.flueMm} mm < 150 mm (6 in) minimum.`);
+    const maxEsfrCeilEnv = p.standard === 'FM_8_9' ? 15.2 : 14.6;
+    if (p.ceilingM > maxEsfrCeilEnv) esfrBlockers.push(`Ceiling height ${p.ceilingM.toFixed(1)} m exceeds ${maxEsfrCeilEnv} m ESFR ceiling-only limit.`);
+
+    // 2. Determine Recommended Strategy
+    let recommendedStrategy = 'esfr_only';
+    let recommendationReason = 'Open racks, wet system & height within ESFR ceiling-only envelope (lowest complexity, no in-rack pipework).';
+    if (esfrBlockers.length === 0) {
+        if (p.ceilingM > 13.7) {
+            recommendedStrategy = 'esfr_only';
+            recommendationReason = 'Eligible for High-Pressure K-25.2/K-28.0 ESFR ceiling-only, or choose ESFR + 1-Level IRAS to lower pump pressure.';
+        }
+    } else if (p.ceilingM > maxEsfrCeilEnv && p.systemType === 'wet' && p.shelfType === 'open' && p.roofSlopePct <= 16.7 && comm.esfrOk) {
+        recommendedStrategy = 'esfr_iras';
+        recommendationReason = 'Ceiling >14.6 m exceeds ESFR ceiling-only limit: ESFR Ceiling + 1–2 Level In-Rack (IRAS) is recommended.';
+    } else {
+        recommendedStrategy = 'cmda_iras';
+        recommendationReason = `ESFR ceiling-only blocked (${esfrBlockers[0]}) -> CMDA Ceiling + In-Rack Sprinklers (IRAS) recommended.`;
+    }
+
+    const activeStrategy = p.strategy === 'auto' ? recommendedStrategy : p.strategy;
+    const isIrasActive = activeStrategy === 'esfr_iras' || activeStrategy === 'cmda_iras';
+    const overrideConflictWarn = (activeStrategy === 'esfr_only' && esfrBlockers.length > 0) || (activeStrategy === 'cmsa_only' && (p.shelfType === 'solid' || !comm.esfrOk || p.ceilingM > 10.7));
+
+    // 3. Ceiling Sprinkler Selection
+    let ceilSpec = '';
+    let ceilK = 25.2;
+    let ceilPsi = 40;
+    let ceilHeads = 12;
+    let ceilCmdaAreaFt2 = 0;
+    let ceilCmdaDens = 0;
+
+    if (activeStrategy === 'esfr_only' || activeStrategy === 'esfr_iras') {
+        const expFactor = Number(p.commodity) >= 4 ? 10 : 0;
+        const irasRelief = activeStrategy === 'esfr_iras' ? -10 : 0;
+        if (p.ceilingM <= 9.1) { ceilK = 14.0; ceilPsi = 50; }
+        else if (p.ceilingM <= 10.7) { ceilK = 16.8; ceilPsi = 52; }
+        else if (p.ceilingM <= 12.2) { ceilK = 25.2; ceilPsi = 40 + expFactor; }
+        else if (p.ceilingM <= 13.7) { ceilK = 25.2; ceilPsi = 50 + expFactor; }
+        else if (p.ceilingM <= 14.6) { ceilK = 25.2; ceilPsi = Math.max(45, 60 + irasRelief); }
+        else { ceilK = 25.2; ceilPsi = 50; }
+        if (p.standard === 'FM_8_9' && Number(p.commodity) <= 3 && p.ceilingM <= 12.2) {
+            ceilHeads = 9;
+        } else {
+            ceilHeads = 12;
+        }
+        ceilSpec = `K-${ceilK.toFixed(1)} ESFR`;
+    } else if (activeStrategy === 'cmsa_only') {
+        ceilK = p.ceilingM <= 9.1 ? 11.2 : (p.ceilingM <= 10.7 ? 16.8 : 19.6);
+        ceilPsi = p.ceilingM <= 9.1 ? 25 : 35;
+        ceilHeads = 15;
+        ceilSpec = `K-${ceilK.toFixed(1)} CMSA`;
+    } else {
+        ceilK = p.ceilingM >= 10.7 ? 16.8 : 11.2;
+        ceilCmdaDens = Math.max(0.30, comm.cmdaDens - 0.10);
+        ceilCmdaAreaFt2 = comm.cmdaArea * (p.systemType === 'dry_preaction' ? 1.30 : 1.0);
+        const areaPerHeadFt2 = 100;
+        ceilHeads = Math.ceil(ceilCmdaAreaFt2 / areaPerHeadFt2);
+        const qCeilHead = ceilCmdaDens * areaPerHeadFt2;
+        ceilPsi = Math.max(15, Math.ceil(Math.pow(qCeilHead / ceilK, 2)));
+        ceilSpec = `K-${ceilK.toFixed(1)} CMDA (${ceilCmdaDens.toFixed(2)}/${ceilCmdaAreaFt2})`;
+    }
+
+    const qCeilHeadGpm = ceilK * Math.sqrt(ceilPsi);
+    const qCeilBaseGpm = ceilHeads * qCeilHeadGpm;
+
+    // 4. In-Rack Sprinkler (IRAS) Solver
+    let irasLevels = 0;
+    let irasElevationsM = [];
+    let irasHeadsActive = 0;
+    let irasGpmHead = 0;
+    let irasEndPsi = 0;
+    let irasSpacingM = 2.4;
+    let irasFaceReq = false;
+    let irasBarrierReq = false;
+
+    if (isIrasActive && p.rackType !== 'solid_pile') {
+        if (p.irasLevelsOverride > 0) {
+            irasLevels = p.irasLevelsOverride;
+        } else if (p.shelfType === 'solid' || p.commodity === '6') {
+            irasLevels = Math.max(1, tierCount - 1);
+        } else if (activeStrategy === 'esfr_iras') {
+            irasLevels = p.ceilingM > 16.0 ? 2 : 1;
+        } else {
+            irasLevels = Math.max(1, Math.min(tierCount - 1, Math.floor(p.storageM / 4.2) || 1));
+        }
+        for (let lv = 1; lv <= irasLevels; lv++) {
+            irasElevationsM.push(Number(((p.storageM * lv) / (irasLevels + 0.5)).toFixed(1)));
+        }
+        irasSpacingM = (p.commodity === '6' || p.standard === 'FM_8_9') ? 1.5 : 2.4;
+        irasFaceReq = p.rackType === 'multi' || p.shelfType === 'solid' || Number(p.commodity) >= 5;
+        irasBarrierReq = p.irasBarrier === 'yes' || (p.irasBarrier === 'auto' && (p.shelfType === 'solid' || Number(p.commodity) >= 5 || p.ceilingM > 13.7 || p.standard === 'FM_8_9'));
+
+        irasHeadsActive = irasLevels === 1 ? comm.irasHeads1Lvl : comm.irasHeadsMulti;
+        if (p.standard === 'FM_8_9') irasHeadsActive = Math.min(irasHeadsActive, irasBarrierReq ? 6 : 8);
+        const minPsiIras = activeStrategy === 'esfr_iras' ? 30 : 15;
+        irasGpmHead = Math.max(comm.irasGpmHead * (p.standard === 'FM_8_9' ? 1.1 : 1.0), p.irasK * Math.sqrt(minPsiIras));
+        irasEndPsi = Math.max(minPsiIras, Math.pow(irasGpmHead / p.irasK, 2));
+    }
+
+    const qIrasBaseGpm = irasHeadsActive * irasGpmHead;
+
+    // Warehouse Total Physical Head Inventory
+    const whAreaM2 = p.lengthM * p.widthM;
+    const ceilTotalHeads = Math.ceil(whAreaM2 / 9.3);
+    const pitchCount = Math.max(1, Math.floor((p.widthM * 0.8) / (p.rackDepthM + p.aisleWidthM)));
+    const headsAlongRack = Math.max(2, Math.floor(p.lengthM / irasSpacingM));
+    const irasTotalHeads = isIrasActive && p.rackType !== 'solid_pile'
+        ? Math.round(pitchCount * headsAlongRack * irasLevels * (irasFaceReq ? 1.5 : 1.0))
+        : 0;
+
+    // 5. Combined Hydraulics, Pressure Balancing, NFPA 20 Pump & Storage Tank
+    const ceilElevPsi = p.ceilingM * 3.28084 * 0.433;
+    const irasMaxElevM = irasElevationsM.length ? irasElevationsM[irasElevationsM.length - 1] : 0;
+    const irasElevPsi = irasMaxElevM * 3.28084 * 0.433;
+
+    const effC = p.systemType === 'dry_preaction' ? 100 : p.cFactor;
+    const qCeilImbGpm = qCeilBaseGpm * (1 + p.hydImbalancePct / 100);
+    const ceilPipeSeg = calcHazenWilliamsSegment(qCeilImbGpm, p.mainDn, p.mainLenM + p.ceilingM, 20, effC);
+    const pCeilBasePsi = ceilPsi + ceilPipeSeg.lossPsi + ceilElevPsi + 18;
+
+    const irasPipeSeg = qIrasBaseGpm > 0
+        ? calcHazenWilliamsSegment(qIrasBaseGpm, Math.min(100, p.mainDn), p.mainLenM + irasMaxElevM, 25, effC)
+        : { lossPsi: 0, velMs: 0 };
+    const pIrasBasePsi = qIrasBaseGpm > 0 ? (irasEndPsi + irasPipeSeg.lossPsi + irasElevPsi + 10) : 0;
+
+    const pReqPsi = Math.max(pCeilBasePsi, pIrasBasePsi);
+    const pReqBar = pReqPsi * 0.0689476;
+
+    const qIrasBalancedGpm = qIrasBaseGpm > 0
+        ? qIrasBaseGpm * Math.sqrt(Math.max(1, pReqPsi / Math.max(15, pIrasBasePsi)))
+        : 0;
+    const qSprCombinedGpm = qCeilImbGpm + qIrasBalancedGpm;
+
+    const nfpaHoseGpm = isIrasActive ? 500 : 250;
+    const fmHoseGpm = 250;
+    const activeHoseGpm = p.standard === 'FM_8_9' ? fmHoseGpm : nfpaHoseGpm;
+
+    const nfpaDurMin = isIrasActive ? (Number(p.commodity) >= 5 ? 120 : 90) : 60;
+    const eitDurMin = Math.max(nfpaDurMin, isIrasActive ? 120 : 90);
+    const fmDurMin = 60;
+    const activeDurMin = p.durationOverrideMin > 0
+        ? p.durationOverrideMin
+        : (p.standard === 'FM_8_9' ? fmDurMin : (p.standard === 'CONSERVATIVE' || p.standard === 'EIT_NFPA' ? eitDurMin : nfpaDurMin));
+    const activeDurHr = activeDurMin / 60;
+
+    const qTotalGpm = qSprCombinedGpm + activeHoseGpm;
+    const qTotalLpm = qTotalGpm * 3.78541;
+
+    const pumpList = (typeof nfpa20PumpRatingsGPM !== 'undefined' && Array.isArray(nfpa20PumpRatingsGPM))
+        ? nfpa20PumpRatingsGPM
+        : [250, 300, 400, 450, 500, 750, 1000, 1250, 1500, 2000, 2500, 3000, 3500, 4000, 5000];
+    const ratedPumpGpm = pumpList.find(r => r >= qTotalGpm && r >= 500) || pumpList[pumpList.length - 1];
+    const ratedPumpPsi = Math.max(65, Math.ceil(pReqPsi / 5) * 5);
+    const ratedPumpBar = ratedPumpPsi * 0.0689476;
+    const ratedPumpM = ratedPumpPsi * 0.70307;
+    const churnPsi = ratedPumpPsi * 1.20;
+    const maxChurnLimitPsi = ratedPumpPsi * 1.40;
+    const peak150Gpm = ratedPumpGpm * 1.50;
+    const peak150Psi = ratedPumpPsi * 0.68;
+
+    const flowLps = (ratedPumpGpm * 3.78541) / 60;
+    const shaftKw150 = ((flowLps * ratedPumpM * 9.81) / 1000) / (p.pumpEffPct / 100) * 1.18;
+    const motorCatalog = (typeof motorStepCatalog !== 'undefined' && Array.isArray(motorStepCatalog))
+        ? motorStepCatalog
+        : [{ kw: 37, hp: 50 }, { kw: 45, hp: 60 }, { kw: 55, hp: 75 }, { kw: 75, hp: 100 }, { kw: 90, hp: 125 }, { kw: 110, hp: 150 }, { kw: 132, hp: 175 }, { kw: 160, hp: 215 }, { kw: 200, hp: 270 }, { kw: 250, hp: 335 }, { kw: 315, hp: 425 }];
+    const driverRec = motorCatalog.find(m => m.kw >= shaftKw150) || motorCatalog[motorCatalog.length - 1];
+
+    const galToM3 = 0.00378541178;
+    const volNetM3 = qTotalGpm * activeDurMin * galToM3;
+    const volGrossM3 = volNetM3 * (1 + p.tankMarginPct / 100);
+    const eitTankM3 = (qSprCombinedGpm + nfpaHoseGpm) * eitDurMin * galToM3 * (1 + p.tankMarginPct / 100);
+    const nfpaTankM3 = (qSprCombinedGpm + nfpaHoseGpm) * nfpaDurMin * galToM3 * (1 + p.tankMarginPct / 100);
+    const fmTankM3 = (qSprCombinedGpm * (ceilHeads > 9 ? 0.85 : 1.0) + fmHoseGpm) * fmDurMin * galToM3 * (1 + p.tankMarginPct / 100);
+
+    const fpArea = Math.max(8, volGrossM3 / p.tankDepthM);
+    const tankW = Math.ceil(Math.sqrt(fpArea / 1.5) * 2) / 2;
+    const tankL = Math.ceil((fpArea / tankW) * 2) / 2;
+
+    const conflicts = [
+        {
+            key: 'heads',
+            topic: 'Ceiling Sprinkler Design',
+            eitVal: `${ceilSpec} (${ceilHeads} heads @ ${ceilPsi} psi)`,
+            nfpaVal: `${ceilSpec} (12 ESFR / NFPA 13 Ch. 23)`,
+            fmVal: `FM DS 8-9: ${Number(p.commodity) <= 3 && p.ceilingM <= 12.2 ? '9 ESFR QR heads' : '12 QR heads'} (max 15.2 m ceil)`,
+            isConflict: Number(p.commodity) <= 3 && p.ceilingM <= 12.2,
+            note: 'FM DS 8-9 permits 9-head ceiling design for Class 1–4 / cartoned unexpanded plastics ≤12.2 m vs. 12 heads in NFPA 13.'
+        },
+        {
+            key: 'iras',
+            topic: 'In-Rack Sprinklers & Barriers',
+            eitVal: isIrasActive ? `${irasLevels} Lvls • ${irasHeadsActive} active K-${p.irasK} @ ${irasEndPsi.toFixed(0)} psi` : 'Ceiling-Only (0 IRAS)',
+            nfpaVal: isIrasActive ? `Max ${irasSpacingM} m spacing • ${irasBarrierReq ? 'Barrier Req.' : 'Open Tiers'}` : 'ESFR Allowed (Open Rack Wet)',
+            fmVal: isIrasActive ? `FM DS 8-9: 1.5 m spacing • ${irasBarrierReq ? 'Mandatory Sheet/Wood Barrier' : '6–8 heads'}` : 'FM prefers 1.5–2.4 m IRAS above 13.7 m',
+            isConflict: isIrasActive,
+            note: 'FM DS 8-9 often enforces tighter horizontal IRAS spacing (1.5 m) and barriers than baseline NFPA 13.'
+        },
+        {
+            key: 'dur',
+            topic: 'Hose Stream & Storage Time',
+            eitVal: `${nfpaHoseGpm} GPM hose • ${eitDurMin} min (${(eitDurMin / 60).toFixed(2)} hr)`,
+            nfpaVal: `${nfpaHoseGpm} GPM hose • ${nfpaDurMin} min (${(nfpaDurMin / 60).toFixed(2)} hr)`,
+            fmVal: `${fmHoseGpm} GPM hose • ${fmDurMin} min (${(fmDurMin / 60).toFixed(2)} hr)`,
+            isConflict: eitDurMin !== fmDurMin || nfpaDurMin !== fmDurMin,
+            note: 'EIT / Thai insurer practice often holds 90 min for ESFR & 120 min for CMDA+IRAS vs. 60 min FM DS 8-9.'
+        },
+        {
+            key: 'tank',
+            topic: 'Gross Fire Water Tank',
+            eitVal: `${eitTankM3.toFixed(1)} m³`,
+            nfpaVal: `${nfpaTankM3.toFixed(1)} m³`,
+            fmVal: `${fmTankM3.toFixed(1)} m³`,
+            isConflict: Math.abs(eitTankM3 - fmTankM3) > 5,
+            note: 'Higher storage duration & hose stream allowance increase tank capacity significantly.'
+        }
+    ];
+
+    return {
+        project: p,
+        commodity: comm,
+        clearanceM,
+        tierCount,
+        esfrBlockers,
+        recommendedStrategy,
+        recommendationReason,
+        activeStrategy,
+        isIrasActive,
+        overrideConflictWarn,
+        ceiling: { spec: ceilSpec, k: ceilK, psi: ceilPsi, bar: ceilPsi * 0.0689476, designHeads: ceilHeads, totalHeads: ceilTotalHeads, qHeadGpm: qCeilHeadGpm, qBaseGpm: qCeilBaseGpm, qImbGpm: qCeilImbGpm },
+        inRack: { active: isIrasActive, levels: irasLevels, elevationsM: irasElevationsM, designHeads: irasHeadsActive, totalHeads: irasTotalHeads, k: p.irasK, endPsi: irasEndPsi, qHeadGpm: irasGpmHead, qBaseGpm: qIrasBaseGpm, qBalancedGpm: qIrasBalancedGpm, spacingM: irasSpacingM, faceReq: irasFaceReq, barrierReq: irasBarrierReq },
+        hydraulics: { pCeilBasePsi, pIrasBasePsi, requiredPressurePsi: pReqPsi, requiredPressureBar: pReqBar, elevPsi: ceilElevPsi, ceilPipeLossPsi: ceilPipeSeg.lossPsi, irasPipeLossPsi: irasPipeSeg.lossPsi },
+        supply: { qSprCombinedGpm, activeHoseGpm, activeDurMin, activeDurHr, qTotalDemandGpm: qTotalGpm, qTotalLpm },
+        pump: { ratedPumpGpm, ratedPumpPsi, ratedPumpBar, ratedPumpM, churnPsi, churnBar: churnPsi * 0.0689476, maxChurnLimitPsi, peak150Gpm, peak150Psi, driverKw: driverRec.kw, driverHp: driverRec.hp, jockeyGpm: Math.max(10, Math.round(ratedPumpGpm * 0.01)), jockeyPsi: ratedPumpPsi + 10 },
+        tank: { volNetM3, volGrossM3, volGrossLiters: Math.round(volGrossM3 * 1000), volGrossGal: volGrossM3 / galToM3, eitTankM3, nfpaTankM3, fmTankM3, tankL, tankW, tankH: p.tankDepthM + 0.4 },
+        conflicts
+    };
+}
+
+function renderWarehouseRackSvg(resInput) {
+    const res = resInput || solveWarehouseSprinkler();
+    const esc = window.escapeHtml || (s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+    const p = res.project;
+
+    const W = 660, H = 350;
+    const groundY = 305;
+    const roofTopY = 52;
+    const availH = groundY - roofTopY;
+    const scaleY = availH / Math.max(p.ceilingM + 0.5, 6);
+
+    const ceilY = groundY - p.ceilingM * scaleY;
+    const storTopY = groundY - p.storageM * scaleY;
+
+    const cx = W / 2;
+    const aisleW = p.rackType === 'solid_pile' ? 40 : Math.max(58, Math.min(110, p.aisleWidthM * 26));
+    const rackW = p.rackType === 'solid_pile' ? 180 : 140;
+    const leftRackX = cx - aisleW / 2 - rackW;
+    const rightRackX = cx + aisleW / 2;
+
+    let tiersSvg = '';
+    const tiers = res.tierCount;
+    const rackH = groundY - storTopY;
+    const tierStepPx = rackH / tiers;
+
+    [leftRackX, rightRackX].forEach(rx => {
+        tiersSvg += `<rect x="${rx}" y="${storTopY.toFixed(1)}" width="${rackW}" height="${rackH.toFixed(1)}" fill="#cbd5e1" fill-opacity="0.18" stroke="#475569" stroke-width="2" />`;
+        for (let t = 1; t < tiers; t++) {
+            const ty = groundY - t * tierStepPx;
+            tiersSvg += `<line x1="${rx}" y1="${ty.toFixed(1)}" x2="${rx + rackW}" y2="${ty.toFixed(1)}" stroke="${p.shelfType === 'solid' ? '#0f172a' : '#64748b'}" stroke-width="${p.shelfType === 'solid' ? '3.5' : '1.4'}" />`;
+        }
+        if (p.rackType !== 'solid_pile') {
+            tiersSvg += `<rect x="${(rx + rackW / 2 - 7).toFixed(1)}" y="${storTopY.toFixed(1)}" width="14" height="${rackH.toFixed(1)}" fill="#e2e8f0" fill-opacity="0.65" stroke="#94a3b8" stroke-width="0.8" stroke-dasharray="3 2" />`;
+        }
+    });
+
+    let irasSvg = '';
+    if (res.inRack.active && res.inRack.elevationsM.length > 0) {
+        res.inRack.elevationsM.forEach((elev, idx) => {
+            const iy = groundY - elev * scaleY;
+            [leftRackX, rightRackX].forEach((rx, rIdx) => {
+                if (res.inRack.barrierReq) {
+                    irasSvg += `<line x1="${rx - 2}" y1="${(iy - 7).toFixed(1)}" x2="${rx + rackW + 2}" y2="${(iy - 7).toFixed(1)}" stroke="#dc2626" stroke-width="2.5" stroke-dasharray="6 3" />`;
+                }
+                const fx = rx + rackW / 2;
+                irasSvg += `<polygon points="${fx - 5},${iy - 2} ${fx + 5},${iy - 2} ${fx},${iy - 7}" fill="#0f172a" />`;
+                irasSvg += `<circle cx="${fx}" cy="${iy + 2}" r="4.2" fill="#f97316" stroke="#ffffff" stroke-width="1.2" />`;
+                if (rIdx === 0) {
+                    irasSvg += `<text x="${rx - 8}" y="${iy + 3}" text-anchor="end" font-size="9.5" font-weight="700" fill="#ea580c">IRAS L${idx + 1} (${elev.toFixed(1)}m)</text>`;
+                }
+                if (res.inRack.faceReq) {
+                    const faceX = rIdx === 0 ? rx + rackW + 3 : rx - 3;
+                    irasSvg += `<circle cx="${faceX}" cy="${iy + 2}" r="3.4" fill="#f59e0b" stroke="#ffffff" stroke-width="1" />`;
+                }
+            });
+        });
+    }
+
+    let ceilHeadsSvg = '';
+    [cx - 190, cx - 95, cx, cx + 95, cx + 190].forEach(hx => {
+        ceilHeadsSvg += `<circle cx="${hx}" cy="${(ceilY + 8).toFixed(1)}" r="4.5" fill="#dc2626" stroke="#ffffff" stroke-width="1.3" />`;
+        ceilHeadsSvg += `<path d="M ${hx} ${(ceilY + 12).toFixed(1)} L ${hx - 14} ${(ceilY + 32).toFixed(1)} L ${hx + 14} ${(ceilY + 32).toFixed(1)} Z" fill="#ef4444" fill-opacity="0.16" />`;
+    });
+
+    const badgeColor = res.overrideConflictWarn ? '#ef4444' : (res.inRack.active ? '#f97316' : '#10b981');
+    const badgeLabel = res.overrideConflictWarn ? 'CHECK BLOCKER' : (res.inRack.active ? 'CEILING + IRAS' : 'ESFR PASS');
+
+    return `
+        <svg viewBox="0 0 ${W} ${H}" class="w-full h-auto block select-none rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700" role="img" aria-label="Rack Elevation for ${esc(p.projectTitle)}">
+            <text x="14" y="20" font-size="11.5" font-weight="800" fill="currentColor" class="text-slate-800 dark:text-slate-100">${esc(p.projectTitle)} &bull; ${esc(res.ceiling.spec)}${res.inRack.active ? ` + ${res.inRack.levels}L In-Rack` : ''}</text>
+            <rect x="${W - 118}" y="7" width="104" height="20" rx="10" fill="${badgeColor}" fill-opacity="0.15" stroke="${badgeColor}" stroke-width="1" />
+            <text x="${W - 66}" y="20.5" text-anchor="middle" font-size="9.5" font-weight="800" fill="${badgeColor}">${esc(badgeLabel)}</text>
+
+            <line x1="60" y1="${ceilY.toFixed(1)}" x2="${W - 40}" y2="${ceilY.toFixed(1)}" stroke="#334155" stroke-width="3" />
+            <line x1="50" y1="${groundY}" x2="${W - 40}" y2="${groundY}" stroke="#475569" stroke-width="2.5" />
+
+            ${ceilHeadsSvg}
+            ${tiersSvg}
+            ${irasSvg}
+
+            <line x1="${W - 52}" y1="${ceilY.toFixed(1)}" x2="${W - 52}" y2="${groundY}" stroke="#64748b" stroke-width="1.2" />
+            <text x="${W - 46}" y="${((ceilY + groundY) / 2).toFixed(1)}" font-size="10" font-weight="700" fill="#475569">Ceil ${p.ceilingM.toFixed(1)}m</text>
+            <line x1="${rightRackX + rackW + 14}" y1="${storTopY.toFixed(1)}" x2="${rightRackX + rackW + 14}" y2="${groundY}" stroke="#0284c7" stroke-width="1.2" />
+            <text x="${rightRackX + rackW + 18}" y="${((storTopY + groundY) / 2).toFixed(1)}" font-size="10" font-weight="700" fill="#0284c7">Stor ${p.storageM.toFixed(1)}m</text>
+
+            <text x="${cx}" y="${groundY - 12}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#64748b">Aisle ${p.aisleWidthM.toFixed(1)} m</text>
+            <text x="14" y="${H - 10}" font-size="9.5" fill="#64748b">Clearance: ${res.clearanceM.toFixed(2)} m &bull; Flue: ${p.flueMm} mm &bull; Pump: ${res.pump.ratedPumpGpm} GPM @ ${res.pump.ratedPumpPsi} psi &bull; Tank: ${res.tank.volGrossM3.toFixed(0)} m&sup3; (${res.supply.activeDurHr.toFixed(2)} hr)</text>
+        </svg>
+    `;
+}
+
+function setWarehouseStep(step) {
+    window.warehouseProject.activeStep = Math.max(1, Math.min(5, Number(step) || 1));
+    saveWarehouseProject();
+    renderWarehouseDesigner();
+    const page = document.getElementById('warehouseSprinklerPage');
+    if (page && !page.classList.contains('hidden') && window.warehouseProject.activeStep === 4) {
+        requestAnimationFrame(() => {
+            if (typeof drawFirePumpCurve === 'function' && window._lastWarehouseSolution) {
+                drawFirePumpCurve('warehousePumpChart', window._lastWarehouseSolution);
+            }
+        });
     }
 }
+
+function applyWarehousePreset(presetId) {
+    const preset = WH_PRESETS[presetId];
+    if (!preset) return;
+    const prevStep = window.warehouseProject ? window.warehouseProject.activeStep : 1;
+    const prevStd = window.warehouseProject ? window.warehouseProject.standard : 'EIT_NFPA';
+    const next = createDefaultWarehouseProject(presetId);
+    next.activeStep = prevStep;
+    next.standard = prevStd;
+    window.warehouseProject = next;
+    saveWarehouseProject();
+    renderWarehouseDesigner();
+    if (window.MagicSecurity) window.MagicSecurity.showToast(`Loaded ${preset.label}`, 'success');
+}
+
+function setWarehouseStandard(std) {
+    window.warehouseProject.standard = ['EIT_NFPA', 'NFPA_13', 'FM_8_9', 'CONSERVATIVE'].includes(std) ? std : 'EIT_NFPA';
+    window.warehouseProject.durationOverrideMin = 0;
+    saveWarehouseProject();
+    renderWarehouseDesigner();
+}
+
+function setWarehouseStrategy(strat) {
+    window.warehouseProject.strategy = ['auto', 'esfr_only', 'esfr_iras', 'cmda_iras', 'cmsa_only'].includes(strat) ? strat : 'auto';
+    saveWarehouseProject();
+    renderWarehouseDesigner();
+}
+
+function updateWarehouseField(field, value) {
+    const p = window.warehouseProject;
+    if (!p) return;
+    const numFields = ['lengthM', 'widthM', 'ceilingM', 'storageM', 'roofSlopePct', 'rackDepthM', 'aisleWidthM', 'tierHeightM', 'flueMm', 'irasK', 'irasLevelsOverride', 'cFactor', 'mainDn', 'mainLenM', 'hydImbalancePct', 'tankMarginPct', 'pumpEffPct', 'tankDepthM', 'durationOverrideMin'];
+    if (numFields.includes(field)) p[field] = parseFloat(value);
+    else p[field] = value;
+    window.warehouseProject = normalizeWarehouseProject(p);
+    saveWarehouseProject();
+    renderWarehouseDesigner();
+}
+
+function renderWarehouseDesigner() {
+    const page = document.getElementById('warehouseSprinklerPage');
+    const esc = window.escapeHtml || (s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+    const res = solveWarehouseSprinkler();
+    window._lastWarehouseSolution = res;
+    const p = res.project;
+
+    const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.innerText = v; };
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el && document.activeElement !== el) el.value = v; };
+
+    setTxt('esfr_res_head', res.ceiling.spec);
+    setTxt('esfr_res_pressure', `${res.ceiling.psi} psi (${res.ceiling.bar.toFixed(1)} bar) @ ${res.ceiling.designHeads} heads`);
+    if (document.activeElement !== document.getElementById('esfr_ceiling')) setVal('esfr_ceiling', p.ceilingM);
+    if (document.activeElement !== document.getElementById('esfr_storage')) setVal('esfr_storage', p.storageM);
+    setVal('esfr_class', p.commodity);
+
+    if (page && document.getElementById('wh_step_1')) {
+        for (let s = 1; s <= 5; s++) {
+            const btn = document.getElementById(`wh_step_btn_${s}`);
+            const panel = document.getElementById(`wh_step_${s}`);
+            const active = p.activeStep === s;
+            if (panel) panel.classList.toggle('hidden', !active);
+            if (btn) {
+                btn.className = active
+                    ? 'flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold bg-orange-600 text-white shadow-xs transition cursor-pointer whitespace-nowrap'
+                    : 'flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-700/70 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer whitespace-nowrap';
+            }
+        }
+
+        setTxt('wh_kpi_iras', res.inRack.active ? `${res.inRack.levels} Lvl (K-${res.inRack.k})` : 'Ceiling-Only');
+        setTxt('wh_kpi_iras_sub', res.inRack.active ? `${res.inRack.designHeads} active / ~${res.inRack.totalHeads} rack hds` : 'No In-Rack Required');
+        setTxt('wh_kpi_demand', `${Math.round(res.supply.qTotalDemandGpm)} GPM`);
+        setTxt('wh_kpi_demand_sub', `${Math.round(res.supply.qTotalLpm).toLocaleString()} LPM (Ceil+IRAS+Hose)`);
+        setTxt('wh_kpi_pump', `${res.pump.ratedPumpGpm} GPM`);
+        setTxt('wh_kpi_pump_sub', `@ ${res.pump.ratedPumpPsi} psi (${res.pump.ratedPumpBar.toFixed(1)} bar) • ${res.pump.driverKw} kW`);
+        setTxt('wh_kpi_tank', `${res.tank.volGrossM3.toFixed(1)} m³`);
+        setTxt('wh_kpi_tank_sub', `${res.supply.activeDurHr.toFixed(2)} hr (${res.supply.activeDurMin} min)`);
+
+        document.querySelectorAll('.wh-preset-card').forEach(btn => {
+            const isSel = btn.dataset.preset === p.presetId;
+            btn.classList.toggle('border-orange-500', isSel);
+            btn.classList.toggle('bg-orange-500/5', isSel);
+        });
+        document.querySelectorAll('.wh-std-btn').forEach(btn => {
+            const active = btn.dataset.std === p.standard;
+            btn.className = `wh-std-btn px-3 py-2 rounded-lg text-xs font-bold border transition cursor-pointer ${active ? 'bg-orange-600 text-white border-orange-600' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-600'}`;
+        });
+        setVal('wh_title', p.projectTitle);
+        setVal('wh_len', p.lengthM);
+        setVal('wh_wid', p.widthM);
+        setVal('wh_slope', p.roofSlopePct);
+        setVal('wh_rack_type', p.rackType);
+        setVal('wh_rack_depth', p.rackDepthM);
+        setVal('wh_aisle', p.aisleWidthM);
+        setVal('wh_tier_h', p.tierHeightM);
+        setVal('wh_shelf', p.shelfType);
+        setVal('wh_flue', p.flueMm);
+        setVal('wh_sys_type', p.systemType);
+
+        document.querySelectorAll('.wh-strat-btn').forEach(btn => {
+            const active = btn.dataset.strat === p.strategy;
+            btn.className = `wh-strat-btn text-left p-2.5 rounded-xl border transition cursor-pointer ${active ? 'border-orange-500 bg-orange-500/10 ring-1 ring-orange-500' : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50'}`;
+        });
+        const recBox = document.getElementById('wh_recommendation_banner');
+        if (recBox) {
+            recBox.className = res.overrideConflictWarn
+                ? 'p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/40 text-xs text-rose-700 dark:text-rose-300'
+                : 'p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-800 dark:text-emerald-200';
+            recBox.innerHTML = res.overrideConflictWarn
+                ? `<strong>Warning — Manual Strategy Violates Code Rules:</strong> ${esc(res.esfrBlockers.join(' '))}`
+                : `<strong>Recommended Strategy (${esc(res.recommendedStrategy.toUpperCase())}):</strong> ${esc(res.recommendationReason)}`;
+        }
+        setVal('wh_iras_k', String(p.irasK));
+        setVal('wh_iras_lvls', String(p.irasLevelsOverride));
+        setVal('wh_iras_barrier', p.irasBarrier);
+
+        const svgWrap = document.getElementById('wh_rack_svg_wrap');
+        if (svgWrap) svgWrap.innerHTML = renderWarehouseRackSvg(res);
+        setTxt('wh_iras_summary_out', res.inRack.active
+            ? `${res.inRack.levels} Level(s) @ [${res.inRack.elevationsM.join(', ')}] m • K-${res.inRack.k} (${res.inRack.endPsi.toFixed(0)} psi) • Spacing ≤ ${res.inRack.spacingM} m • ${res.inRack.barrierReq ? 'Horizontal Barrier Req.' : 'Open Tiers'}`
+            : 'Ceiling-Only Protection Active (0 In-Rack Heads)');
+
+        setVal('wh_main_dn', String(p.mainDn));
+        setVal('wh_main_len', p.mainLenM);
+        setVal('wh_c_factor', String(p.cFactor));
+        setVal('wh_hyd_imb', p.hydImbalancePct);
+        setTxt('wh_hyd_ceil_flow', `${res.ceiling.qBaseGpm.toFixed(0)} GPM base -> ${res.ceiling.qImbGpm.toFixed(0)} GPM (${p.ceilingM} m elev + ${res.hydraulics.ceilPipeLossPsi.toFixed(1)} psi pipe -> ${res.hydraulics.pCeilBasePsi.toFixed(1)} psi base)`);
+        setTxt('wh_hyd_iras_flow', res.inRack.active
+            ? `${res.inRack.qBaseGpm.toFixed(0)} GPM req -> ${res.inRack.qBalancedGpm.toFixed(0)} GPM balanced at riser (${res.hydraulics.pIrasBasePsi.toFixed(1)} -> ${res.hydraulics.requiredPressurePsi.toFixed(1)} psi)`
+            : '0 GPM (In-Rack inactive)');
+        setTxt('wh_hyd_tot_out', `${Math.round(res.supply.qTotalDemandGpm)} GPM (${Math.round(res.supply.qTotalLpm).toLocaleString()} LPM) @ ${res.hydraulics.requiredPressurePsi.toFixed(1)} psi (${res.hydraulics.requiredPressureBar.toFixed(2)} bar)`);
+
+        setVal('wh_dur_min', p.durationOverrideMin || res.supply.activeDurMin);
+        setVal('wh_tank_margin', p.tankMarginPct);
+        setVal('wh_pump_eff', p.pumpEffPct);
+        setVal('wh_tank_depth', p.tankDepthM);
+        setTxt('wh_pump_out', `${res.pump.ratedPumpGpm} GPM @ ${res.pump.ratedPumpPsi} psi (${res.pump.ratedPumpBar.toFixed(2)} bar) • ${res.pump.driverKw} kW (${res.pump.driverHp} HP) Electric + Diesel Standby`);
+        setTxt('wh_tank_out', `${res.tank.volGrossM3.toFixed(1)} m³ (${res.tank.volGrossLiters.toLocaleString()} L) • Storage Time: ${res.supply.activeDurHr.toFixed(2)} hr (${res.supply.activeDurMin} min) • Est. ${res.tank.tankL}×${res.tank.tankW}×${res.tank.tankH} m`);
+
+        const conflictBox = document.getElementById('wh_conflict_box');
+        if (conflictBox) {
+            conflictBox.innerHTML = `
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div>
+                        <div class="text-xs font-extrabold uppercase tracking-wider text-amber-600 dark:text-amber-400">EIT 3002-51 vs. NFPA 13 (Ch. 20–25) vs. FM Global DS 8-9 Comparison</div>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400">Compare ceiling head counts, in-rack spacing/barriers, hose stream &amp; tank duration side-by-side.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5 text-[11px]">
+                        <button type="button" onclick="setWarehouseStandard('EIT_NFPA')" class="px-2.5 py-1 rounded-lg font-bold border ${p.standard === 'EIT_NFPA' ? 'bg-orange-600 text-white border-orange-600' : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-600'} cursor-pointer">Apply EIT+NFPA</button>
+                        <button type="button" onclick="setWarehouseStandard('NFPA_13')" class="px-2.5 py-1 rounded-lg font-bold border ${p.standard === 'NFPA_13' ? 'bg-orange-600 text-white border-orange-600' : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-600'} cursor-pointer">Apply NFPA 13</button>
+                        <button type="button" onclick="setWarehouseStandard('FM_8_9')" class="px-2.5 py-1 rounded-lg font-bold border ${p.standard === 'FM_8_9' ? 'bg-orange-600 text-white border-orange-600' : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-600'} cursor-pointer">Apply FM DS 8-9</button>
+                        <button type="button" onclick="setWarehouseStandard('CONSERVATIVE')" class="px-2.5 py-1 rounded-lg font-bold border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 cursor-pointer">Conservative Max</button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-xs border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-200 dark:border-slate-700 text-[10px] uppercase text-slate-500">
+                                <th class="py-1.5 pr-2 text-left">Parameter</th>
+                                <th class="py-1.5 px-2 text-left">EIT 3002-51</th>
+                                <th class="py-1.5 px-2 text-left">NFPA 13 (Ch.20–25)</th>
+                                <th class="py-1.5 px-2 text-left">FM Global DS 8-9</th>
+                                <th class="py-1.5 pl-2 text-left">Status &amp; Note</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${res.conflicts.map(c => `
+                                <tr class="border-b border-slate-100 dark:border-slate-700/60">
+                                    <td class="py-2 pr-2 font-bold whitespace-nowrap">${esc(c.topic)}</td>
+                                    <td class="py-2 px-2 font-mono text-[11px]">${esc(c.eitVal)}</td>
+                                    <td class="py-2 px-2 font-mono text-[11px]">${esc(c.nfpaVal)}</td>
+                                    <td class="py-2 px-2 font-mono text-[11px]">${esc(c.fmVal)}</td>
+                                    <td class="py-2 pl-2">
+                                        <span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold mr-1 ${c.isConflict ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'}">${c.isConflict ? 'DIFFERENCE' : 'MATCH'}</span>
+                                        <span class="text-[11px] text-slate-500 dark:text-slate-400">${esc(c.note)}</span>
+                                    </td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        setTxt('wh_rep_ceil', `${res.ceiling.spec}: ${res.ceiling.designHeads} active heads @ ${res.ceiling.psi} psi (${res.ceiling.qImbGpm.toFixed(0)} GPM w/ imb.) • Est. ${res.ceiling.totalHeads} ceiling heads in warehouse`);
+        setTxt('wh_rep_iras', res.inRack.active ? `${res.inRack.levels} Lvl @ [${res.inRack.elevationsM.join(', ')}] m • ${res.inRack.designHeads} active K-${res.inRack.k} (${res.inRack.qBalancedGpm.toFixed(0)} GPM balanced) • Est. ${res.inRack.totalHeads} rack heads` : 'None (Ceiling-only ESFR/CMSA)');
+        setTxt('wh_rep_pump_tank', `Pump: ${res.pump.ratedPumpGpm} GPM @ ${res.pump.ratedPumpPsi} psi (${res.pump.driverKw} kW) | Tank: ${res.tank.volGrossM3.toFixed(1)} m³ (${res.supply.activeDurHr.toFixed(2)} hr)`);
+
+        if (typeof drawFirePumpCurve === 'function') {
+            drawFirePumpCurve('warehousePumpChart', res);
+        }
+    }
+
+    if (window.MagicStore) {
+        window.MagicStore.publish({
+            esfrHeadSpec: res.ceiling.spec,
+            warehouseTotalGpm: Math.round(res.supply.qTotalDemandGpm),
+            warehousePumpGpm: res.pump.ratedPumpGpm,
+            warehouseTankM3: Number(res.tank.volGrossM3.toFixed(1)),
+            warehouseInRackHeads: res.inRack.totalHeads
+        }, 'warehouseSprinklerPage');
+    }
+}
+
+function calcESFR(fromLegacy = false) {
+    if (fromLegacy && window.warehouseProject) {
+        const cEl = document.getElementById('esfr_ceiling');
+        const sEl = document.getElementById('esfr_storage');
+        const kEl = document.getElementById('esfr_class');
+        if (cEl) window.warehouseProject.ceilingM = parseFloat(cEl.value) || 12;
+        if (sEl) window.warehouseProject.storageM = parseFloat(sEl.value) || 10.5;
+        if (kEl && WH_COMMODITIES[kEl.value]) window.warehouseProject.commodity = kEl.value;
+        window.warehouseProject = normalizeWarehouseProject(window.warehouseProject);
+        saveWarehouseProject();
+    }
+    renderWarehouseDesigner();
+}
+
+function syncWarehouseToFireWater(navigateAfter = false) {
+    const res = window._lastWarehouseSolution || solveWarehouseSprinkler();
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    set('fw_hazard', 'custom');
+    set('fw_density', '0.60');
+    set('fw_area', Math.round(res.supply.qSprCombinedGpm / (0.60 * (1 + res.project.hydImbalancePct / 100))));
+    set('fw_hyd_margin', res.project.hydImbalancePct);
+    set('fw_hose', res.supply.activeHoseGpm);
+    set('fw_standpipe', 0);
+    set('fw_duration', res.supply.activeDurMin);
+    set('fw_tank_margin', res.project.tankMarginPct);
+    if (typeof calcFireWater === 'function') calcFireWater();
+    if (window.MagicSecurity) {
+        window.MagicSecurity.showToast(`Synced Warehouse Demand (${Math.round(res.supply.qTotalDemandGpm)} GPM, ${res.tank.volGrossM3.toFixed(1)} m³) to Fire Water Tank`, 'success');
+    }
+    if (navigateAfter && typeof switchView === 'function') switchView('fireWaterPage');
+}
+
+function syncWarehouseToBuildingSprinkler() {
+    if (!window.sprinklerProject) return;
+    const res = window._lastWarehouseSolution || solveWarehouseSprinkler();
+    const p = res.project;
+    const existingIdx = window.sprinklerProject.rooms.findIndex(r => r.id === 'rm_wh_rack');
+    const whRoom = normalizeSprinklerRoom({
+        id: 'rm_wh_rack',
+        name: p.projectTitle || 'Warehouse Storage Racks',
+        floor: 'WH-1F',
+        lengthM: p.lengthM,
+        widthM: p.widthM,
+        ceilingM: p.ceilingM,
+        qty: 1,
+        hazard: Number(p.commodity) >= 5 ? 'EH2' : 'EH1',
+        kFactor: res.ceiling.k >= 11.2 ? 11.2 : 8.0,
+        response: 'SR',
+        tempC: 79,
+        orientation: 'Upright'
+    }, window.sprinklerProject.rooms.length);
+    if (existingIdx >= 0) window.sprinklerProject.rooms[existingIdx] = whRoom;
+    else window.sprinklerProject.rooms.push(whRoom);
+    window.sprinklerProject.selectedRoomId = whRoom.id;
+    saveSprinklerProject();
+    if (document.getElementById('spr_step_1')) renderSprinklerDesigner();
+    if (window.MagicSecurity) window.MagicSecurity.showToast(`Synced Warehouse Zone (${p.lengthM}×${p.widthM} m) to Building Sprinkler Designer`, 'success');
+}
+
+function pushWarehouseToEquipment() {
+    if (!window.MagicEquipment || typeof window.MagicEquipment.add !== 'function') return;
+    const res = window._lastWarehouseSolution || solveWarehouseSprinkler();
+    const flowLps = Number(((res.pump.ratedPumpGpm * 3.78541) / 60).toFixed(1));
+    const headKpa = Math.round(res.pump.ratedPumpBar * 100);
+    [
+        { tag: 'FP-WH-01', description: `Warehouse Electric Fire Pump (${res.project.projectTitle})`, discipline: 'fire', type: 'Fire Pump (Electric)', loadType: 'FirePump', demandFactor: 0, floor: 'Pump Room', zone: res.project.projectTitle, qty: 1, capacity: res.pump.ratedPumpGpm, capUnit: 'GPM', powerKw: res.pump.driverKw, voltage: 400, phase: 3, starter: 'SD', waterFlowLps: flowLps, headKpa, notes: `${res.ceiling.spec}${res.inRack.active ? ' + IRAS' : ''}` },
+        { tag: 'DFP-WH-01', description: `Warehouse Diesel Standby Fire Pump`, discipline: 'fire', type: 'Fire Pump (Diesel)', loadType: 'FirePump', demandFactor: 0, floor: 'Pump Room', zone: res.project.projectTitle, qty: 1, capacity: res.pump.ratedPumpGpm, capUnit: 'GPM', powerKw: 0, waterFlowLps: flowLps, headKpa, notes: `${res.pump.driverHp} HP Diesel Standby` },
+        { tag: 'FWT-WH-01', description: `Warehouse Fire Water Tank (${res.supply.activeDurHr.toFixed(2)} hr)`, discipline: 'fire', type: 'Fire Water Tank', loadType: 'Other', demandFactor: 0, floor: 'Tank Yard', zone: res.project.projectTitle, qty: 1, capacity: Number(res.tank.volGrossM3.toFixed(1)), capUnit: 'm³', notes: `${res.tank.tankL}×${res.tank.tankW}×${res.tank.tankH} m` }
+    ].forEach(it => window.MagicEquipment.add(it));
+    if (window.MagicSecurity) window.MagicSecurity.showToast('Pushed Warehouse Fire Pumps & Tank to Equipment Schedule', 'success');
+}
+
+function buildWarehouseExportSheetsData(resInput) {
+    const res = resInput || window._lastWarehouseSolution || solveWarehouseSprinkler();
+    const safe = window.sanitizeSpreadsheetCell || (v => v);
+    const p = res.project;
+    const summaryRows = [
+        ['M.A.G.I.C. WAREHOUSE & IN-RACK SPRINKLER DESIGN REPORT'],
+        ['Project Title', safe(p.projectTitle), 'Design Standard', safe(p.standard)],
+        ['Warehouse Footprint', `${p.lengthM} x ${p.widthM} m`, 'Ceiling / Storage Ht', `${p.ceilingM} m / ${p.storageM} m`],
+        ['Commodity Class', safe(res.commodity.label), 'Rack / Shelf Type', safe(`${p.rackType} / ${p.shelfType}`)],
+        ['Recommended Strategy', safe(res.recommendedStrategy), 'Active Strategy', safe(res.activeStrategy)],
+        ['Ceiling Sprinkler', safe(`${res.ceiling.spec} (${res.ceiling.designHeads} hds @ ${res.ceiling.psi} psi)`), 'Total Est. Ceiling Heads', res.ceiling.totalHeads],
+        ['In-Rack (IRAS)', safe(res.inRack.active ? `${res.inRack.levels} Lvls @ ${res.inRack.elevationsM.join(', ')} m` : 'Inactive'), 'Total Est. IRAS Heads', res.inRack.totalHeads],
+        ['Combined Sprinkler Flow', Math.round(res.supply.qSprCombinedGpm) + ' GPM', 'Total w/ Hose Stream', Math.round(res.supply.qTotalDemandGpm) + ' GPM'],
+        ['NFPA 20 Fire Pump', safe(`${res.pump.ratedPumpGpm} GPM @ ${res.pump.ratedPumpPsi} psi (${res.pump.driverKw} kW)`), 'Storage Time (hr / min)', `${res.supply.activeDurHr.toFixed(2)} hr (${res.supply.activeDurMin} min)`],
+        ['Gross Fire Tank (m³)', Number(res.tank.volGrossM3.toFixed(1)), 'Tank Footprint', safe(`${res.tank.tankL} x ${res.tank.tankW} x ${res.tank.tankH} m`)]
+    ];
+    const schedRows = [
+        ['CEILING & IN-RACK DESIGN SCHEDULE'],
+        ['Zone / System', 'K-Factor', 'Design Heads', 'End Head Pressure (psi)', 'Flow / Head (GPM)', 'Base Flow (GPM)', 'Balanced Flow (GPM)', 'Notes'],
+        ['Ceiling Sprinklers', res.ceiling.k, res.ceiling.designHeads, res.ceiling.psi, Number(res.ceiling.qHeadGpm.toFixed(1)), Math.round(res.ceiling.qBaseGpm), Math.round(res.ceiling.qImbGpm), safe(res.ceiling.spec)],
+        ['In-Rack Sprinklers (IRAS)', res.inRack.k, res.inRack.designHeads, Number(res.inRack.endPsi.toFixed(1)), Number(res.inRack.qHeadGpm.toFixed(1)), Math.round(res.inRack.qBaseGpm), Math.round(res.inRack.qBalancedGpm), safe(res.inRack.active ? `${res.inRack.levels} lvls, ${res.inRack.barrierReq ? 'Barrier Req.' : 'Open'}` : 'Inactive')]
+    ];
+    const stdRows = [
+        ['EIT 3002-51 vs. NFPA 13 vs. FM GLOBAL DS 8-9 COMPARISON'],
+        ['Parameter', 'EIT 3002-51', 'NFPA 13 (Ch. 20-25)', 'FM Global DS 8-9', 'Status', 'Note'],
+        ...res.conflicts.map(c => [safe(c.topic), safe(c.eitVal), safe(c.nfpaVal), safe(c.fmVal), safe(c.isConflict ? 'DIFFERENCE' : 'MATCH'), safe(c.note)])
+    ];
+    return { summaryRows, schedRows, stdRows };
+}
+
+function exportWarehouseExcel() {
+    if (typeof XLSX === 'undefined') {
+        if (window.MagicSecurity) window.MagicSecurity.showToast('Excel library is still loading; please retry.', 'warning');
+        return;
+    }
+    const res = window._lastWarehouseSolution || solveWarehouseSprinkler();
+    const { summaryRows, schedRows, stdRows } = buildWarehouseExportSheetsData(res);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summaryRows), '01_Warehouse_Summary');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(schedRows), '02_Ceiling_InRack_Schedule');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(stdRows), '03_Hydraulics_Standards');
+    const safeCode = (res.project.projectTitle || 'Warehouse').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 30);
+    XLSX.writeFile(wb, `MAGIC_Warehouse_${safeCode}.xlsx`);
+    if (window.MagicSecurity) window.MagicSecurity.showToast('Exported 3-sheet Warehouse Sprinkler Workbook (.xlsx)', 'success');
+}
+
+function buildWarehouseReportExtraHtml() {
+    const res = window._lastWarehouseSolution || solveWarehouseSprinkler();
+    const esc = window.escapeHtml || (s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+    return `
+        <div class="mt-6 space-y-4">
+            <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs">
+                <div class="font-bold uppercase text-[10px] text-slate-500 mb-1">Warehouse &amp; In-Rack Protection Summary (${esc(res.project.projectTitle)})</div>
+                <div><strong>Commodity / Rack:</strong> ${esc(res.commodity.label)} | ${esc(res.project.rackType)} rack (${esc(res.project.shelfType)} shelves, ${res.project.ceilingM} m ceil / ${res.project.storageM} m stor)</div>
+                <div><strong>Ceiling Protection:</strong> ${esc(res.ceiling.spec)} (${res.ceiling.designHeads} heads @ ${res.ceiling.psi} psi -> ${Math.round(res.ceiling.qImbGpm)} GPM)</div>
+                <div><strong>In-Rack (IRAS):</strong> ${res.inRack.active ? `${res.inRack.levels} Lvl @ [${res.inRack.elevationsM.join(', ')}] m &bull; ${res.inRack.designHeads} K-${res.inRack.k} (${Math.round(res.inRack.qBalancedGpm)} GPM balanced)` : 'Inactive'}</div>
+                <div><strong>Fire Pump &amp; Tank:</strong> ${res.pump.ratedPumpGpm} GPM @ ${res.pump.ratedPumpPsi} psi (${res.pump.driverKw} kW) &bull; ${res.tank.volGrossM3.toFixed(1)} m&sup3; (${res.supply.activeDurHr.toFixed(2)} hr)</div>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs">
+                <div class="font-bold uppercase text-[10px] text-slate-500 mb-1">EIT 3002-51 vs. NFPA 13 vs. FM Global DS 8-9</div>
+                ${res.conflicts.map(c => `<div class="mb-1"><strong>${esc(c.topic)}:</strong> EIT ${esc(c.eitVal)} | NFPA ${esc(c.nfpaVal)} | FM ${esc(c.fmVal)}</div>`).join('')}
+            </div>
+        </div>
+    `;
+}
+
+function printWarehouseReport() {
+    if (window.MagicIO && typeof window.MagicIO.exportSeparationReport === 'function') {
+        window.MagicIO.exportSeparationReport('warehouseSprinklerPage', 'print');
+    } else {
+        window.print();
+    }
+}
+
+function getWarehouseProjectData() {
+    return JSON.parse(JSON.stringify(window.warehouseProject || createDefaultWarehouseProject('logistics_12m')));
+}
+
+function setWarehouseProjectData(data) {
+    window.warehouseProject = normalizeWarehouseProject(data);
+    saveWarehouseProject();
+    if (document.getElementById('wh_step_1')) renderWarehouseDesigner();
+}
+

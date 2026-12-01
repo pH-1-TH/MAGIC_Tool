@@ -7778,97 +7778,369 @@
             </div>
         </nav>
             <header
-                class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
-                <h1 class="text-3xl font-bold text-slate-900 dark:text-white">Warehouse Sprinkler Selection</h1>
-                <p class="text-slate-500 dark:text-slate-400 mt-1">Automatic ESFR sprinkler head selection by commodity class and storage height.</p>
+                class="bg-white dark:bg-slate-800 p-5 sm:p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h1 class="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">Warehouse &amp; In-Rack (IRAS) Sprinkler Designer</h1>
+                        <p class="text-slate-500 dark:text-slate-400 text-sm mt-1">Guided 5-step ESFR / CMDA / CMSA ceiling + In-Rack sprinkler design, riser pressure balance &amp; tank sizing (EIT 3002-51, NFPA 13 Ch. 20&ndash;25, FM DS 8-9).</p>
+                    </div>
+                </div>
+
+                <!-- Persistent 5-Card Live KPI Strip (Preserves Legacy IDs) -->
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mt-4 pt-4 border-t border-slate-200 dark:border-slate-700">
+                    <div class="stat-card border-l-4 border-l-red-500 !p-3">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Ceiling Protection</div>
+                        <div id="esfr_res_head" class="text-lg font-black text-red-600 dark:text-red-400 tabular-nums truncate">--</div>
+                        <div id="esfr_res_pressure" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">-- psi @ -- heads</div>
+                    </div>
+                    <div class="stat-card border-l-4 border-l-orange-500 !p-3">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">In-Rack (IRAS)</div>
+                        <div id="wh_kpi_iras" class="text-lg font-black text-orange-600 dark:text-orange-400 tabular-nums truncate">--</div>
+                        <div id="wh_kpi_iras_sub" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">--</div>
+                    </div>
+                    <div class="stat-card border-l-4 border-l-rose-600 !p-3">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Combined Demand</div>
+                        <div id="wh_kpi_demand" class="text-lg font-black text-rose-600 dark:text-rose-400 tabular-nums">-- GPM</div>
+                        <div id="wh_kpi_demand_sub" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">-- LPM</div>
+                    </div>
+                    <div class="stat-card border-l-4 border-l-amber-500 !p-3">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">NFPA 20 Fire Pump</div>
+                        <div id="wh_kpi_pump" class="text-lg font-black text-amber-600 dark:text-amber-400 tabular-nums">-- GPM</div>
+                        <div id="wh_kpi_pump_sub" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">@ -- psi</div>
+                    </div>
+                    <div class="stat-card border-l-4 border-l-blue-500 !p-3 col-span-2 sm:col-span-1">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Tank &amp; Storage Time</div>
+                        <div id="wh_kpi_tank" class="text-lg font-black text-blue-600 dark:text-blue-400 tabular-nums">-- m&sup3;</div>
+                        <div id="wh_kpi_tank_sub" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">-- hr</div>
+                    </div>
+                </div>
+
+                <!-- 5-Step Guided Stepper -->
+                <div class="flex items-center gap-2 overflow-x-auto mt-4 pt-3 border-t border-slate-100 dark:border-slate-700/70 pb-1">
+                    <button type="button" id="wh_step_btn_1" onclick="setWarehouseStep(1)">1. Warehouse &amp; Commodity</button>
+                    <span class="text-slate-300 dark:text-slate-600 text-xs">/</span>
+                    <button type="button" id="wh_step_btn_2" onclick="setWarehouseStep(2)">2. Ceiling &amp; In-Rack SVG</button>
+                    <span class="text-slate-300 dark:text-slate-600 text-xs">/</span>
+                    <button type="button" id="wh_step_btn_3" onclick="setWarehouseStep(3)">3. Combined Hydraulics</button>
+                    <span class="text-slate-300 dark:text-slate-600 text-xs">/</span>
+                    <button type="button" id="wh_step_btn_4" onclick="setWarehouseStep(4)">4. Pump, Tank &amp; Standards</button>
+                    <span class="text-slate-300 dark:text-slate-600 text-xs">/</span>
+                    <button type="button" id="wh_step_btn_5" onclick="setWarehouseStep(5)">5. Final Report &amp; Sync</button>
+                </div>
             </header>
 
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <div class="lg:col-span-4 space-y-6">
-                    <div
-                        class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
-                        <h2 class="text-lg font-bold mb-4">Storage Parameters</h2>
-                        <div class="space-y-4">
-                            <div>
-                                <label class="block text-sm font-medium mb-1">Max Ceiling Height (m)</label>
-                                <input type="number" id="esfr_ceiling" value="12"
-                                    class="w-full p-2 border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none"
-                                    oninput="calcESFR()">
+            <!-- STEP 1: Presets, Standards & Rack Geometry -->
+            <section id="wh_step_1" class="space-y-6">
+                <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
+                    <h2 class="text-lg font-bold mb-1">1. Warehouse Starter Presets</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Load a warehouse rack scenario in 1 click to explore when ceiling-only ESFR works vs. when In-Rack sprinklers are required.</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                        <button type="button" data-preset="logistics_12m" onclick="applyWarehousePreset('logistics_12m')" class="wh-preset-card text-left p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-orange-400 cursor-pointer"><div class="font-bold text-xs">Logistics Hub (12 m)</div><div class="text-[10px] text-slate-500 mt-1">Open racks, ESFR ceiling-only</div></button>
+                        <button type="button" data-preset="highbay_15m" onclick="applyWarehousePreset('highbay_15m')" class="wh-preset-card text-left p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-orange-400 cursor-pointer"><div class="font-bold text-xs">High-Bay DC (15 m)</div><div class="text-[10px] text-slate-500 mt-1">ESFR + 1-Level In-Rack</div></button>
+                        <button type="button" data-preset="plastics_11m" onclick="applyWarehousePreset('plastics_11m')" class="wh-preset-card text-left p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-orange-400 cursor-pointer"><div class="font-bold text-xs">Exposed Plastics (11 m)</div><div class="text-[10px] text-slate-500 mt-1">CMDA + Multi-Level IRAS</div></button>
+                        <button type="button" data-preset="solid_shelf_10m" onclick="applyWarehousePreset('solid_shelf_10m')" class="wh-preset-card text-left p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-orange-400 cursor-pointer"><div class="font-bold text-xs">Solid-Shelf Pick (10 m)</div><div class="text-[10px] text-slate-500 mt-1">Every-tier IRAS + barriers</div></button>
+                        <button type="button" data-preset="cold_storage_12m" onclick="applyWarehousePreset('cold_storage_12m')" class="wh-preset-card text-left p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-orange-400 cursor-pointer"><div class="font-bold text-xs">Freezer / Dry (12 m)</div><div class="text-[10px] text-slate-500 mt-1">Preaction CMDA + In-Rack</div></button>
+                    </div>
+                </div>
+
+                <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 space-y-5">
+                    <div>
+                        <h2 class="text-lg font-bold mb-2">Design Standard &amp; Storage Geometry</h2>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" data-std="EIT_NFPA" onclick="setWarehouseStandard('EIT_NFPA')" class="wh-std-btn">EIT 3002-51 + NFPA 13</button>
+                            <button type="button" data-std="NFPA_13" onclick="setWarehouseStandard('NFPA_13')" class="wh-std-btn">NFPA 13 (Ch. 20&ndash;25)</button>
+                            <button type="button" data-std="FM_8_9" onclick="setWarehouseStandard('FM_8_9')" class="wh-std-btn">FM Global DS 8-9</button>
+                            <button type="button" data-std="CONSERVATIVE" onclick="setWarehouseStandard('CONSERVATIVE')" class="wh-std-btn">Conservative Max</button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+                        <div>
+                            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Warehouse Zone Name</label>
+                            <input type="text" id="wh_title" oninput="updateWarehouseField('projectTitle', this.value)" class="w-full p-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Max Ceiling Height (m)</label>
+                            <input type="number" id="esfr_ceiling" value="12" min="4.5" max="25" step="0.5" oninput="calcESFR(true)" class="w-full p-2 font-mono text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Max Storage Height (m)</label>
+                            <input type="number" id="esfr_storage" value="10.2" min="2.5" max="23" step="0.5" oninput="calcESFR(true)" class="w-full p-2 font-mono text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Commodity Class</label>
+                            <select id="esfr_class" onchange="calcESFR(true)" class="w-full p-2 text-xs border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                <option value="1">Class I&ndash;III (Non-Plastics)</option>
+                                <option value="2">Class IV (Low Plastics)</option>
+                                <option value="3">Group A Plastics &mdash; Cartoned Unexpanded</option>
+                                <option value="4">Group A Plastics &mdash; Cartoned Expanded</option>
+                                <option value="5">Group A Plastics &mdash; Exposed Unexpanded</option>
+                                <option value="6">Group A Plastics &mdash; Exposed Expanded</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Floor L &times; W (m)</label>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <input type="number" id="wh_len" min="10" max="500" step="2" oninput="updateWarehouseField('lengthM', this.value)" class="p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                <input type="number" id="wh_wid" min="8" max="300" step="2" oninput="updateWarehouseField('widthM', this.value)" class="p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
                             </div>
-                            <div>
-                                <label class="block text-sm font-medium mb-1">Max Storage Height (m)</label>
-                                <input type="number" id="esfr_storage" value="10.5"
-                                    class="w-full p-2 border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none"
-                                    oninput="calcESFR()">
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium mb-1">Commodity Class</label>
-                                <select id="esfr_class"
-                                    class="w-full p-2 border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none"
-                                    onchange="calcESFR()">
-                                    <option value="1">Class I-IV (Non-Plastics)</option>
-                                    <option value="2">Cartoned Unexpanded Plastics</option>
-                                    <option value="3">Uncartoned Unexpanded Plastics</option>
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Rack &amp; Shelf Arrangement</label>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <select id="wh_rack_type" onchange="updateWarehouseField('rackType', this.value)" class="p-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                    <option value="double">Double-Row Rack</option>
+                                    <option value="single">Single-Row Rack</option>
+                                    <option value="multi">Multi-Row Rack</option>
+                                    <option value="solid_pile">Solid Pile</option>
+                                </select>
+                                <select id="wh_shelf" onchange="updateWarehouseField('shelfType', this.value)" class="p-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                    <option value="open">Open Wire/Slatted</option>
+                                    <option value="solid">Solid Shelves</option>
                                 </select>
                             </div>
                         </div>
+                        <div>
+                            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Aisle (m) / Flue (mm) / Tier (m)</label>
+                            <div class="grid grid-cols-3 gap-1">
+                                <input type="number" id="wh_aisle" min="0.8" max="6" step="0.2" oninput="updateWarehouseField('aisleWidthM', this.value)" class="p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                <input type="number" id="wh_flue" min="0" max="450" step="25" oninput="updateWarehouseField('flueMm', this.value)" class="p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                <input type="number" id="wh_tier_h" min="1.0" max="4.0" step="0.2" oninput="updateWarehouseField('tierHeightM', this.value)" class="p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Roof Slope (%) &amp; System Type</label>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <input type="number" id="wh_slope" min="0" max="35" step="1" oninput="updateWarehouseField('roofSlopePct', this.value)" class="p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                <select id="wh_sys_type" onchange="updateWarehouseField('systemType', this.value)" class="p-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                    <option value="wet">Wet Pipe</option>
+                                    <option value="dry_preaction">Dry / Freezer</option>
+                                </select>
+                            </div>
+                        </div>
+                        <input type="hidden" id="wh_rack_depth" value="2.4">
+                    </div>
+
+                    <div class="flex justify-end">
+                        <button type="button" onclick="setWarehouseStep(2)" class="px-5 py-2.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold cursor-pointer">Next: Protection Strategy &amp; In-Rack Layout &rarr;</button>
                     </div>
                 </div>
+            </section>
 
-                <div class="lg:col-span-8 space-y-6">
-                    <div id="esfr_result_card"
-                        class="bg-red-50 dark:bg-red-900/20 p-8 rounded-xl border-2 border-red-200 dark:border-red-800/50 flex flex-col justify-center items-center text-center">
-                        <div class="text-xs font-bold text-red-400 uppercase tracking-widest mb-2">Recommended
-                            Protection</div>
-                        <div id="esfr_res_head" class="text-4xl font-black text-red-600 mb-2">--</div>
-                        <div id="esfr_res_pressure" class="text-xl font-bold text-slate-600 dark:text-slate-400">-- psi
-                            @ -- heads</div>
+            <!-- STEP 2: Ceiling + In-Rack (IRAS) Strategy & Scaled SVG Rack Elevation -->
+            <section id="wh_step_2" class="hidden space-y-6">
+                <div class="bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 space-y-4">
+                    <div id="wh_recommendation_banner"></div>
+
+                    <div>
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Choose Protection Strategy (Auto or Manual Override)</div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
+                            <button type="button" data-strat="auto" onclick="setWarehouseStrategy('auto')" class="wh-strat-btn"><div class="font-bold">Auto Recommended</div><div class="text-[10px] text-slate-500 mt-0.5">Selects optimal compliant system</div></button>
+                            <button type="button" data-strat="esfr_only" onclick="setWarehouseStrategy('esfr_only')" class="wh-strat-btn"><div class="font-bold">ESFR Ceiling-Only</div><div class="text-[10px] text-slate-500 mt-0.5">0 In-Rack heads (Ch. 23)</div></button>
+                            <button type="button" data-strat="esfr_iras" onclick="setWarehouseStrategy('esfr_iras')" class="wh-strat-btn"><div class="font-bold">ESFR + In-Rack (IRAS)</div><div class="text-[10px] text-slate-500 mt-0.5">High-bay &gt;14.6 m / lower P</div></button>
+                            <button type="button" data-strat="cmda_iras" onclick="setWarehouseStrategy('cmda_iras')" class="wh-strat-btn"><div class="font-bold">CMDA + In-Rack (IRAS)</div><div class="text-[10px] text-slate-500 mt-0.5">Solid shelf, dry, or exposed foam</div></button>
+                            <button type="button" data-strat="cmsa_only" onclick="setWarehouseStrategy('cmsa_only')" class="wh-strat-btn"><div class="font-bold">CMSA Ceiling-Only</div><div class="text-[10px] text-slate-500 mt-0.5">Large-drop 15-head array</div></button>
+                        </div>
                     </div>
 
-                    <div
-                        class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-                        <div
-                            class="bg-slate-50 dark:bg-slate-900/50 p-3 border-b border-slate-200 dark:border-slate-700 font-bold text-xs uppercase tracking-tighter">
-                            ESFR Reference Matrix <span class="std-hover-wrap" onclick="event.stopPropagation()"><span class="std-icon-trigger" aria-label="ESFR Criteria">ⓘ</span><span class="std-hover-card std-hover-card--bottom"><span class="block text-[9px] font-bold uppercase tracking-wider text-blue-400 mb-0.5">ESFR Criteria</span><span class="block text-xs font-extrabold text-white mb-1">NFPA 13 Table 12.1</span><span class="block text-[11px] text-slate-300 leading-snug">Early Suppression Fast Response K-factor and minimum design pressure by ceiling/storage height.</span></span></span></div>
-                        <table class="w-full text-[10px] text-left border-collapse text-gray-900 dark:text-gray-100">
-                            <thead>
-                                <tr class="bg-slate-100 dark:bg-slate-800">
-                                    <th class="p-2 border">Ceiling (m)</th>
-                                    <th class="p-2 border">Storage (m)</th>
-                                    <th class="p-2 border">Min. K</th>
-                                    <th class="p-2 border">Pressure</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr>
-                                    <td class="p-2 border">&le; 9.1</td>
-                                    <td class="p-2 border">&le; 7.6</td>
-                                    <td class="p-2 border">14.0</td>
-                                    <td class="p-2 border">50 psi</td>
-                                </tr>
-                                <tr>
-                                    <td class="p-2 border">&le; 10.7</td>
-                                    <td class="p-2 border">&le; 9.1</td>
-                                    <td class="p-2 border">16.8</td>
-                                    <td class="p-2 border">52 psi</td>
-                                </tr>
-                                <tr>
-                                    <td class="p-2 border">&le; 12.2</td>
-                                    <td class="p-2 border">&le; 10.7</td>
-                                    <td class="p-2 border">25.2</td>
-                                    <td class="p-2 border">40 psi</td>
-                                </tr>
-                                <tr>
-                                    <td class="p-2 border">&le; 13.7</td>
-                                    <td class="p-2 border">&le; 12.2</td>
-                                    <td class="p-2 border">25.2</td>
-                                    <td class="p-2 border">50 psi</td>
-                                </tr>
-                            </tbody>
-                        </table>
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                        <div class="lg:col-span-4 space-y-3 text-xs">
+                            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 space-y-3">
+                                <div class="font-bold text-sm">In-Rack Sprinkler (IRAS) Settings</div>
+                                <div>
+                                    <label class="block font-semibold text-slate-500 mb-1">IRAS Head K-Factor (QR 68&deg;C w/ Shield)</label>
+                                    <select id="wh_iras_k" onchange="updateWarehouseField('irasK', this.value)" class="w-full p-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                        <option value="5.6">K-5.6 (K-80 Std QR)</option>
+                                        <option value="8.0">K-8.0 (K-115 High-Bay QR)</option>
+                                        <option value="11.2">K-11.2 (K-160 ELO QR)</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block font-semibold text-slate-500 mb-1">In-Rack Tier Levels</label>
+                                    <select id="wh_iras_lvls" onchange="updateWarehouseField('irasLevelsOverride', this.value)" class="w-full p-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                        <option value="0">Auto (by Height, Shelf &amp; Commodity)</option>
+                                        <option value="1">1 Level (Mid-Height)</option>
+                                        <option value="2">2 Levels</option>
+                                        <option value="3">3 Levels</option>
+                                        <option value="4">4 Levels</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block font-semibold text-slate-500 mb-1">Horizontal Barrier</label>
+                                    <select id="wh_iras_barrier" onchange="updateWarehouseField('irasBarrier', this.value)" class="w-full p-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                        <option value="auto">Auto (per NFPA 13 / FM DS 8-9)</option>
+                                        <option value="yes">Install Horizontal Barrier</option>
+                                        <option value="no">No Horizontal Barrier</option>
+                                    </select>
+                                </div>
+                                <div id="wh_iras_summary_out" class="pt-2 border-t border-slate-200 dark:border-slate-700 font-semibold text-orange-600 dark:text-orange-400">--</div>
+                            </div>
+                        </div>
+                        <div class="lg:col-span-8">
+                            <div id="wh_rack_svg_wrap" class="w-full"></div>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-between items-center pt-2">
+                        <button type="button" onclick="setWarehouseStep(1)" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-xs font-bold cursor-pointer">&larr; Back</button>
+                        <button type="button" onclick="setWarehouseStep(3)" class="px-5 py-2.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold cursor-pointer">Next: Combined Ceiling + In-Rack Hydraulics &rarr;</button>
                     </div>
                 </div>
-            </div>
+            </section>
+
+            <!-- STEP 3: Combined Hydraulics & Reference Matrix -->
+            <section id="wh_step_3" class="hidden space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div class="lg:col-span-5 bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 space-y-4 text-xs">
+                        <h3 class="text-base font-bold">Riser &amp; Feed Main Parameters</h3>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block font-semibold text-slate-500 mb-1">Feed Main / Riser DN</label>
+                                <select id="wh_main_dn" onchange="updateWarehouseField('mainDn', this.value)" class="w-full p-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                    <option value="100">DN100 (4")</option>
+                                    <option value="150">DN150 (6")</option>
+                                    <option value="200">DN200 (8")</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-500 mb-1">Equivalent Run (m)</label>
+                                <input type="number" id="wh_main_len" min="10" max="500" step="5" oninput="updateWarehouseField('mainLenM', this.value)" class="w-full p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-500 mb-1">Pipe C-Factor</label>
+                                <select id="wh_c_factor" onchange="updateWarehouseField('cFactor', this.value)" class="w-full p-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                                    <option value="120">Wet Steel (C=120)</option>
+                                    <option value="100">Dry / Preaction (C=100)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-500 mb-1">Hydraulic Imbalance (%)</label>
+                                <input type="number" id="wh_hyd_imb" min="0" max="40" step="2" oninput="updateWarehouseField('hydImbalancePct', this.value)" class="w-full p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                            </div>
+                        </div>
+                        <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 space-y-2">
+                            <div><span class="text-slate-500 block">Ceiling Demand @ Base:</span><strong id="wh_hyd_ceil_flow" class="font-mono">--</strong></div>
+                            <div><span class="text-slate-500 block">In-Rack Pressure-Balanced Flow:</span><strong id="wh_hyd_iras_flow" class="font-mono text-orange-600 dark:text-orange-400">--</strong></div>
+                            <div class="pt-2 border-t border-slate-200 dark:border-slate-700"><span class="text-slate-500 block">Combined Total (Sprinklers + Hose):</span><strong id="wh_hyd_tot_out" class="font-mono text-rose-600 dark:text-rose-400">--</strong></div>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-7 space-y-4">
+                        <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
+                            <div class="bg-slate-50 dark:bg-slate-900/50 p-3 border-b border-slate-200 dark:border-slate-700 font-bold text-xs uppercase tracking-wider">NFPA 13 ESFR &amp; In-Rack Reference Envelope</div>
+                            <table class="w-full text-xs text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-100 dark:bg-slate-800">
+                                        <th class="p-2 border border-slate-200 dark:border-slate-700">Max Ceiling</th>
+                                        <th class="p-2 border border-slate-200 dark:border-slate-700">Max Storage</th>
+                                        <th class="p-2 border border-slate-200 dark:border-slate-700">Ceiling Spec</th>
+                                        <th class="p-2 border border-slate-200 dark:border-slate-700">In-Rack (IRAS) Note</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr><td class="p-2 border border-slate-200 dark:border-slate-700">&le; 9.1 m</td><td class="p-2 border border-slate-200 dark:border-slate-700">&le; 7.6 m</td><td class="p-2 border border-slate-200 dark:border-slate-700">K-14.0 @ 50 psi</td><td class="p-2 border border-slate-200 dark:border-slate-700">Optional unless solid shelf / exposed foam</td></tr>
+                                    <tr><td class="p-2 border border-slate-200 dark:border-slate-700">&le; 10.7 m</td><td class="p-2 border border-slate-200 dark:border-slate-700">&le; 9.1 m</td><td class="p-2 border border-slate-200 dark:border-slate-700">K-16.8 @ 52 psi</td><td class="p-2 border border-slate-200 dark:border-slate-700">CMDA+IRAS if dry/freezer or sloped &gt;16.7%</td></tr>
+                                    <tr><td class="p-2 border border-slate-200 dark:border-slate-700">&le; 12.2 m</td><td class="p-2 border border-slate-200 dark:border-slate-700">&le; 10.7 m</td><td class="p-2 border border-slate-200 dark:border-slate-700">K-25.2 @ 40 psi</td><td class="p-2 border border-slate-200 dark:border-slate-700">FM DS 8-9 permits 9 heads (NFPA 12)</td></tr>
+                                    <tr><td class="p-2 border border-slate-200 dark:border-slate-700">&le; 13.7 m</td><td class="p-2 border border-slate-200 dark:border-slate-700">&le; 12.2 m</td><td class="p-2 border border-slate-200 dark:border-slate-700">K-25.2 @ 50 psi</td><td class="p-2 border border-slate-200 dark:border-slate-700">1-Level IRAS + barrier lowers pump pressure</td></tr>
+                                    <tr><td class="p-2 border border-slate-200 dark:border-slate-700">&gt; 14.6 m</td><td class="p-2 border border-slate-200 dark:border-slate-700">&gt; 13.1 m</td><td class="p-2 border border-slate-200 dark:border-slate-700">ESFR K-25.2 + IRAS</td><td class="p-2 border border-slate-200 dark:border-slate-700">Mandatory 1&ndash;2 Level IRAS + Barrier</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <button type="button" onclick="setWarehouseStep(2)" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-xs font-bold cursor-pointer">&larr; Back</button>
+                            <button type="button" onclick="setWarehouseStep(4)" class="px-5 py-2.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold cursor-pointer">Next: Fire Pump, Tank &amp; Standards &rarr;</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- STEP 4: EIT vs NFPA vs FM DS 8-9 Comparison, Pump & Tank -->
+            <section id="wh_step_4" class="hidden space-y-6">
+                <div id="wh_conflict_box" class="bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm border border-amber-500/40"></div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div class="lg:col-span-5 bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 space-y-4 text-xs">
+                        <h3 class="text-base font-bold">Pump &amp; Water Tank Parameters</h3>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block font-semibold text-slate-500 mb-1">Supply Duration (min)</label>
+                                <input type="number" id="wh_dur_min" min="30" max="240" step="15" oninput="updateWarehouseField('durationOverrideMin', this.value)" class="w-full p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-500 mb-1">Tank Margin (%)</label>
+                                <input type="number" id="wh_tank_margin" min="0" max="50" step="5" oninput="updateWarehouseField('tankMarginPct', this.value)" class="w-full p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-500 mb-1">Pump Efficiency (%)</label>
+                                <input type="number" id="wh_pump_eff" min="45" max="88" step="1" oninput="updateWarehouseField('pumpEffPct', this.value)" class="w-full p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-500 mb-1">Tank Depth (m)</label>
+                                <input type="number" id="wh_tank_depth" min="2.0" max="8.0" step="0.5" oninput="updateWarehouseField('tankDepthM', this.value)" class="w-full p-2 font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700">
+                            </div>
+                        </div>
+                        <div class="p-3.5 rounded-xl bg-red-600 text-white space-y-1">
+                            <div class="text-[10px] font-bold uppercase opacity-80">Selected NFPA 20 Fire Pump</div>
+                            <div id="wh_pump_out" class="font-bold">--</div>
+                        </div>
+                        <div class="p-3.5 rounded-xl bg-blue-600 text-white space-y-1">
+                            <div class="text-[10px] font-bold uppercase opacity-80">Gross Water Tank &amp; Storage Time</div>
+                            <div id="wh_tank_out" class="font-bold">--</div>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-7 space-y-4">
+                        <div class="bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
+                            <h3 class="font-bold text-sm mb-2">Warehouse NFPA 20 Fire Pump H-Q Curve</h3>
+                            <div class="relative h-[340px] bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg">
+                                <canvas id="warehousePumpChart" width="680" height="340" class="w-full h-full"></canvas>
+                            </div>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <button type="button" onclick="setWarehouseStep(3)" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-xs font-bold cursor-pointer">&larr; Back</button>
+                            <button type="button" onclick="setWarehouseStep(5)" class="px-5 py-2.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold cursor-pointer">Next: Final Report &amp; Suite Sync &rarr;</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- STEP 5: Final Report & Suite Integration -->
+            <section id="wh_step_5" class="hidden space-y-6">
+                <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-lg font-bold">Warehouse &amp; In-Rack Sprinkler Summary Report</h2>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">Export PDF/XLSX or push warehouse fire demand straight into Fire Water Tank, Building Sprinkler, and Equipment Schedule.</p>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="printWarehouseReport()" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 cursor-pointer">Print / Save PDF</button>
+                            <button type="button" onclick="exportWarehouseExcel()" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">Export Excel (.xlsx)</button>
+                            <button type="button" onclick="syncWarehouseToFireWater(true)" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/30 cursor-pointer">Sync &amp; Open Fire Water Tank</button>
+                            <button type="button" onclick="syncWarehouseToBuildingSprinkler()" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/30 cursor-pointer">Add Zone to Building Sprinkler</button>
+                            <button type="button" onclick="pushWarehouseToEquipment()" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30 cursor-pointer">Push Pump &amp; Tank to Equipment</button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700">
+                            <div class="text-[10px] font-bold uppercase text-slate-400">Ceiling System</div>
+                            <div id="wh_rep_ceil" class="font-bold mt-1">--</div>
+                        </div>
+                        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700">
+                            <div class="text-[10px] font-bold uppercase text-slate-400">In-Rack (IRAS) System</div>
+                            <div id="wh_rep_iras" class="font-bold text-orange-600 dark:text-orange-400 mt-1">--</div>
+                        </div>
+                        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700">
+                            <div class="text-[10px] font-bold uppercase text-slate-400">Fire Pump &amp; Water Tank</div>
+                            <div id="wh_rep_pump_tank" class="font-bold text-blue-600 dark:text-blue-400 mt-1">--</div>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-start">
+                        <button type="button" onclick="setWarehouseStep(4)" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-xs font-bold cursor-pointer">&larr; Back</button>
+                    </div>
+                </div>
+            </section>
         </div>
 
         <!-- ================= PAGE 17B: NFPA FIRE WATER CONSUMPTION ================= -->

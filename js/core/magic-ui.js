@@ -550,7 +550,7 @@ function refreshActiveCharts() {
     const activeView = [
         'mainMenuPage', 'analyzerPage', 'loadAnalyzerPage', 'multiStagePage',
         'ductSizerPage', 'pipeSizerPage', 'ctPage', 'roiPage', 'puePage', 'wuePage', 'eqListPage',
-        'wiringPage', 'transformerPage', 'unbalancedLoadPage', 'waterDemandPage', 'openChannelPage', 'sprinklerPage', 'fireWaterPage'
+        'wiringPage', 'transformerPage', 'unbalancedLoadPage', 'waterDemandPage', 'openChannelPage', 'sprinklerPage', 'warehouseSprinklerPage', 'fireWaterPage'
     ].find(id => {
         const el = document.getElementById(id);
         return el && !el.classList.contains('hidden');
@@ -581,6 +581,7 @@ function refreshActiveCharts() {
     else if (activeView === 'waterDemandPage') calcWater();
     else if (activeView === 'openChannelPage') { if (typeof calcOpenChannel === 'function') calcOpenChannel(); }
     else if (activeView === 'sprinklerPage') calcFire();
+    else if (activeView === 'warehouseSprinklerPage') calcESFR();
     else if (activeView === 'fireWaterPage') calcFireWater();
 }
 
