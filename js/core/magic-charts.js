@@ -42,19 +42,19 @@ function getMagicChartTheme() {
     return {
         isDark,
         palette: 'original',
-        bg: ct.bg,
+        bg: isDark ? '#0f172a' : '#ffffff',
         surface: isDark ? '#1e293b' : '#ffffff',
-        grid: ct.grid,
+        grid: isDark ? 'rgba(51, 65, 85, 0.55)' : 'rgba(226, 232, 240, 0.88)',
         gridSubtle: isDark ? 'rgba(51, 65, 85, 0.35)' : '#f1f5f9',
-        axis: ct.axis,
-        text: ct.text,
-        textStrong: ct.textStrong,
-        textMuted: ct.textMuted,
+        axis: isDark ? '#475569' : '#94a3b8',
+        text: isDark ? '#cbd5e1' : '#334155',
+        textStrong: isDark ? '#f8fafc' : '#0f172a',
+        textMuted: isDark ? '#94a3b8' : '#64748b',
         accent: isDark ? '#38bdf8' : '#0284c7',
         accentText: isDark ? '#38bdf8' : '#0284c7',
-        tooltipBg: ct.tooltipBg,
+        tooltipBg: isDark ? 'rgba(15, 23, 42, 0.94)' : 'rgba(255, 255, 255, 0.96)',
         tooltipBorder: isDark ? '#38bdf8' : '#0284c7',
-        tooltipText: ct.tooltipText
+        tooltipText: isDark ? '#f8fafc' : '#1e293b'
     };
 }
 
