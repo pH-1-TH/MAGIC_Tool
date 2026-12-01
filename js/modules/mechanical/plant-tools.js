@@ -340,7 +340,8 @@ const _origUpdateROI = updateROI;
 updateROI = function() {
     _origUpdateROI();
     if (window.MagicStore) {
-        const pb = parseFloat(document.getElementById('roi_payback')?.innerText) || 0;
+        const pbText = document.getElementById('roi_display_value')?.innerText || '';
+        const pb = parseFloat(pbText.replace(/[^\d.-]/g, '')) || 0;
         window.MagicStore.publish({ roiPaybackYears: pb }, 'roiPage');
     }
 };

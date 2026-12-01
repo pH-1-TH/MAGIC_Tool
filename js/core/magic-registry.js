@@ -539,10 +539,11 @@
                 const syncDefs = (window.MagicStore && window.MagicStore.syncDefinitions[mod.id]) || [];
                 const syncButtonsHtml = syncDefs.map((sd, idx) => `
                     <button type="button" onclick="window.MagicRegistry.runSync('${mod.id}', ${idx})"
-                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300 border border-indigo-500/25 transition cursor-pointer"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-300 border border-blue-500/25 transition cursor-pointer"
                         title="Pull live value from Central SSOT Store">
-                        <span>🔗 ${sd.label}:</span>
-                        <span class="font-bold underline" id="sync_val_${mod.id}_${idx}">${sd.getDesc()}</span>
+                        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                        <span>${escapeHtml(sd.label)}:</span>
+                        <span class="font-bold font-mono underline" id="sync_val_${mod.id}_${idx}">${escapeHtml(sd.getDesc())}</span>
                     </button>
                 `).join('');
 
@@ -550,36 +551,41 @@
                 const barWrapper = document.createElement('div');
                 barWrapper.className = 'no-print relative mb-3';
                 barWrapper.innerHTML = `
-                    <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-100/90 dark:bg-slate-800/70 px-3.5 py-2 rounded-xl border border-slate-200/80 dark:border-slate-700/80 text-xs">
+                    <div class="flex flex-wrap items-center justify-between gap-2 bg-white/80 dark:bg-slate-900/70 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800 text-xs">
                         <div class="flex flex-wrap items-center gap-2">
                             ${this.renderStdHoverIcon(mod.id, { direction: 'bottom', align: 'left' })}
                             <button type="button" onclick="window.MagicSettings.toggleLocalPanel('${mod.id}')"
                                 id="local_badge_${mod.id}"
-                                class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:border-amber-500 border border-transparent transition cursor-pointer">
-                                🔗 Global (SI)
+                                class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:border-blue-500 border border-slate-200 dark:border-slate-700 transition cursor-pointer">
+                                <span>Global (SI)</span>
                             </button>
                             ${syncButtonsHtml}
                         </div>
                         <div class="flex flex-wrap items-center gap-1.5">
                             ${window.MagicEquipment ? window.MagicEquipment.renderToolbarButton(mod.id) : ''}
                             <button type="button" onclick="window.MagicSettings.toggleLocalPanel('${mod.id}')"
-                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-600 hover:border-amber-500 transition cursor-pointer">
-                                <span>⚙️ Local Settings</span>
+                                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-semibold bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:border-blue-500 transition cursor-pointer">
+                                <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+                                <span>Local Basis</span>
                             </button>
                             <button type="button" onclick="window.MagicIO.exportSeparationReport('${mod.id}', 'print')"
-                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs transition cursor-pointer">
-                                <span>📄 Module Report (PDF)</span>
+                                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-semibold bg-slate-800 hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600 text-white transition cursor-pointer">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                                <span>PDF</span>
                             </button>
                             <button type="button" onclick="window.MagicIO.exportSeparationReport('${mod.id}', 'xlsx')"
-                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold bg-teal-600 hover:bg-teal-500 text-white shadow-xs transition cursor-pointer">
-                                <span>📊 Export .XLSX</span>
+                                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-semibold bg-blue-600 hover:bg-blue-500 text-white transition cursor-pointer">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                                <span>XLSX</span>
                             </button>
                         </div>
                     </div>
                     <div id="local_settings_panel_${mod.id}" class="hidden absolute right-0 top-full mt-2 w-full max-w-2xl z-40 bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl">
                         <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100 dark:border-slate-700">
                             <div class="flex items-center gap-2">
-                                <span class="w-7 h-7 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center text-sm">⚙️</span>
+                                <span class="w-7 h-7 rounded-lg bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                                </span>
                                 <div>
                                     <div class="text-xs font-extrabold text-slate-900 dark:text-white">
                                         ${escapeHtml(mod.title)} — Local Module Basis
@@ -590,11 +596,11 @@
                             <div class="flex items-center gap-1 bg-slate-100 dark:bg-slate-900 p-1 rounded-xl text-[11px]">
                                 <button type="button" id="loc_mode_inherit_${mod.id}" onclick="window.MagicSettings.resetLocalToGlobal('${mod.id}')"
                                     class="px-2.5 py-1 rounded-lg font-bold transition cursor-pointer">
-                                    🔗 Inherit Global
+                                    Inherit Global
                                 </button>
                                 <button type="button" id="loc_mode_custom_${mod.id}" onclick="window.MagicSettings.applyLocalFromPanel('${mod.id}')"
                                     class="px-2.5 py-1 rounded-lg font-bold transition cursor-pointer">
-                                    ⚡ Custom Override
+                                    Custom Override
                                 </button>
                             </div>
                         </div>

@@ -11,6 +11,26 @@
  * Enables finger tap, scrub, and drag-and-drop on iPhone 16 Pro, Samsung Galaxy Ultra,
  * and iPad/tablets across all 9 interactive canvas charts without breaking page scroll.
  */
+function isCanvasVisible(canvas) {
+    if (!canvas) return false;
+    if (window._magicForceDrawCharts) return true;
+    return canvas.offsetParent !== null && canvas.getBoundingClientRect().width > 20;
+}
+
+function rafThrottle(fn) {
+    let rafId = null;
+    let lastArgs = null;
+    return function (...args) {
+        lastArgs = args;
+        if (rafId !== null) return;
+        rafId = requestAnimationFrame(() => {
+            rafId = null;
+            fn.apply(this, lastArgs);
+        });
+    };
+}
+window.rafThrottle = rafThrottle;
+
 function bindCanvasTouchBridge(canvas) {
     if (!canvas || canvas.dataset.touchBridgeBound === 'true') return;
     canvas.dataset.touchBridgeBound = 'true';
@@ -31,6 +51,8 @@ function bindCanvasTouchBridge(canvas) {
         (target || canvas).dispatchEvent(evt);
     };
 
+    const throttledMove = rafThrottle((touch) => dispatchSynthMouse('mousemove', touch, canvas));
+
     canvas.addEventListener('touchstart', (e) => {
         if (!e.touches || e.touches.length !== 1) return;
         const touch = e.touches[0];
@@ -48,7 +70,7 @@ function bindCanvasTouchBridge(canvas) {
         if (relX >= 36 && relX <= r.width - 24 && relY >= 16 && relY <= r.height - 24) {
             if (e.cancelable) e.preventDefault();
         }
-        dispatchSynthMouse('mousemove', touch, canvas);
+        throttledMove({ clientX: touch.clientX, clientY: touch.clientY, screenX: touch.screenX, screenY: touch.screenY });
     }, { passive: false });
 
     canvas.addEventListener('touchend', (e) => {
@@ -82,7 +104,7 @@ function setNfpaPoint(density, area) {
 
 function drawNfpaChart(area, density) {
     const canvas = document.getElementById('nfpaChart');
-    if (!canvas) return;
+    if (!isCanvasVisible(canvas)) return;
     bindCanvasTouchBridge(canvas);
 
     // High-DPI responsive canvas setup
@@ -414,7 +436,8 @@ function drawNfpaChart(area, density) {
 
 function drawChart(canvasId, points, lines, boundary = null) {
     const canvas = document.getElementById(canvasId);
-    if (!canvas) return;
+    if (!isCanvasVisible(canvas)) return;
+    bindCanvasTouchBridge(canvas);
 
     // High-DPI responsive canvas setup
     const rect = canvas.getBoundingClientRect();
@@ -851,7 +874,8 @@ function drawChart(canvasId, points, lines, boundary = null) {
 
 function drawLogLogNomogram(canvasId, inputFlow, flowUnit, Q_m3s, D_m, rho, mu, epsilon, maxFric, maxVel, isPipe) {
     const canvas = document.getElementById(canvasId);
-    if (!canvas) return;
+    if (!isCanvasVisible(canvas)) return;
+    bindCanvasTouchBridge(canvas);
 
     // High-DPI responsive canvas setup
     const rect = canvas.getBoundingClientRect();
@@ -1421,7 +1445,8 @@ function hoverCtCoc(val) {
 
 function drawCtChart(canvasId, data, currentCoc, currentM) {
     const canvas = document.getElementById(canvasId);
-    if (!canvas) return;
+    if (!isCanvasVisible(canvas)) return;
+    bindCanvasTouchBridge(canvas);
 
     // High-DPI responsive canvas sizing (prevents oval stretching & blurry text)
     const rect = canvas.getBoundingClientRect();
@@ -1766,7 +1791,8 @@ function drawCtChart(canvasId, data, currentCoc, currentM) {
 
 function drawRoiChart(canvasId, cA, cB, oA, oB, curr) {
     const canvas = document.getElementById(canvasId);
-    if (!canvas) return;
+    if (!isCanvasVisible(canvas)) return;
+    bindCanvasTouchBridge(canvas);
 
     const rect = canvas.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
@@ -1997,7 +2023,8 @@ function drawRoiChart(canvasId, cA, cB, oA, oB, curr) {
 
 function drawWsfuChart(totalWsfu, currentGpm, activeCurve) {
     const canvas = document.getElementById('wsfuChart');
-    if (!canvas) return;
+    if (!isCanvasVisible(canvas)) return;
+    bindCanvasTouchBridge(canvas);
 
     const rect = canvas.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
@@ -2207,7 +2234,8 @@ function drawWsfuChart(totalWsfu, currentGpm, activeCurve) {
 
 function drawFireWaterChart(duration, volSprM3, volHoseM3, volSpM3, volMarginM3, volTotalM3, volTotalGal) {
     const canvas = document.getElementById('fireWaterChart');
-    if (!canvas) return;
+    if (!isCanvasVisible(canvas)) return;
+    bindCanvasTouchBridge(canvas);
 
     const rect = canvas.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
@@ -2428,7 +2456,7 @@ function drawFireWaterChart(duration, volSprM3, volHoseM3, volSpM3, volMarginM3,
 
 function drawPueChart(canvasId, curvePoints, activePoint) {
     const canvas = document.getElementById(canvasId);
-    if (!canvas || !Array.isArray(curvePoints) || curvePoints.length === 0) return;
+    if (!isCanvasVisible(canvas) || !Array.isArray(curvePoints) || curvePoints.length === 0) return;
     bindCanvasTouchBridge(canvas);
 
     const rect = canvas.getBoundingClientRect();
@@ -2728,7 +2756,7 @@ function drawPueChart(canvasId, curvePoints, activePoint) {
 
 function drawWueChart(canvasId, curvePoints, activePoint) {
     const canvas = document.getElementById(canvasId);
-    if (!canvas || !Array.isArray(curvePoints) || curvePoints.length === 0) return;
+    if (!isCanvasVisible(canvas) || !Array.isArray(curvePoints) || curvePoints.length === 0) return;
     bindCanvasTouchBridge(canvas);
 
     const rect = canvas.getBoundingClientRect();

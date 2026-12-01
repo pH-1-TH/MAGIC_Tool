@@ -1,10 +1,15 @@
-resource=======================================================================* M.A.G.I.C. Engineering Tools Suite - Core Stylesheet & Print/Report Rules * Adaptive UX/UI Engine: iPhone 16 Pro,
-Samsung Galaxy Ultra,
-Laptop & 4K PC *============================================================================*/:root {
+/* ============================================================================
+ * M.A.G.I.C. Engineering Tools Suite - Core Stylesheet & Print/Report Rules
+ * Adaptive UX/UI Engine: iPhone 16 Pro, Samsung Galaxy Ultra, Tablet, Laptop & PC
+ * ============================================================================ */
+
+:root {
     --safe-top: env(safe-area-inset-top, 0px);
     --safe-right: env(safe-area-inset-right, 0px);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     --safe-left: env(safe-area-inset-left, 0px);
+    --sidebar-w: 248px;
+    --topbar-h: 52px;
 }
 
 html {
@@ -18,31 +23,74 @@ body {
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
     overflow-x: hidden;
     -webkit-tap-highlight-color: transparent;
-    padding-top: max(1rem, calc(var(--safe-top) + 0.5rem));
+    padding-bottom: calc(3rem + var(--safe-bottom));
+}
+
+/* Precision Tabular Numerals across all engineering readouts & inputs */
+input[type="number"],
+.font-mono,
+.stat-card,
+table td,
+table th {
+    font-variant-numeric: tabular-nums;
+}
+
+/* App Shell Layout Offsets */
+#magicMainShell {
+    padding-top: calc(var(--topbar-h) + var(--safe-top) + 0.5rem);
     padding-left: max(0.75rem, calc(var(--safe-left) + 0.5rem));
     padding-right: max(0.75rem, calc(var(--safe-right) + 0.5rem));
-    padding-bottom: calc(5.5rem + var(--safe-bottom));
+    transition: padding-left 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (min-width: 1024px) {
+    #magicMainShell {
+        padding-left: calc(var(--sidebar-w) + 1.25rem);
+        padding-right: 1.25rem;
+    }
+
+    body.sidebar-collapsed #magicSidebar {
+        transform: translateX(-100%);
+    }
+
+    body.sidebar-collapsed #magicMainShell {
+        padding-left: 1.25rem;
+    }
+
+    body.sidebar-collapsed #magicStatusBar {
+        left: 0;
+    }
+
+    #magicStatusBar {
+        left: var(--sidebar-w);
+        transition: left 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Hide duplicated inline per-module navbars on desktop where Sidebar + Topbar handle 1-click nav */
+    .page-container > nav:first-child {
+        display: none;
+    }
 }
 
 .stat-card {
     padding: 1rem;
-    border-radius: 0.875rem;
+    border-radius: 0.75rem;
     background-color: #ffffff;
     border: 1px solid #e2e8f0;
-    transition: background-color 0.25s, border-color 0.25s, box-shadow 0.25s, transform 0.2s ease;
+    transition: background-color 0.2s, border-color 0.2s, box-shadow 0.2s;
 }
 
 .stat-card:hover {
-    box-shadow: 0 8px 20px -4px rgba(15, 23, 42, 0.08);
+    box-shadow: 0 6px 18px -4px rgba(15, 23, 42, 0.08);
 }
 
 .dark .stat-card {
-    background-color: #1e293b;
-    border-color: #334155;
+    background-color: #111827;
+    border-color: #1f2937;
 }
 
 .dark .stat-card:hover {
-    box-shadow: 0 8px 20px -4px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 6px 18px -4px rgba(0, 0, 0, 0.45);
 }
 
 /* Interactive Card & Button Micro-Interactions */
@@ -57,86 +105,47 @@ button:active:not(:disabled) {
 }
 
 #mainMenuPage button[data-module-id] {
-    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
 #mainMenuPage button[data-module-id]:hover {
-    transform: translateY(-3px);
+    transform: translateY(-2px);
 }
 
 #mainMenuPage button[data-module-id]:active {
     transform: translateY(0) scale(0.985);
 }
 
-.hover-sound:hover {
-    cursor: pointer;
-}
-
 /* Custom Scrollbar */
 ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 7px;
+    height: 7px;
 }
 
 ::-webkit-scrollbar-track {
-    background: rgba(148, 163, 184, 0.12);
+    background: rgba(148, 163, 184, 0.08);
     border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb {
-    background: rgba(100, 116, 139, 0.45);
+    background: rgba(100, 116, 139, 0.4);
     border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-    background: rgba(100, 116, 139, 0.7);
-}
-
-/* Marquee Footer */
-.marquee-container {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    width: 100%;
-    background: linear-gradient(90deg, #0f172a, #1e293b, #0f172a);
-    color: #f8fafc;
-    padding: 0.45rem 0;
-    z-index: 90;
-    overflow: hidden;
-    display: flex;
-    align-items: center;
-    border-top: 2px solid #3b82f6;
-    box-shadow: 0 -4px 6px -1px rgba(0, 0, 0, 0.15);
-}
-
-.marquee-content {
-    white-space: nowrap;
-    animation: marquee 32s linear infinite;
-    font-weight: 600;
-    font-size: 0.825rem;
-    letter-spacing: 0.04em;
-}
-
-@keyframes marquee {
-    0% {
-        transform: translateX(100vw);
-    }
-
-    100% {
-        transform: translateX(-100%);
-    }
+    background: rgba(100, 116, 139, 0.65);
 }
 
 /* Page & View Transitions */
 .page-container {
-    animation: fadeIn 0.3s ease-out;
+    animation: fadeIn 0.22s ease-out;
     scroll-behavior: smooth;
 }
 
 @keyframes fadeIn {
     from {
         opacity: 0;
-        transform: translateY(4px);
+        transform: translateY(3px);
     }
 
     to {
@@ -147,10 +156,10 @@ button:active:not(:disabled) {
 
 /* Discipline Pill Tabs */
 .disc-tab-active {
-    background: linear-gradient(135deg, #2563eb, #4f46e5);
+    background: #2563eb;
     color: #ffffff !important;
     border-color: transparent !important;
-    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28);
 }
 
 /* Standard Info Icon & Floating Hover Popover */
@@ -164,13 +173,13 @@ button:active:not(:disabled) {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 1.65rem;
-    height: 1.65rem;
+    width: 1.55rem;
+    height: 1.55rem;
     border-radius: 9999px;
-    background: rgba(59, 130, 246, 0.12);
+    background: rgba(37, 99, 235, 0.1);
     color: #2563eb;
-    border: 1px solid rgba(59, 130, 246, 0.28);
-    font-size: 0.75rem;
+    border: 1px solid rgba(37, 99, 235, 0.25);
+    font-size: 0.72rem;
     font-weight: 700;
     transition: all 0.18s ease;
     cursor: pointer;
@@ -178,17 +187,16 @@ button:active:not(:disabled) {
 }
 
 .dark .std-icon-trigger {
-    background: rgba(59, 130, 246, 0.18);
+    background: rgba(59, 130, 246, 0.16);
     color: #60a5fa;
-    border-color: rgba(96, 165, 250, 0.32);
+    border-color: rgba(96, 165, 250, 0.3);
 }
 
 .std-hover-wrap:hover .std-icon-trigger {
     background: #2563eb;
     color: #ffffff;
     border-color: #2563eb;
-    box-shadow: 0 4px 10px rgba(37, 99, 235, 0.3);
-    transform: scale(1.06);
+    transform: scale(1.05);
 }
 
 .std-hover-card {
@@ -208,7 +216,7 @@ button:active:not(:disabled) {
     opacity: 0;
     visibility: hidden;
     transform: translateY(5px) scale(0.98);
-    transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s ease;
+    transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s ease;
     text-align: left;
     line-height: 1.4;
     font-weight: 400;
@@ -237,35 +245,34 @@ button:active:not(:disabled) {
  * Adaptive Device Breakpoints & Responsive Layout Rules
  * - iPhone 16 Pro / Pro Max (393px – 440px)
  * - Samsung Galaxy S24/S25 Ultra (384px – 412px, tall 19.5:9)
- * - Tablet / Foldable (768px – 1024px)
+ * - Tablet / Foldable (641px – 1024px)
  * - Laptop (1280px – 1536px) & Widescreen PC (1920px+)
  * ============================================================================ */
 
-/* Smooth horizontal scrolling for wide engineering schedules on mobile */
 .overflow-x-auto {
     -webkit-overflow-scrolling: touch;
     scrollbar-width: thin;
 }
 
-/* Responsive Canvas Aspect Ratios & Touch Prevention during Drag */
 canvas {
     max-width: 100%;
     height: auto !important;
     touch-action: pan-y;
 }
 
-/* Mobile Dock Bar (iPhone 16 Pro & Samsung Galaxy Ultra) */
 #mobileBottomNav {
     padding-bottom: max(0.45rem, var(--safe-bottom));
 }
 
-/* Smartphones & Phablets (<= 640px: iPhone 16 Pro 393px, Galaxy Ultra 412px) */
 @media (max-width: 640px) {
     body {
-        padding-top: max(3.6rem, calc(var(--safe-top) + 3.25rem)) !important;
-        padding-left: max(0.625rem, var(--safe-left)) !important;
-        padding-right: max(0.625rem, var(--safe-right)) !important;
         padding-bottom: calc(5.25rem + var(--safe-bottom)) !important;
+    }
+
+    #magicMainShell {
+        padding-top: calc(var(--topbar-h) + var(--safe-top) + 0.35rem) !important;
+        padding-left: max(0.5rem, var(--safe-left)) !important;
+        padding-right: max(0.5rem, var(--safe-right)) !important;
     }
 
     /* Prevent iOS Safari & Samsung Internet auto-zoom on form focus (requires >=16px) */
@@ -277,23 +284,9 @@ canvas {
         min-height: 2.65rem;
     }
 
-    /* Compact floating top-left / top-right buttons on mobile */
-    #hamburgerMenuBtn {
-        top: max(0.6rem, var(--safe-top)) !important;
-        left: max(0.6rem, var(--safe-left)) !important;
-        padding: 0.55rem !important;
-    }
-
-    #darkModeToggle {
-        top: max(0.6rem, var(--safe-top)) !important;
-        right: max(0.6rem, var(--safe-right)) !important;
-        padding: 0.55rem !important;
-    }
-
-    /* Adaptive Header Typography & Padding */
     header {
         padding: 1rem !important;
-        border-radius: 0.875rem !important;
+        border-radius: 0.75rem !important;
     }
 
     header h1 {
@@ -302,31 +295,28 @@ canvas {
     }
 
     #mainMenuPage h1 {
-        font-size: 1.85rem !important;
+        font-size: 1.75rem !important;
         line-height: 1.2 !important;
     }
 
-    /* Swipeable Pill Tabs on Landing Page */
     #mainMenuPage .landing-disc-tab {
         white-space: nowrap;
         flex-shrink: 0;
         padding: 0.45rem 0.8rem;
     }
 
-    /* Keep module navigation bar compact and touch-friendly */
-    .page-container>nav {
-        padding: 0.55rem 0.75rem !important;
+    .page-container > nav:first-child {
+        padding: 0.5rem 0.65rem !important;
         gap: 0.5rem !important;
     }
 
-    .page-container>nav select {
+    .page-container > nav:first-child select {
         width: 100%;
         max-width: 190px;
         font-size: 0.78rem !important;
         min-height: 2.15rem !important;
     }
 
-    /* Local Settings Popover full-width sheet on phones */
     [id^="local_settings_panel_"] {
         position: fixed !important;
         left: 0.65rem !important;
@@ -340,7 +330,6 @@ canvas {
         z-index: 95 !important;
     }
 
-    /* Center Standard Info Popover on narrow mobile viewports so it never clips off-screen */
     .std-hover-card {
         position: fixed !important;
         left: 0.75rem !important;
@@ -352,23 +341,19 @@ canvas {
         z-index: 105 !important;
     }
 
-    /* Hide desktop marquee when mobile bottom quick-navigation dock is active */
-    .marquee-container {
+    #magicStatusBar {
         display: none !important;
     }
 
-    /* Slightly taller minimum height on mobile canvases for finger readability */
     canvas {
         min-height: 240px;
     }
 }
 
-/* Tablets & Foldables (641px – 1024px: iPad, Galaxy Z Fold) */
-@media (min-width: 641px) and (max-width: 1024px) {
-    body {
-        padding-top: 3.75rem !important;
-        padding-left: 1.25rem !important;
-        padding-right: 1.25rem !important;
+@media (min-width: 641px) and (max-width: 1023px) {
+    #magicMainShell {
+        padding-left: 1.15rem !important;
+        padding-right: 1.15rem !important;
     }
 
     .page-container {
@@ -376,24 +361,19 @@ canvas {
     }
 }
 
-/* Large Desktops & Ultrawide Monitors (>= 1536px: PC 1440p / 4K) */
 @media (min-width: 1536px) {
-
     #mainMenuPage,
     #globalSettingsPage,
     #equipmentSchedulePage,
     .page-container.max-w-6xl {
         max-width: 88rem !important;
-        /* 1408px comfortable engineering workspace */
     }
 
     .page-container.max-w-5xl {
         max-width: 80rem !important;
-        /* 1280px */
     }
 }
 
-/* Print & Separation / Master Report Styling */
 @media print {
     body {
         background-color: #ffffff !important;
@@ -401,11 +381,15 @@ canvas {
         color: #0f172a !important;
     }
 
-    .marquee-container,
+    #magicTopBar,
+    #magicSidebar,
+    #magicSidebarBackdrop,
+    #magicStatusBar,
+    #mobileBottomNav,
+    #commandPaletteModal,
+    #magicToastContainer,
     nav,
     .no-print,
-    #darkModeToggle,
-    #hamburgerMenuBtn,
     #hamburgerDrawer,
     #globalToolbar,
     #globalSettingsModal,
@@ -415,7 +399,11 @@ canvas {
         display: none !important;
     }
 
-    body.printing-master-report>*:not(#printReportContainer) {
+    #magicMainShell {
+        padding: 0 !important;
+    }
+
+    body.printing-master-report > *:not(#printReportContainer) {
         display: none !important;
     }
 

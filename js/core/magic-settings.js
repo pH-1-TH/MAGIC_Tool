@@ -325,10 +325,11 @@
             const locEl = document.getElementById('gs_location');
             if (!locEl || locEl.tagName !== 'SELECT') return;
             if (locEl.options.length > 5) return;
+            const esc = window.escapeHtml || (v => String(v ?? ''));
             const provList = (window.MagicDB && Array.isArray(window.MagicDB.thailandProvinces))
                 ? window.MagicDB.thailandProvinces.map(p => p.name).sort()
                 : ['Bangkok', 'Chiang Mai', 'Phuket', 'Chon Buri', 'Rayong', 'Khon Kaen', 'Nakhon Ratchasima', 'Songkhla'];
-            locEl.innerHTML = provList.map(p => `<option value="${p}">${p}</option>`).join('');
+            locEl.innerHTML = provList.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
         },
 
         onGlobalProvinceChange(provName) {

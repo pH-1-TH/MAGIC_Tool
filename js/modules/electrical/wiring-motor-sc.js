@@ -995,31 +995,32 @@ function renderMccTable() {
         return;
     }
 
+    const esc = window.escapeHtml || (v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
     tbody.innerHTML = mccBranches.map((b, idx) => {
         const isStandby = !!b.isStandby;
         const roleBtn = isStandby
-            ? `<button onclick="toggleMccStandby('${b.id}')" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30 hover:bg-amber-500/20 transition cursor-pointer" title="Click to toggle Duty / Standby">STANDBY</button>`
-            : `<button onclick="toggleMccStandby('${b.id}')" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/20 transition cursor-pointer" title="Click to toggle Duty / Standby">DUTY</button>`;
+            ? `<button onclick="toggleMccStandby('${esc(b.id)}')" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30 hover:bg-amber-500/20 transition cursor-pointer" title="Click to toggle Duty / Standby">STANDBY</button>`
+            : `<button onclick="toggleMccStandby('${esc(b.id)}')" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/20 transition cursor-pointer" title="Click to toggle Duty / Standby">DUTY</button>`;
 
         const starterOpts = ['DOL', 'SD', 'VFD', 'SS'].map(s => `<option value="${s}" ${b.starter === s ? 'selected' : ''}>${s}</option>`).join('');
 
         return `
-        <tr id="mcc_row_${b.id}" class="hover:bg-slate-50 dark:hover:bg-slate-750 transition-colors">
+        <tr id="mcc_row_${esc(b.id)}" class="hover:bg-slate-50 dark:hover:bg-slate-750 transition-colors">
             <td class="p-3 text-center text-slate-400 font-mono">${idx + 1}</td>
             <td class="p-3 font-bold text-slate-900 dark:text-white">
-                <input type="text" value="${b.tag}" onchange="updateMccBranch('${b.id}', 'tag', this.value)"
+                <input type="text" value="${esc(b.tag)}" onchange="updateMccBranch('${esc(b.id)}', 'tag', this.value)"
                     class="bg-transparent border-b border-dashed border-slate-300 dark:border-slate-600 focus:border-blue-500 outline-none w-28 text-xs font-bold text-slate-900 dark:text-white">
             </td>
             <td class="p-3">
-                <input type="text" value="${b.description || ''}" onchange="updateMccBranch('${b.id}', 'description', this.value)"
+                <input type="text" value="${esc(b.description || '')}" onchange="updateMccBranch('${esc(b.id)}', 'description', this.value)"
                     class="bg-transparent border-b border-dashed border-slate-300 dark:border-slate-600 focus:border-blue-500 outline-none w-44 text-xs text-slate-600 dark:text-slate-300">
             </td>
             <td class="p-3 text-right font-mono font-bold">
-                <input type="number" step="0.1" value="${b.kw}" onchange="updateMccBranch('${b.id}', 'kw', this.value)"
+                <input type="number" step="0.1" value="${Number(b.kw) || 0}" onchange="updateMccBranch('${esc(b.id)}', 'kw', this.value)"
                     class="bg-transparent border-b border-dashed border-slate-300 dark:border-slate-600 focus:border-blue-500 outline-none w-16 text-right font-mono text-xs font-bold">
             </td>
             <td class="p-3">
-                <select onchange="updateMccBranch('${b.id}', 'starter', this.value)"
+                <select onchange="updateMccBranch('${esc(b.id)}', 'starter', this.value)"
                     class="bg-transparent border border-slate-200 dark:border-slate-600 rounded px-1.5 py-0.5 text-xs font-semibold dark:bg-slate-800 cursor-pointer">
                     ${starterOpts}
                 </select>
@@ -1027,17 +1028,17 @@ function renderMccTable() {
             <td class="p-3 text-center">${roleBtn}</td>
             <td class="p-3 text-right font-mono font-bold text-slate-900 dark:text-white">${b.flc.toFixed(1)}</td>
             <td class="p-3 text-right font-mono font-bold text-yellow-600 dark:text-yellow-400">${b.breakerAt}A <span class="text-[10px] text-slate-400 font-normal">(${b.breakerAf})</span></td>
-            <td class="p-3 text-right text-[11px] font-semibold text-slate-700 dark:text-slate-300">${b.contactorStr}</td>
-            <td class="p-3 text-right text-[11px] font-mono text-slate-600 dark:text-slate-300">${b.overloadStr}</td>
-            <td class="p-3 font-mono text-[11px] text-blue-600 dark:text-blue-400">${b.cable}</td>
+            <td class="p-3 text-right text-[11px] font-semibold text-slate-700 dark:text-slate-300">${esc(b.contactorStr)}</td>
+            <td class="p-3 text-right text-[11px] font-mono text-slate-600 dark:text-slate-300">${esc(b.overloadStr)}</td>
+            <td class="p-3 font-mono text-[11px] text-blue-600 dark:text-blue-400">${esc(b.cable)}</td>
             <td class="p-3 text-right font-mono font-bold ${b.vdPct > 3 ? 'text-red-500' : 'text-emerald-600 dark:text-emerald-400'}">${b.vdPct.toFixed(1)}%</td>
             <td class="p-3 text-center">
                 <div class="flex items-center justify-center gap-1.5">
-                    <button onclick="duplicateMccBranch('${b.id}')" title="Duplicate branch"
+                    <button onclick="duplicateMccBranch('${esc(b.id)}')" title="Duplicate branch"
                         class="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition cursor-pointer">
                         <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
                     </button>
-                    <button onclick="deleteMccBranch('${b.id}')" title="Delete branch"
+                    <button onclick="deleteMccBranch('${esc(b.id)}')" title="Delete branch"
                         class="p-1 rounded hover:bg-red-100 dark:hover:bg-red-900/40 text-slate-400 hover:text-red-600 dark:hover:text-red-400 transition cursor-pointer">
                         <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                     </button>
@@ -1215,9 +1216,10 @@ function renderMccSld(meta) {
             `;
         }
 
+        const esc = window.escapeHtml || (v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
         svg += `
-        <!-- Branch #${i + 1}: ${b.tag} -->
-        <g class="mcc-branch-group cursor-pointer" onclick="highlightMccRow('${b.id}')">
+        <!-- Branch #${i + 1}: ${esc(b.tag)} -->
+        <g class="mcc-branch-group cursor-pointer" onclick="highlightMccRow('${esc(b.id)}')">
             <!-- Vertical Cubicle Boundary Outline -->
             <rect x="${x - 64}" y="222" width="128" height="315" rx="8" fill="#131d31" stroke="#1e293b" stroke-width="1" opacity="0.6"/>
 
@@ -1246,7 +1248,7 @@ function renderMccSld(meta) {
             
             <!-- Feeder Cable Label -->
             <rect x="${x - 56}" y="407" width="112" height="15" rx="3" fill="#0b1120" stroke="#1e293b" stroke-width="0.8"/>
-            <text x="${x}" y="418" fill="#38bdf8" font-size="7.5" font-weight="bold" font-family="monospace" text-anchor="middle">${b.cable}</text>
+            <text x="${x}" y="418" fill="#38bdf8" font-size="7.5" font-weight="bold" font-family="monospace" text-anchor="middle">${esc(b.cable)}</text>
 
             <!-- Motor Symbol (Circle with M 3~) -->
             <circle cx="${x}" cy="460" r="18" fill="#1e293b" stroke="${motorColor}" stroke-width="2.5"/>
@@ -1254,7 +1256,7 @@ function renderMccSld(meta) {
             <text x="${x + 11}" y="456" fill="#fbbf24" font-size="7" font-weight="bold">3~</text>
 
             <!-- Motor Tag -->
-            <text x="${x}" y="493" fill="#ffffff" font-size="10.5" font-weight="black" text-anchor="middle">${b.tag}</text>
+            <text x="${x}" y="493" fill="#ffffff" font-size="10.5" font-weight="black" text-anchor="middle">${esc(b.tag)}</text>
 
             <!-- Motor Power & FLC -->
             <text x="${x}" y="506" fill="#cbd5e1" font-size="8.5" font-weight="bold" text-anchor="middle">${b.kw} kW • ${b.flc.toFixed(1)}A</text>

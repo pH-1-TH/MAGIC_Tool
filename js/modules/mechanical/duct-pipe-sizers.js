@@ -1249,7 +1249,7 @@ updateDuctSizer = function() {
     _origUpdateDuctSizer();
     if (window.MagicStore) {
         const flow = parseFloat(document.getElementById('duct_flow')?.value) || 0;
-        const dMain = document.getElementById('duct_res_De_main')?.innerText || '--';
+        const dMain = document.getElementById('duct_res_D_main')?.innerText || '--';
         window.MagicStore.publish({
             ductFlowLps: flow,
             ductSizeText: dMain.replace(/\s+/g, ' ').trim()

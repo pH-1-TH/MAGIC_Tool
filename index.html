@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://cdn.tailwindcss.com https://cdn.sheetjs.com; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://cdn.sheetjs.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self';">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>M.A.G.I.C. Engineering Tools</title>
@@ -34,16 +35,16 @@
     <!-- Tailwind Base Overrides for Dark Mode support on native elements -->
     <style type="text/tailwindcss">
         @layer base {
-            body { @apply bg-cream dark:bg-slate-900 text-slate-800 dark:text-slate-200 transition-colors duration-300; }
-            input[type="number"], input[type="text"], select { @apply dark:bg-slate-700 dark:text-white dark:border-slate-600 transition-colors duration-300; }
-            canvas { @apply bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 transition-colors duration-300; }
+            body { @apply bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200 transition-colors duration-200; }
+            input[type="number"], input[type="text"], select { @apply dark:bg-slate-800 dark:text-white dark:border-slate-700 transition-colors duration-200; }
+            canvas { @apply bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 transition-colors duration-200; }
         }
     </style>
 
-    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <link rel="stylesheet" href="css/magic-theme.css">
 </head>
-<body class="p-4 md:p-6 pb-24 text-slate-800 dark:text-slate-200">
+<body class="text-slate-800 dark:text-slate-200">
 
     <!-- Info Modal -->
     <div id="infoModal"
@@ -74,89 +75,148 @@
 
     <!-- SSOT Central Database & Live Parameter Hub Modal -->
     <div id="ssotModal" class="fixed inset-0 z-[110] bg-slate-900/65 hidden flex items-center justify-center p-4 backdrop-blur-sm no-print">
-        <div class="bg-white dark:bg-slate-800 w-full max-w-4xl rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
-            <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center bg-slate-50 dark:bg-slate-900/50">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-4xl rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center bg-slate-50 dark:bg-slate-900/80">
                 <div>
-                    <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">🔗 Single Source of Truth (SSOT) Central Engineering Database</h2>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">Live cross-module shared design state and standardized engineering lookup catalogs (<code>window.MagicDB</code> &amp; <code>window.MagicStore</code>).</p>
+                    <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Single Source of Truth (SSOT) Engineering Database</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Live cross-module shared state and standardized engineering lookup catalogs (<code>MagicDB</code> &amp; <code>MagicStore</code>).</p>
                 </div>
-                <button onclick="document.getElementById('ssotModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 dark:hover:text-white p-1">✕</button>
+                <button onclick="document.getElementById('ssotModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 dark:hover:text-white p-1.5 rounded-lg">✕</button>
             </div>
             <div id="ssotModalBody" class="p-6 max-h-[72vh] overflow-y-auto"></div>
-            <div class="px-6 py-4 bg-slate-50 dark:bg-slate-900/60 border-t border-slate-200 dark:border-slate-700 flex justify-between items-center text-xs">
-                <span class="text-slate-500 dark:text-slate-400">Tip: Inside any module, click the indigo <strong>🔗 Pull ... from SSOT</strong> button in the top bar to sync upstream results.</span>
-                <button onclick="document.getElementById('ssotModal').classList.add('hidden')" class="px-5 py-2 rounded-lg font-bold bg-blue-600 text-white">Close</button>
+            <div class="px-6 py-4 bg-slate-50 dark:bg-slate-900/80 border-t border-slate-200 dark:border-slate-800 flex justify-between items-center text-xs">
+                <span class="text-slate-500 dark:text-slate-400">Tip: Inside any module toolbar, click a sync chip to pull upstream parameters directly.</span>
+                <button onclick="document.getElementById('ssotModal').classList.add('hidden')" class="px-5 py-2 rounded-lg font-bold bg-blue-600 hover:bg-blue-500 text-white">Close</button>
             </div>
         </div>
     </div>
 
     <!-- Master Report Builder Modal -->
     <div id="masterReportModal" class="fixed inset-0 z-[110] bg-slate-900/65 hidden flex items-center justify-center p-4 backdrop-blur-sm no-print">
-        <div class="bg-white dark:bg-slate-800 w-full max-w-3xl rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
-            <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center bg-slate-50 dark:bg-slate-900/50">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-3xl rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center bg-slate-50 dark:bg-slate-900/80">
                 <div>
-                    <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">📑 Multi-Discipline Master Report Builder</h2>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">Select modules to compile into a unified Calculation Book (Print / PDF with Cover Page, TOC & Charts) or Multi-Sheet Excel Workbook.</p>
+                    <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Multi-Discipline Master Report Builder</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Compile selected modules into a formatted Calculation Book (Print / PDF) or Multi-Sheet Excel Workbook.</p>
                 </div>
-                <button onclick="document.getElementById('masterReportModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 dark:hover:text-white p-1">✕</button>
+                <button onclick="document.getElementById('masterReportModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 dark:hover:text-white p-1.5 rounded-lg">✕</button>
             </div>
             <div class="p-6 space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span class="font-bold text-slate-600 dark:text-slate-300">Quick Discipline Selection:</span>
+                    <span class="font-bold text-slate-600 dark:text-slate-300">Discipline Selection:</span>
                     <div class="flex flex-wrap gap-1.5">
-                        <button onclick="window.MagicIO.selectMasterDiscipline('all')" class="px-2.5 py-1 rounded bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold border border-blue-500/20">Select All (20)</button>
-                        <button onclick="window.MagicIO.selectMasterDiscipline('mechanical')" class="px-2.5 py-1 rounded bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold">Mechanical Only</button>
-                        <button onclick="window.MagicIO.selectMasterDiscipline('electrical')" class="px-2.5 py-1 rounded bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold">Electrical Only</button>
-                        <button onclick="window.MagicIO.selectMasterDiscipline('plumbing')" class="px-2.5 py-1 rounded bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold">Plumbing Only</button>
-                        <button onclick="window.MagicIO.selectMasterDiscipline('fire')" class="px-2.5 py-1 rounded bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold">Fire Only</button>
+                        <button onclick="window.MagicIO.selectMasterDiscipline('all')" class="px-2.5 py-1 rounded bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold border border-blue-500/20">Select All (22)</button>
+                        <button onclick="window.MagicIO.selectMasterDiscipline('mechanical')" class="px-2.5 py-1 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold">Mechanical</button>
+                        <button onclick="window.MagicIO.selectMasterDiscipline('electrical')" class="px-2.5 py-1 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold">Electrical</button>
+                        <button onclick="window.MagicIO.selectMasterDiscipline('plumbing')" class="px-2.5 py-1 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold">Plumbing</button>
+                        <button onclick="window.MagicIO.selectMasterDiscipline('fire')" class="px-2.5 py-1 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold">Fire</button>
                         <button onclick="window.MagicIO.selectMasterDiscipline('none')" class="px-2.5 py-1 rounded bg-rose-500/10 text-rose-600 dark:text-rose-400 font-semibold">Clear</button>
                     </div>
                 </div>
                 <div id="masterReportModuleList" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[52vh] overflow-y-auto pr-1"></div>
             </div>
-            <div class="px-6 py-4 bg-slate-50 dark:bg-slate-900/60 border-t border-slate-200 dark:border-slate-700 flex flex-wrap justify-between items-center gap-2">
+            <div class="px-6 py-4 bg-slate-50 dark:bg-slate-900/80 border-t border-slate-200 dark:border-slate-800 flex flex-wrap justify-between items-center gap-2">
                 <button onclick="document.getElementById('masterReportModal').classList.add('hidden')" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200">Cancel</button>
                 <div class="flex flex-wrap gap-2">
-                    <button onclick="window.MagicIO.generateMasterReport('xlsx')" class="px-4 py-2 rounded-lg text-xs font-bold bg-teal-600 hover:bg-teal-500 text-white shadow-sm">📊 Export Master .XLSX Workbook</button>
-                    <button onclick="window.MagicIO.generateMasterReport('print')" class="px-5 py-2 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white shadow-md shadow-blue-500/20">🖨️ Generate Master Calculation Book (Print / PDF)</button>
+                    <button onclick="window.MagicIO.generateMasterReport('xlsx')" class="px-4 py-2 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600 text-white">Export .XLSX Workbook</button>
+                    <button onclick="window.MagicIO.generateMasterReport('print')" class="px-5 py-2 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white shadow-sm">Print / PDF Calculation Book</button>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- Command Palette Modal (Ctrl+K / Cmd+K) -->
+    <div id="commandPaletteModal" onclick="if(event.target===this) closeCommandPalette()"
+        class="fixed inset-0 z-[130] bg-slate-950/70 hidden flex items-start justify-center pt-[12vh] p-4 backdrop-blur-xs no-print">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-xl rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+            <div class="flex items-center gap-2.5 px-4 py-3 border-b border-slate-200 dark:border-slate-800">
+                <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <input type="text" id="commandPaletteInput" placeholder="Jump to any of 22 engineering modules, settings, or actions..."
+                    oninput="renderCommandPalette(this.value)" onkeydown="handleCommandKey(event)"
+                    class="w-full bg-transparent border-none text-sm font-medium text-slate-900 dark:text-white outline-none placeholder:text-slate-400">
+                <kbd class="px-1.5 py-0.5 text-[10px] font-mono rounded bg-slate-100 dark:bg-slate-800 text-slate-500 border border-slate-200 dark:border-slate-700">ESC</kbd>
+            </div>
+            <div id="commandPaletteList" class="p-2 max-h-[52vh] overflow-y-auto space-y-1"></div>
         </div>
     </div>
 
     <!-- Dedicated Print / PDF Report Container (Visible during Separation / Master Report Printing) -->
     <div id="printReportContainer" class="hidden max-w-4xl mx-auto"></div>
 
-    <!-- Dark Mode Toggle Button (Top Right) -->
-    <button id="darkModeToggle" onclick="toggleDarkMode()" title="Toggle Dark Mode"
-        class="fixed top-4 right-4 z-50 bg-white dark:bg-slate-800 p-3 rounded-full shadow-lg border border-slate-200 dark:border-slate-700 text-amber-500 hover:scale-110 transition-transform focus:outline-none">
-        <!-- Sun Icon for Dark Mode -->
-        <svg id="themeIconLight" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
-            fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-            class="block">
-            <circle cx="12" cy="12" r="5" />
-            <path
-                d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" />
-        </svg>
-        <!-- Moon Icon for Light Mode -->
-        <svg id="themeIconDark" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
-            fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-            class="hidden">
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-        </svg>
-    </button>
+    <!-- Persistent Sticky Top Utility Bar (Least-Click Workspace Header) -->
+    <header id="magicTopBar"
+        class="fixed top-0 left-0 right-0 z-40 h-[52px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3 sm:px-4 flex items-center justify-between gap-2 no-print"
+        style="padding-top: var(--safe-top);">
+        <div class="flex items-center gap-2 min-w-0">
+            <button type="button" onclick="toggleSidebar()" title="Toggle Navigation Rail"
+                class="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>
+                </svg>
+            </button>
+            <button type="button" onclick="switchView('mainMenuPage')" class="flex items-center gap-2 text-left min-w-0 cursor-pointer">
+                <span class="w-7 h-7 rounded-lg bg-blue-600 text-white font-black text-xs flex items-center justify-center shrink-0">M</span>
+                <span class="text-xs font-extrabold tracking-tight text-slate-900 dark:text-white hidden sm:inline">M.A.G.I.C.</span>
+            </button>
+            <span class="text-slate-300 dark:text-slate-700 hidden md:inline">/</span>
+            <span id="topBarBreadcrumb" class="text-xs font-semibold text-slate-600 dark:text-slate-300 truncate hidden md:inline">Workspace Hub</span>
+        </div>
 
+        <!-- Center: Command Palette Search Trigger -->
+        <button type="button" onclick="openCommandPalette()"
+            class="flex-1 max-w-sm flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 hover:border-blue-500/60 text-xs text-slate-500 dark:text-slate-400 transition cursor-pointer">
+            <span class="flex items-center gap-2 truncate">
+                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <span class="truncate">Quick jump to tool or command...</span>
+            </span>
+            <kbd class="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-400 shrink-0">Ctrl K</kbd>
+        </button>
 
-        <!-- Hamburger System & Project Menu Button (Top Left) -->
-    <button id="hamburgerMenuBtn" type="button" onclick="toggleHamburgerMenu()" title="System Settings, SSOT Hub & Project Menu"
-        class="fixed top-4 left-4 z-50 bg-white dark:bg-slate-800 p-3 rounded-full shadow-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-blue-500 dark:hover:border-blue-400 hover:scale-110 transition-all focus:outline-none cursor-pointer no-print">
-        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="4" y1="6" x2="20" y2="6" />
-            <line x1="4" y1="12" x2="20" y2="12" />
-            <line x1="4" y1="18" x2="20" y2="18" />
-        </svg>
-    </button>
+        <!-- Right: 1-Click Units, Equipment, Reports, Theme & Project Menu -->
+        <div class="flex items-center gap-1.5 shrink-0">
+            <div class="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700" title="1-Click Global Unit System">
+                <button type="button" id="topUnitSI" onclick="setGlobalUnitQuick('SI')" class="px-2 py-0.5 text-[11px] font-bold rounded bg-blue-600 text-white cursor-pointer">SI</button>
+                <button type="button" id="topUnitIP" onclick="setGlobalUnitQuick('IP')" class="px-2 py-0.5 text-[11px] font-bold rounded text-slate-500 dark:text-slate-400 cursor-pointer">IP</button>
+            </div>
+            <button type="button" onclick="switchView('equipmentSchedulePage')" title="Global Equipment Schedule"
+                class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-blue-500 transition cursor-pointer">
+                <span>Equipment</span>
+                <span id="topBarEqCount" class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-blue-500/15 text-blue-600 dark:text-blue-400">0</span>
+            </button>
+            <button type="button" onclick="window.MagicIO && window.MagicIO.openMasterReportModal()" title="Master Calculation Report Builder"
+                class="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white transition cursor-pointer">
+                <span>Reports</span>
+            </button>
+            <button id="darkModeToggle" onclick="toggleDarkMode()" title="Toggle Dark / Light Theme"
+                class="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-amber-500 hover:border-blue-500 transition cursor-pointer">
+                <svg id="themeIconLight" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
+                    fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="block">
+                    <circle cx="12" cy="12" r="5" />
+                    <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" />
+                </svg>
+                <svg id="themeIconDark" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
+                    fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="hidden">
+                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+                </svg>
+            </button>
+            <button id="hamburgerMenuBtn" type="button" onclick="toggleHamburgerMenu()" title="Project Controls, SSOT & JSON Backup"
+                class="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-blue-500 transition cursor-pointer">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="4" y1="6" x2="20" y2="6" />
+                    <line x1="4" y1="12" x2="20" y2="12" />
+                    <line x1="4" y1="18" x2="20" y2="18" />
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Collapsible Left Engineering Navigation Rail -->
+    <div id="magicSidebarBackdrop" onclick="toggleSidebar(false)" class="hidden fixed inset-0 z-30 bg-slate-950/60 backdrop-blur-xs lg:hidden no-print"></div>
+    <aside id="magicSidebar"
+        class="fixed top-[52px] left-0 bottom-0 w-[248px] z-35 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 overflow-y-auto p-3 space-y-3 transition-transform duration-200 -translate-x-full lg:translate-x-0 no-print">
+        <div id="magicSidebarNav" class="space-y-3 pb-10"></div>
+    </aside>
 
     <!-- Slide-Out Hamburger Control Drawer (Global Settings, SSOT Hub, Import/Export & Master Report) -->
     <div id="hamburgerDrawer" class="hidden fixed inset-0 z-50 no-print">
@@ -283,6 +343,7 @@
         </aside>
     </div>
 
+    <main id="magicMainShell" class="pb-12">
     <!-- ================= GLOBAL SETTINGS FULL PAGE (ENGINEERING COMMAND CENTER) ================= -->
     <div id="globalSettingsPage" class="hidden max-w-6xl mx-auto space-y-6 py-4 page-container no-print">
         <!-- Sticky Top Action Header -->
@@ -773,34 +834,33 @@
             <h1 class="text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight transition-colors">
                 M.A.G.I.C. Engineering Tools</h1>
             <p
-                class="text-sm font-bold tracking-widest text-indigo-500 dark:text-indigo-400 uppercase mt-2 mb-4 transition-colors">
-                Mechanical And Guests In Ceilings</p>
-            <p class="text-lg text-slate-600 dark:text-slate-400 max-w-4xl mx-auto transition-colors">Select a module to
-                perform thermodynamic calculations, psychrometric plotting, and system analysis.</p>
+                class="text-xs font-extrabold tracking-widest text-blue-600 dark:text-blue-400 uppercase mt-2 mb-3 transition-colors">
+                Multi-Discipline MEP Engineering Workbench</p>
+            <p class="text-base text-slate-600 dark:text-slate-400 max-w-3xl mx-auto transition-colors">Select a calculation module or press <kbd class="px-1.5 py-0.5 text-xs font-mono rounded bg-slate-200/80 dark:bg-slate-800 border border-slate-300 dark:border-slate-700">Ctrl+K</kbd> to jump directly.</p>
         </div>
 
         <!-- Discipline Filter Tabs & Instant Search Bar -->
-        <div class="bg-white dark:bg-slate-800 p-3.5 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+        <div class="bg-white dark:bg-slate-900 p-3 rounded-xl shadow-xs border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
             <div class="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
                 <button type="button" data-disc="all" onclick="window.MagicRegistry.filterLanding('all')"
-                    class="landing-disc-tab disc-tab-active shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer bg-slate-100 dark:bg-slate-700/70 text-slate-700 dark:text-slate-200">
+                    class="landing-disc-tab disc-tab-active shrink-0 px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
                     All Disciplines (22)
                 </button>
                 <button type="button" data-disc="mechanical" onclick="window.MagicRegistry.filterLanding('mechanical')"
-                    class="landing-disc-tab shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer bg-slate-100 dark:bg-slate-700/70 text-slate-700 dark:text-slate-200">
-                    ⚙️ Mechanical & HVAC (10)
+                    class="landing-disc-tab shrink-0 px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+                    Mechanical &amp; HVAC (10)
                 </button>
                 <button type="button" data-disc="electrical" onclick="window.MagicRegistry.filterLanding('electrical')"
-                    class="landing-disc-tab shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer bg-slate-100 dark:bg-slate-700/70 text-slate-700 dark:text-slate-200">
-                    ⚡ Electrical (6)
+                    class="landing-disc-tab shrink-0 px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+                    Electrical (6)
                 </button>
                 <button type="button" data-disc="plumbing" onclick="window.MagicRegistry.filterLanding('plumbing')"
-                    class="landing-disc-tab shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer bg-slate-100 dark:bg-slate-700/70 text-slate-700 dark:text-slate-200">
-                    💧 Plumbing & Sanitary (3)
+                    class="landing-disc-tab shrink-0 px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+                    Plumbing &amp; Sanitary (3)
                 </button>
                 <button type="button" data-disc="fire" onclick="window.MagicRegistry.filterLanding('fire')"
-                    class="landing-disc-tab shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer bg-slate-100 dark:bg-slate-700/70 text-slate-700 dark:text-slate-200">
-                    🔥 Fire Protection (3)
+                    class="landing-disc-tab shrink-0 px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+                    Fire Protection (3)
                 </button>
             </div>
             <div class="relative min-w-[200px] sm:min-w-[240px]">
@@ -6249,6 +6309,13 @@
                         <h2 class="text-lg font-bold border-b pb-2">Site Data</h2>
                         <div class="grid grid-cols-2 gap-4">
                             <div class="col-span-2">
+                                <label class="block text-sm font-medium mb-1">Province / Location (Rainfall IDF)</label>
+                                <select id="pond_province" onchange="applyPondProvince()"
+                                    class="w-full p-2 border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-700 text-slate-900 dark:text-white font-bold focus:ring-2 focus:ring-blue-500 outline-none">
+                                    <option value="">-- Manual Input --</option>
+                                </select>
+                            </div>
+                            <div class="col-span-2">
                                 <label class="block text-sm font-medium mb-1">Rainfall Intensity (mm/hr)</label>
                                 <input type="number" id="pond_intensity" value="100"
                                     class="w-full p-2 border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none" oninput="calcPond()">
@@ -8093,6 +8160,7 @@
             <canvas id="wueChart" width="1000" height="380" class="w-full h-auto block mt-2 border-none"></canvas>
         </div>
     </div>
+    </main>
 
         <!-- ================= MOBILE BOTTOM NAVIGATION DOCK (iPhone 16 Pro / Galaxy Ultra) ================= -->
         <nav id="mobileBottomNav" aria-label="Mobile Quick Navigation"
@@ -8145,13 +8213,15 @@
             </div>
         </nav>
 
-        <!-- ================= MARQUEE FOOTER ================= -->
-        <div class="marquee-container">
-            <div class="marquee-content" id="marqueeContent">
-                ✦ M.A.G.I.C. Engineering Tools V. 1.11 &nbsp; | &nbsp; Precision Psychrometric & Hydraulic Calculations
-                ✦
-            </div>
-        </div>
+        <!-- ================= ENGINEERING STATUS BAR FOOTER ================= -->
+        <footer id="magicStatusBar"
+            class="fixed bottom-0 right-0 left-0 z-30 h-7 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-4 flex items-center justify-between text-[11px] font-mono text-slate-500 dark:text-slate-400 no-print">
+            <span id="magicStatusBarText" class="truncate">PRJ-2026-001 • SI • EIT • Bangkok • 22 Modules Active</span>
+            <span class="hidden md:flex items-center gap-2 shrink-0 text-emerald-600 dark:text-emerald-400 font-semibold">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                <span>Local Autosave Ready</span>
+            </span>
+        </footer>
 
 
     <!-- ================= M.A.G.I.C. MODULAR JAVASCRIPT ARCHITECTURE ================= -->

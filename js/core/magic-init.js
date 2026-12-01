@@ -1,12 +1,12 @@
 // ============================================================================
-// M.A.G.I.C. Application Bootstrap & Lifecycle Controller
+// M.A.G.I.C. Application Bootstrap & Non-Blocking Lifecycle Controller
 // File: js/core/magic-init.js
 // ============================================================================
 
 window.addEventListener('load', () => {
     try {
         if (typeof updateThemeIcon === 'function') updateThemeIcon();
-        if (typeof setRandomQuote === 'function') setRandomQuote();
+        if (typeof updateStatusBar === 'function') updateStatusBar();
         if (typeof populateCategories === 'function') populateCategories();
         if (typeof populateWiringTable === 'function') populateWiringTable();
         if (typeof populateWSFUTable === 'function') populateWSFUTable();
@@ -17,48 +17,79 @@ window.addEventListener('load', () => {
         if (document.getElementById('duct_unit')) document.getElementById('duct_unit').value = 'LPS';
         if (document.getElementById('pipe_unit')) document.getElementById('pipe_unit').value = 'LPM';
 
-        // Subscribe Landing Page Badges & Sync Buttons to SSOT Store
+        // Subscribe Landing Page Badges & App Shell to SSOT Store
         if (window.MagicStore && typeof window.updateLandingBadges === 'function') {
-            window.MagicStore.subscribe(() => window.updateLandingBadges());
+            window.MagicStore.subscribe(() => {
+                window.updateLandingBadges();
+                if (typeof updateTopBarState === 'function') updateTopBarState();
+            });
         }
 
-        // Inject Plug-in Module Toolbars (SSOT Sync, Local Settings, Separation Reports, Formula Ref)
+        // Inject Module Toolbars & Hydrate App Shell Sidebar
         if (window.MagicRegistry && typeof window.MagicRegistry.injectModuleToolbars === 'function') {
             window.MagicRegistry.injectModuleToolbars();
         }
-
-        // Render Global Project Header Badges
         if (window.MagicSettings && typeof window.MagicSettings.renderGlobalHeaderBadges === 'function') {
             window.MagicSettings.renderGlobalHeaderBadges();
         }
-
-        // Run initial calculation pass across all 20 modules to populate SSOT Store & Landing Badges
-        if (typeof updateAll === 'function') updateAll();
-        if (typeof updateLoadAnalyzer === 'function') updateLoadAnalyzer();
-        if (typeof updateDuctSizer === 'function') updateDuctSizer();
-        if (typeof updatePipeCalc === 'function') updatePipeCalc();
-        if (typeof updatePipeSizer === 'function') updatePipeSizer();
-        if (typeof updateCoolingTower === 'function') updateCoolingTower();
-        if (typeof updateROI === 'function') updateROI();
-        if (typeof renderEqTables === 'function') renderEqTables();
-        if (typeof calcWiring === 'function') calcWiring();
-        if (typeof calcTransformer === 'function') calcTransformer();
-        if (typeof calcMotor === 'function') calcMotor();
-        if (typeof calcSC === 'function') calcSC();
-        if (typeof calcWater === 'function') calcWater();
-        if (typeof calcStorm === 'function') calcStorm();
-        if (typeof calcPond === 'function') calcPond();
-        if (typeof calcFire === 'function') calcFire();
-        if (typeof calcFireWater === 'function') calcFireWater();
-        if (typeof calcESFR === 'function') calcESFR();
-        if (typeof updateFuel === 'function') updateFuel();
-        if (typeof updatePUE === 'function') updatePUE();
-        if (typeof updateWUE === 'function') updateWUE();
-        if (typeof calcStarter === 'function') calcStarter();
-
-        if (typeof window.updateLandingBadges === 'function') {
-            window.updateLandingBadges();
+        if (localStorage.getItem('magic_sidebar_collapsed') === '1' && window.innerWidth >= 1024) {
+            document.body.classList.add('sidebar-collapsed');
         }
+        if (typeof renderAppShellSidebar === 'function') renderAppShellSidebar();
+        if (typeof updateTopBarState === 'function') updateTopBarState();
+
+        // Restore active session view if available so refresh keeps workspace context
+        let savedView = null;
+        try { savedView = sessionStorage.getItem('magic_active_view'); } catch { }
+        if (savedView && document.getElementById(savedView) && savedView !== 'mainMenuPage') {
+            switchView(savedView);
+        } else {
+            if (typeof updateMobileNavActiveState === 'function') updateMobileNavActiveState('mainMenuPage');
+        }
+
+        // Defer non-blocking initial SSOT badge population across idle frames
+        const backgroundTasks = [
+            () => typeof updateAll === 'function' && updateAll(),
+            () => typeof updateLoadAnalyzer === 'function' && updateLoadAnalyzer(),
+            () => typeof updateDuctSizer === 'function' && updateDuctSizer(),
+            () => typeof updatePipeCalc === 'function' && updatePipeCalc(),
+            () => typeof updatePipeSizer === 'function' && updatePipeSizer(),
+            () => typeof updateCoolingTower === 'function' && updateCoolingTower(),
+            () => typeof updateROI === 'function' && updateROI(),
+            () => typeof renderEqTables === 'function' && renderEqTables(),
+            () => typeof calcWiring === 'function' && calcWiring(),
+            () => typeof calcTransformer === 'function' && calcTransformer(),
+            () => typeof calcMotor === 'function' && calcMotor(),
+            () => typeof calcSC === 'function' && calcSC(),
+            () => typeof calcWater === 'function' && calcWater(),
+            () => typeof calcStorm === 'function' && calcStorm(),
+            () => typeof calcPond === 'function' && calcPond(),
+            () => typeof calcFire === 'function' && calcFire(),
+            () => typeof calcFireWater === 'function' && calcFireWater(),
+            () => typeof calcESFR === 'function' && calcESFR(),
+            () => typeof updateFuel === 'function' && updateFuel(),
+            () => typeof updatePUE === 'function' && updatePUE(),
+            () => typeof updateWUE === 'function' && updateWUE(),
+            () => typeof calcStarter === 'function' && calcStarter()
+        ];
+
+        const scheduleIdle = window.requestIdleCallback || ((cb) => setTimeout(() => cb({ timeRemaining: () => 15 }), 16));
+        const runBatch = () => {
+            scheduleIdle((deadline) => {
+                while (backgroundTasks.length && (deadline.timeRemaining() > 2)) {
+                    const fn = backgroundTasks.shift();
+                    try { fn(); } catch { }
+                }
+                if (backgroundTasks.length) {
+                    runBatch();
+                } else {
+                    if (typeof window.updateLandingBadges === 'function') window.updateLandingBadges();
+                    if (typeof renderAppShellSidebar === 'function') renderAppShellSidebar();
+                    if (typeof refreshActiveCharts === 'function') refreshActiveCharts();
+                }
+            });
+        };
+        runBatch();
 
         if (typeof initHoverSounds === 'function') initHoverSounds();
         if (typeof window.bindAllCanvasesTouchBridge === 'function') {
@@ -70,7 +101,7 @@ window.addEventListener('load', () => {
             if (resizeTimer) clearTimeout(resizeTimer);
             resizeTimer = setTimeout(() => {
                 if (typeof refreshActiveCharts === 'function') refreshActiveCharts();
-            }, 60);
+            }, 80);
         };
         window.addEventListener('resize', handleViewportChange);
         window.addEventListener('orientationchange', () => {

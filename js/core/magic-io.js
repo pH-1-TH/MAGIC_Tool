@@ -77,9 +77,13 @@
     }
 
     function buildModuleReportHtml(moduleId, isPartofMaster = false) {
+        const esc = window.escapeHtml || (v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
         if (window.MagicRegistry) {
             const m = window.MagicRegistry.getById(moduleId);
-            if (m && typeof m.calcFn === 'function') m.calcFn();
+            if (m && typeof m.calcFn === 'function') {
+                window._magicForceDrawCharts = true;
+                try { m.calcFn(); } finally { window._magicForceDrawCharts = false; }
+            }
         }
         const { mod, inputs, results, chartDataUrl } = collectModuleDomData(moduleId);
         const eff = window.MagicSettings ? window.MagicSettings.getEffective(moduleId) : {};
@@ -90,20 +94,20 @@
                 <!-- Report Header -->
                 <div class="flex justify-between items-start border-b-2 border-slate-800 pb-4 mb-6">
                     <div>
-                        <div class="text-[11px] font-bold uppercase tracking-widest text-blue-700">${mod.disciplineLabel || 'MEP Engineering'} — Calculation Sheet</div>
-                        <h2 class="text-2xl font-black text-slate-900 mt-0.5">${mod.title}</h2>
-                        <div class="text-xs text-slate-600 mt-1">Standard Reference: <strong>${mod.standard}</strong> ${eff.isOverridden ? `• <em>Local Override Active (${eff.unitSystem})</em>` : `• Global (${eff.unitSystem || 'SI'})`}</div>
-                        ${eff.note ? `<div class="text-xs text-amber-700 font-semibold mt-1">Design Note: ${eff.note}</div>` : ''}
+                        <div class="text-[11px] font-bold uppercase tracking-widest text-blue-700">${esc(mod.disciplineLabel || 'MEP Engineering')} — Calculation Sheet</div>
+                        <h2 class="text-2xl font-black text-slate-900 mt-0.5">${esc(mod.title)}</h2>
+                        <div class="text-xs text-slate-600 mt-1">Standard Reference: <strong>${esc(mod.standard)}</strong> ${eff.isOverridden ? `• <em>Local Override Active (${esc(eff.unitSystem)})</em>` : `• Global (${esc(eff.unitSystem || 'SI')})`}</div>
+                        ${eff.note ? `<div class="text-xs text-amber-700 font-semibold mt-1">Design Note: ${esc(eff.note)}</div>` : ''}
                     </div>
                     <div class="text-right text-xs text-slate-600 space-y-0.5">
-                        <div class="font-bold text-slate-900">${eff.projectName || 'M.A.G.I.C. Project'}</div>
-                        <div>Code: ${eff.projectCode || 'PRJ-001'} • ${eff.revision || 'Rev. 0'}</div>
-                        <div>Location: ${eff.location || 'Bangkok'}</div>
+                        <div class="font-bold text-slate-900">${esc(eff.projectName || 'M.A.G.I.C. Project')}</div>
+                        <div>Code: ${esc(eff.projectCode || 'PRJ-001')} • ${esc(eff.revision || 'Rev. 0')}</div>
+                        <div>Location: ${esc(eff.location || 'Bangkok')}</div>
                         <div>Date: ${new Date().toISOString().slice(0, 10)}</div>
                     </div>
                 </div>
 
-                ${kb.summary ? `<p class="text-xs text-slate-600 italic mb-5 bg-slate-50 p-3 rounded-lg border border-slate-200">${kb.summary}</p>` : ''}
+                ${kb.summary ? `<p class="text-xs text-slate-600 italic mb-5 bg-slate-50 p-3 rounded-lg border border-slate-200">${esc(kb.summary)}</p>` : ''}
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
                     <!-- Inputs Table -->
@@ -113,8 +117,8 @@
                             <tbody>
                                 ${inputs.slice(0, 18).map(inp => `
                                     <tr class="border-b border-slate-100">
-                                        <td class="py-1.5 pr-2 text-slate-600 font-medium">${inp.label}</td>
-                                        <td class="py-1.5 pl-2 text-right font-mono font-bold text-slate-900">${inp.value}</td>
+                                        <td class="py-1.5 pr-2 text-slate-600 font-medium">${esc(inp.label)}</td>
+                                        <td class="py-1.5 pl-2 text-right font-mono font-bold text-slate-900">${esc(inp.value)}</td>
                                     </tr>
                                 `).join('')}
                             </tbody>
@@ -128,29 +132,29 @@
                             ${results.map(r => `
                                 <div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50/70 flex justify-between items-center">
                                     <div>
-                                        <div class="text-[10px] font-bold uppercase text-slate-500">${r.label}</div>
-                                        ${r.sub ? `<div class="text-[10px] text-slate-500 mt-0.5">${r.sub}</div>` : ''}
+                                        <div class="text-[10px] font-bold uppercase text-slate-500">${esc(r.label)}</div>
+                                        ${r.sub ? `<div class="text-[10px] text-slate-500 mt-0.5">${esc(r.sub)}</div>` : ''}
                                     </div>
-                                    <div class="text-sm font-black font-mono text-blue-700">${r.value}</div>
+                                    <div class="text-sm font-black font-mono text-blue-700">${esc(r.value)}</div>
                                 </div>
                             `).join('')}
                         </div>
                     </div>
                 </div>
 
-                ${chartDataUrl ? `
+                ${chartDataUrl && chartDataUrl.startsWith('data:image/') ? `
                     <div class="mt-4">
                         <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200 pb-1.5 mb-3">3. Analytical Diagram / Operating Curve</h3>
                         <div class="border border-slate-200 rounded-xl p-3 bg-slate-900 flex justify-center">
-                            <img src="${chartDataUrl}" alt="${mod.title} Chart" class="max-h-[300px] w-auto object-contain rounded" />
+                            <img src="${chartDataUrl}" alt="${esc(mod.title)} Chart" class="max-h-[300px] w-auto object-contain rounded" />
                         </div>
                     </div>
                 ` : ''}
 
                 <!-- Sign-off Footer -->
                 <div class="mt-6 pt-4 border-t border-slate-200 grid grid-cols-3 gap-4 text-xs text-slate-600">
-                    <div>Prepared By: <strong>${eff.engineerName || 'Lead Engineer'}</strong></div>
-                    <div>Checked By: <strong>${eff.reviewerName || 'Senior Reviewer'}</strong></div>
+                    <div>Prepared By: <strong>${esc(eff.engineerName || 'Lead Engineer')}</strong></div>
+                    <div>Checked By: <strong>${esc(eff.reviewerName || 'Senior Reviewer')}</strong></div>
                     <div class="text-right">M.A.G.I.C. Engineering Suite v3.0</div>
                 </div>
             </div>
@@ -176,66 +180,86 @@
                 domInputs,
                 eqRecords: typeof eqRecords !== 'undefined' ? eqRecords : [],
                 transLoads: typeof transLoads !== 'undefined' ? transLoads : [],
+                mccBranches: typeof mccBranches !== 'undefined' ? mccBranches : [],
                 ms_nodes: typeof ms_nodes !== 'undefined' ? ms_nodes : []
             };
 
             const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
-            const prjCode = (payload.settings.global && payload.settings.global.projectCode) || 'Project';
+            const prjCode = ((payload.settings.global && payload.settings.global.projectCode) || 'Project').replace(/[^A-Za-z0-9_-]/g, '_');
             a.href = url;
             a.download = `MAGIC_${prjCode}_${new Date().toISOString().slice(0, 10)}.magic.json`;
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
             URL.revokeObjectURL(url);
+            if (window.MagicSecurity) window.MagicSecurity.showToast('Project exported to .magic.json', 'success');
         },
 
-        // 2. Import Full Project (.magic.json)
+        // 2. Import Full Project (.magic.json) with size, structure & prototype-pollution checks
         importProjectJSON(fileInput) {
             const file = fileInput.files && fileInput.files[0];
             if (!file) return;
+            if (file.size > 5 * 1024 * 1024) {
+                if (window.MagicSecurity) window.MagicSecurity.showToast('File rejected: exceeds 5 MB security limit.', 'error');
+                fileInput.value = '';
+                return;
+            }
             const reader = new FileReader();
             reader.onload = (e) => {
                 try {
-                    const data = JSON.parse(e.target.result);
-                    if (data.settings && window.MagicSettings) {
+                    const parsed = JSON.parse(e.target.result);
+                    const data = window.sanitizePlainObject ? window.sanitizePlainObject(parsed) : parsed;
+                    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+                        throw new Error('Invalid project file root object');
+                    }
+                    if (data.settings && typeof data.settings === 'object' && window.MagicSettings) {
                         window.MagicSettings.importSettings(data.settings);
                     }
-                    if (data.ssotStore && window.MagicStore) {
+                    if (data.ssotStore && typeof data.ssotStore === 'object' && window.MagicStore) {
                         window.MagicStore.importState(data.ssotStore);
                     }
-                    if (data.domInputs) {
+                    if (data.domInputs && typeof data.domInputs === 'object') {
                         Object.keys(data.domInputs).forEach(id => {
+                            if (!/^[A-Za-z0-9_-]+$/.test(id) || id.startsWith('gs_') || id.startsWith('loc_')) return;
                             const el = document.getElementById(id);
-                            if (el) {
-                                if (el.type === 'checkbox') el.checked = Boolean(data.domInputs[id]);
-                                else el.value = data.domInputs[id];
-                            }
+                            if (!el || (el.tagName !== 'INPUT' && el.tagName !== 'SELECT' && el.tagName !== 'TEXTAREA')) return;
+                            if (el.type === 'checkbox') el.checked = Boolean(data.domInputs[id]);
+                            else el.value = String(data.domInputs[id] ?? '');
                         });
                     }
+                    if (Array.isArray(data.equipmentSchedule) && window.MagicEquipment && typeof window.MagicEquipment.importData === 'function') {
+                        window.MagicEquipment.importData(data.equipmentSchedule);
+                    }
                     if (Array.isArray(data.eqRecords) && typeof eqRecords !== 'undefined') {
-                        eqRecords = data.eqRecords;
+                        eqRecords = data.eqRecords.filter(r => r && typeof r === 'object');
                         if (typeof renderEqTables === 'function') renderEqTables();
                     }
                     if (Array.isArray(data.transLoads) && typeof transLoads !== 'undefined') {
-                        transLoads = data.transLoads;
+                        transLoads = data.transLoads.filter(l => l && typeof l === 'object');
                         if (typeof renderTransLoads === 'function') renderTransLoads();
                     }
+                    if (Array.isArray(data.mccBranches) && typeof mccBranches !== 'undefined') {
+                        mccBranches = data.mccBranches.filter(b => b && typeof b === 'object');
+                        if (typeof calcMCC === 'function') calcMCC();
+                    }
                     if (Array.isArray(data.ms_nodes) && typeof ms_nodes !== 'undefined' && data.ms_nodes.length > 0) {
-                        ms_nodes = data.ms_nodes;
+                        ms_nodes = data.ms_nodes.filter(n => n && typeof n === 'object');
                         if (typeof renderMsInputs === 'function') renderMsInputs();
                         if (typeof syncMsState === 'function') syncMsState();
                     }
-                    // Recalculate all modules
                     if (window.MagicRegistry) {
                         window.MagicRegistry.getAll().forEach(m => {
                             try { m.calcFn(); } catch (err) { }
                         });
                     }
                     if (typeof window.updateLandingBadges === 'function') window.updateLandingBadges();
+                    if (typeof renderAppShellSidebar === 'function') renderAppShellSidebar();
+                    if (window.MagicSecurity) window.MagicSecurity.showToast('Project restored from .magic.json', 'success');
                 } catch (err) {
                     console.error('Failed to import .magic.json project:', err);
+                    if (window.MagicSecurity) window.MagicSecurity.showToast('Invalid .magic.json project file', 'error');
                 }
                 fileInput.value = '';
             };
@@ -246,20 +270,21 @@
         exportSeparationReport(moduleId, format = 'print') {
             if (format === 'xlsx') {
                 if (typeof XLSX === 'undefined') return;
+                const safe = window.sanitizeSpreadsheetCell || (v => v);
                 const { mod, inputs, results } = collectModuleDomData(moduleId);
                 const g = window.MagicSettings ? window.MagicSettings.getEffective(moduleId) : {};
                 const rows = [
                     ["M.A.G.I.C. ENGINEERING TOOLS — MODULE SEPARATION REPORT"],
-                    ["Project", g.projectName || "", "Project Code", g.projectCode || ""],
-                    ["Module", mod.title, "Standard", mod.standard],
-                    ["Location", g.location || "", "Engineer", g.engineerName || ""],
-                    ["Date", new Date().toISOString().slice(0, 10), "Unit System", g.unitSystem || "SI"],
+                    ["Project", safe(g.projectName || ""), "Project Code", safe(g.projectCode || "")],
+                    ["Module", safe(mod.title), "Standard", safe(mod.standard)],
+                    ["Location", safe(g.location || ""), "Engineer", safe(g.engineerName || "")],
+                    ["Date", new Date().toISOString().slice(0, 10), "Unit System", safe(g.unitSystem || "SI")],
                     [],
                     ["1. DESIGN INPUT PARAMETERS", "VALUE"],
-                    ...inputs.map(i => [i.label, i.value]),
+                    ...inputs.map(i => [safe(i.label), safe(i.value)]),
                     [],
                     ["2. CALCULATED OUTPUTS", "RESULT", "NOTES / DETAILS"],
-                    ...results.map(r => [r.label, r.value, r.sub || ""])
+                    ...results.map(r => [safe(r.label), safe(r.value), safe(r.sub || "")])
                 ];
                 const wb = XLSX.utils.book_new();
                 const ws = XLSX.utils.aoa_to_sheet(rows);
@@ -326,21 +351,22 @@
 
             if (format === 'xlsx') {
                 if (typeof XLSX === 'undefined') return;
+                const safe = window.sanitizeSpreadsheetCell || (v => v);
                 const wb = XLSX.utils.book_new();
 
                 // Executive Summary Cover Sheet
                 const coverRows = [
                     ["M.A.G.I.C. ENGINEERING TOOLS SUITE — MASTER MEP CALCULATION WORKBOOK"],
-                    ["Project Name", g.projectName || "", "Project Code", g.projectCode || ""],
-                    ["Client", g.clientName || "", "Location", g.location || ""],
-                    ["Lead Engineer", g.engineerName || "", "Reviewer", g.reviewerName || ""],
-                    ["Revision", g.revision || "", "Date", new Date().toISOString().slice(0, 10)],
-                    ["Global Unit System", g.unitSystem || "SI", "Electrical Standard", g.electricalStd || "EIT"],
+                    ["Project Name", safe(g.projectName || ""), "Project Code", safe(g.projectCode || "")],
+                    ["Client", safe(g.clientName || ""), "Location", safe(g.location || "")],
+                    ["Lead Engineer", safe(g.engineerName || ""), "Reviewer", safe(g.reviewerName || "")],
+                    ["Revision", safe(g.revision || ""), "Date", new Date().toISOString().slice(0, 10)],
+                    ["Global Unit System", safe(g.unitSystem || "SI"), "Electrical Standard", safe(g.electricalStd || "EIT")],
                     [],
                     ["EXECUTIVE SUMMARY — INCLUDED MODULES", "DISCIPLINE", "STANDARD", "KEY OUTPUT SUMMARY"],
                     ...selectedIds.map(id => {
                         const m = window.MagicRegistry.getById(id);
-                        return [m.title, m.disciplineLabel, m.standard, typeof m.getBadge === 'function' ? m.getBadge(s) : ''];
+                        return [safe(m.title), safe(m.disciplineLabel), safe(m.standard), safe(typeof m.getBadge === 'function' ? m.getBadge(s) : '')];
                     })
                 ];
                 const wsCover = XLSX.utils.aoa_to_sheet(coverRows);
@@ -349,27 +375,29 @@
                 selectedIds.forEach((id, idx) => {
                     const { mod, inputs, results } = collectModuleDomData(id);
                     const sheetRows = [
-                        [`${mod.title.toUpperCase()} (${mod.standard})`],
-                        ["Discipline", mod.disciplineLabel],
+                        [safe(`${mod.title.toUpperCase()} (${mod.standard})`)],
+                        ["Discipline", safe(mod.disciplineLabel)],
                         [],
                         ["INPUT PARAMETER", "VALUE"],
-                        ...inputs.map(i => [i.label, i.value]),
+                        ...inputs.map(i => [safe(i.label), safe(i.value)]),
                         [],
                         ["CALCULATED OUTPUT", "RESULT", "DETAILS"],
-                        ...results.map(r => [r.label, r.value, r.sub || ""])
+                        ...results.map(r => [safe(r.label), safe(r.value), safe(r.sub || "")])
                     ];
                     const ws = XLSX.utils.aoa_to_sheet(sheetRows);
                     const tabName = `${String(idx + 1).padStart(2, '0')}_${mod.title.replace(/[^a-zA-Z0-9]/g, '').slice(0, 24)}`;
                     XLSX.utils.book_append_sheet(wb, ws, tabName);
                 });
 
-                XLSX.writeFile(wb, `MAGIC_Master_Report_${g.projectCode || 'MEP'}.xlsx`);
+                const safeCode = (g.projectCode || 'MEP').replace(/[^A-Za-z0-9_-]/g, '_');
+                XLSX.writeFile(wb, `MAGIC_Master_Report_${safeCode}.xlsx`);
                 return;
             }
 
             // Print / PDF Multi-Page Master Calculation Book
             const container = document.getElementById('printReportContainer');
             if (!container) return;
+            const esc = window.escapeHtml || (v => String(v ?? ''));
 
             const coverHtml = `
                 <div class="bg-white text-slate-900 p-10 rounded-2xl border-2 border-slate-900 mb-8 report-page-break">
@@ -378,14 +406,14 @@
                     <p class="text-sm text-slate-600 mb-8">Consolidated Mechanical, Electrical, Plumbing & Fire Protection Design Book</p>
 
                     <div class="grid grid-cols-2 gap-4 p-5 rounded-xl bg-slate-50 border border-slate-200 text-xs mb-8">
-                        <div><span class="text-slate-500">Project Name:</span> <strong class="text-slate-900">${g.projectName}</strong></div>
-                        <div><span class="text-slate-500">Project Code:</span> <strong class="text-slate-900">${g.projectCode} (${g.revision})</strong></div>
-                        <div><span class="text-slate-500">Client:</span> <strong class="text-slate-900">${g.clientName}</strong></div>
-                        <div><span class="text-slate-500">Site Location:</span> <strong class="text-slate-900">${g.location}</strong></div>
-                        <div><span class="text-slate-500">Lead Engineer:</span> <strong class="text-slate-900">${g.engineerName}</strong></div>
-                        <div><span class="text-slate-500">Checked By:</span> <strong class="text-slate-900">${g.reviewerName}</strong></div>
-                        <div><span class="text-slate-500">Global Units:</span> <strong class="text-slate-900">${g.unitSystem}</strong></div>
-                        <div><span class="text-slate-500">Electrical Standard:</span> <strong class="text-slate-900">${g.electricalStd} (${g.voltage3P}V)</strong></div>
+                        <div><span class="text-slate-500">Project Name:</span> <strong class="text-slate-900">${esc(g.projectName)}</strong></div>
+                        <div><span class="text-slate-500">Project Code:</span> <strong class="text-slate-900">${esc(g.projectCode)} (${esc(g.revision)})</strong></div>
+                        <div><span class="text-slate-500">Client:</span> <strong class="text-slate-900">${esc(g.clientName)}</strong></div>
+                        <div><span class="text-slate-500">Site Location:</span> <strong class="text-slate-900">${esc(g.location)}</strong></div>
+                        <div><span class="text-slate-500">Lead Engineer:</span> <strong class="text-slate-900">${esc(g.engineerName)}</strong></div>
+                        <div><span class="text-slate-500">Checked By:</span> <strong class="text-slate-900">${esc(g.reviewerName)}</strong></div>
+                        <div><span class="text-slate-500">Global Units:</span> <strong class="text-slate-900">${esc(g.unitSystem)}</strong></div>
+                        <div><span class="text-slate-500">Electrical Standard:</span> <strong class="text-slate-900">${esc(g.electricalStd)} (${esc(g.voltage3P)}V)</strong></div>
                     </div>
 
                     <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700 border-b-2 border-slate-800 pb-2 mb-3">Table of Contents & Executive SSOT Summary</h2>
@@ -405,10 +433,10 @@
                                 return `
                                     <tr class="border-b border-slate-200">
                                         <td class="p-2 font-mono">${i + 1}</td>
-                                        <td class="p-2 font-bold text-slate-900">${m.title}</td>
-                                        <td class="p-2 text-slate-600">${m.disciplineLabel}</td>
-                                        <td class="p-2 text-slate-600">${m.standard}</td>
-                                        <td class="p-2 text-right font-mono font-bold text-blue-700">${typeof m.getBadge === 'function' ? m.getBadge(s) : ''}</td>
+                                        <td class="p-2 font-bold text-slate-900">${esc(m.title)}</td>
+                                        <td class="p-2 text-slate-600">${esc(m.disciplineLabel)}</td>
+                                        <td class="p-2 text-slate-600">${esc(m.standard)}</td>
+                                        <td class="p-2 text-right font-mono font-bold text-blue-700">${esc(typeof m.getBadge === 'function' ? m.getBadge(s) : '')}</td>
                                     </tr>
                                 `;
                             }).join('')}

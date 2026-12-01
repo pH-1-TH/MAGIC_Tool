@@ -101,22 +101,23 @@ function renderEqTables() {
         return;
     }
 
+    const esc = window.escapeHtml || (v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
     listBody.innerHTML = eqRecords.map(r => `
     <tr class="border-b border-slate-100 dark:border-slate-700/50 hover:bg-slate-50 dark:hover:bg-slate-800/80 transition-colors">
         <td class="p-2">
-            <input type="text" value="${r.name}" onchange="editEqRecord(${r.id}, 'name', this.value)" class="w-full bg-transparent font-semibold border-b border-dashed border-slate-300 dark:border-slate-600 focus:border-yellow-500 outline-none px-1 py-0.5">
+            <input type="text" value="${esc(r.name)}" onchange="editEqRecord(${r.id}, 'name', this.value)" class="w-full bg-transparent font-semibold border-b border-dashed border-slate-300 dark:border-slate-600 focus:border-yellow-500 outline-none px-1 py-0.5">
         </td>
         <td class="p-2">
-            <input type="text" value="${r.building}" onchange="editEqRecord(${r.id}, 'building', this.value)" class="w-16 bg-transparent text-xs text-slate-600 dark:text-slate-400 border-b border-dashed border-slate-300 dark:border-slate-600 focus:border-yellow-500 outline-none px-1 py-0.5">
+            <input type="text" value="${esc(r.building)}" onchange="editEqRecord(${r.id}, 'building', this.value)" class="w-16 bg-transparent text-xs text-slate-600 dark:text-slate-400 border-b border-dashed border-slate-300 dark:border-slate-600 focus:border-yellow-500 outline-none px-1 py-0.5">
         </td>
         <td class="p-2">
-            <input type="text" value="${r.floor}" onchange="editEqRecord(${r.id}, 'floor', this.value)" class="w-12 bg-transparent text-xs text-slate-600 dark:text-slate-400 border-b border-dashed border-slate-300 dark:border-slate-600 focus:border-yellow-500 outline-none px-1 py-0.5">
+            <input type="text" value="${esc(r.floor)}" onchange="editEqRecord(${r.id}, 'floor', this.value)" class="w-12 bg-transparent text-xs text-slate-600 dark:text-slate-400 border-b border-dashed border-slate-300 dark:border-slate-600 focus:border-yellow-500 outline-none px-1 py-0.5">
         </td>
         <td class="p-2">
-            <input type="text" value="${r.zone}" onchange="editEqRecord(${r.id}, 'zone', this.value)" class="w-16 bg-transparent text-xs text-slate-600 dark:text-slate-400 border-b border-dashed border-slate-300 dark:border-slate-600 focus:border-yellow-500 outline-none px-1 py-0.5">
+            <input type="text" value="${esc(r.zone)}" onchange="editEqRecord(${r.id}, 'zone', this.value)" class="w-16 bg-transparent text-xs text-slate-600 dark:text-slate-400 border-b border-dashed border-slate-300 dark:border-slate-600 focus:border-yellow-500 outline-none px-1 py-0.5">
         </td>
-        <td class="p-2 text-slate-600 dark:text-slate-400 text-xs px-2 whitespace-nowrap">${r.cat}</td>
-        <td class="p-2 text-slate-500 dark:text-slate-500 text-xs px-2 whitespace-nowrap">${r.subcat}</td>
+        <td class="p-2 text-slate-600 dark:text-slate-400 text-xs px-2 whitespace-nowrap">${esc(r.cat)}</td>
+        <td class="p-2 text-slate-500 dark:text-slate-500 text-xs px-2 whitespace-nowrap">${esc(r.subcat)}</td>
         <td class="p-2 text-center">
             <input type="number" value="${r.cap}" onchange="editEqRecord(${r.id}, 'cap', this.value)" class="w-16 bg-transparent text-center border-b border-dashed border-slate-300 dark:border-slate-600 focus:border-yellow-500 outline-none px-1 py-0.5">
         </td>
@@ -156,7 +157,7 @@ function renderEqTables() {
 
     pivotBody.innerHTML = Object.keys(pivot).map(key => `
     <tr class="border-b border-slate-100 dark:border-slate-700/50">
-        <td class="p-3 border-r border-slate-100 dark:border-slate-700/50 font-semibold">${key}</td>
+        <td class="p-3 border-r border-slate-100 dark:border-slate-700/50 font-semibold">${esc(key)}</td>
         <td class="p-3 border-r border-slate-100 dark:border-slate-700/50 text-center">${pivot[key].count}</td>
         <td class="p-3 text-right font-mono font-bold text-slate-800 dark:text-slate-200">${pivot[key].kw.toFixed(2)}</td>
         <td class="p-3 text-right font-mono font-bold text-slate-800 dark:text-slate-200">${pivot[key].kva.toFixed(2)}</td>
@@ -186,18 +187,17 @@ function exportEqToExcel() {
         totalKVA += r.kva;
     });
 
+    const safeCell = window.sanitizeSpreadsheetCell || (v => v);
     const pivotData = [[pivotNames[pivotBy], "Items Count", "Sum kW", "Sum kVA"]];
     Object.keys(pivot).forEach(key => {
-        // Keep values as Numbers for correct formatting in Excel
-        pivotData.push([key, pivot[key].count, Number(pivot[key].kw.toFixed(2)), Number(pivot[key].kva.toFixed(2))]);
+        pivotData.push([safeCell(key), pivot[key].count, Number(pivot[key].kw.toFixed(2)), Number(pivot[key].kva.toFixed(2))]);
     });
-    pivotData.push([]); // Empty row for spacing
+    pivotData.push([]);
     pivotData.push(["TOTAL", eqRecords.length, Number(totalKW.toFixed(2)), Number(totalKVA.toFixed(2))]);
 
-    // 2. Prepare Detailed Equipment List Data
     const listData = [["Equip. Name", "Building", "Floor", "Zone", "Category", "Sub-Category", "Cap (Ton)", "E-Factor", "PF", "kW", "kVA"]];
     eqRecords.forEach(r => {
-        listData.push([r.name, r.building, r.floor, r.zone, r.cat, r.subcat, r.cap, Number(r.efactor.toFixed(2)), Number(r.pf.toFixed(2)), Number(r.kw.toFixed(2)), Number(r.kva.toFixed(2))]);
+        listData.push([safeCell(r.name), safeCell(r.building), safeCell(r.floor), safeCell(r.zone), safeCell(r.cat), safeCell(r.subcat), r.cap, Number(r.efactor.toFixed(2)), Number(r.pf.toFixed(2)), Number(r.kw.toFixed(2)), Number(r.kva.toFixed(2))]);
     });
 
     // 3. Generate Workbook
@@ -563,10 +563,11 @@ function renderTransLoads(fullRerender = true) {
         return;
     }
 
+    const esc = window.escapeHtml || (v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
     body.innerHTML = transLoads.map(l => {
         const typeInfo = EIT_LOAD_TYPES[l.loadType] || EIT_LOAD_TYPES.Other;
         const typeOptions = Object.keys(EIT_LOAD_TYPES).map(k => `
-            <option value="${k}" ${k === l.loadType ? 'selected' : ''}>${EIT_LOAD_TYPES[k].icon} ${EIT_LOAD_TYPES[k].label}</option>
+            <option value="${k}" ${k === l.loadType ? 'selected' : ''}>${EIT_LOAD_TYPES[k].label}</option>
         `).join('');
 
         const isZeroDf = l.demandFactor === 0;
@@ -575,7 +576,7 @@ function renderTransLoads(fullRerender = true) {
         return `
         <tr class="border-b border-slate-100 dark:border-slate-700/50 hover:bg-slate-50 dark:hover:bg-slate-800/80 transition-colors ${rowClass}">
             <td class="p-2.5">
-                <div class="font-medium text-slate-800 dark:text-slate-100">${l.name}</div>
+                <div class="font-medium text-slate-800 dark:text-slate-100">${esc(l.name)}</div>
                 ${l.isStandby ? '<div class="text-[10px] text-slate-400">🛡️ Standby Unit (Excluded from Peak)</div>' : ''}
                 ${l.loadType === 'FirePump' ? '<div class="text-[10px] text-red-500 font-medium">🔥 Emergency Load (NFPA 20 / EIT Non-coincident)</div>' : ''}
             </td>

@@ -107,10 +107,15 @@ function applyProvData(provName, type) {
         stormBaseIntensity = prov.intensity;
         applyStormInterval();
     } else if (type === 'pond') {
-        // Provincial rainfall intensity is used to determine volume requirement
-        // For simplified retention, we assume Intensity * Duration logic
-        document.getElementById('pond_diff').value = (prov.intensity / 2).toFixed(0);
-        calcPond();
+        const pondIntEl = document.getElementById('pond_intensity');
+        if (pondIntEl) {
+            pondIntEl.value = String(prov.intensity);
+        }
+        const pondPostEl = document.getElementById('pond_c_post');
+        if (pondPostEl && prov.C !== undefined) {
+            pondPostEl.value = String(prov.C);
+        }
+        if (typeof calcPond === 'function') calcPond();
     }
 }
 

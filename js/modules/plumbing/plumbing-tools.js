@@ -116,6 +116,15 @@ function calcStorm() {
     document.getElementById('storm_res_interval').innerText = intervalText;
 }
 
+function applyPondProvince() {
+    const provName = document.getElementById('pond_province')?.value;
+    if (provName && typeof applyProvData === 'function') {
+        applyProvData(provName, 'pond');
+    } else {
+        calcPond();
+    }
+}
+
 function calcPond() {
     const A = parseFloat(document.getElementById('pond_area').value) || 0;
     const Cpre = parseFloat(document.getElementById('pond_c_pre').value) || 0.3;
@@ -123,8 +132,33 @@ function calcPond() {
     const dur = parseFloat(document.getElementById('pond_duration').value) || 60;
     const intensity = parseFloat(document.getElementById('pond_intensity').value) || 100;
 
-    const vol = (Cpost - Cpre) * (intensity / 1000) * (dur / 60) * A;
-    document.getElementById('pond_res_vol').innerText = `${vol.toFixed(1)} m³`;
+    const deltaC = Math.max(0, Cpost - Cpre);
+    const vol = deltaC * (intensity / 1000) * (dur / 60) * A;
+    const qPreLps = (Cpre * intensity * A) / 3600;
+    const qPostLps = (Cpost * intensity * A) / 3600;
+
+    const volEl = document.getElementById('pond_res_vol');
+    if (volEl) volEl.innerText = `${vol.toFixed(1)} m³`;
+
+    const flowsEl = document.getElementById('pond_res_flows');
+    if (flowsEl) flowsEl.innerText = `Pre-Dev: ${qPreLps.toFixed(1)} L/s → Post-Dev: ${qPostLps.toFixed(1)} L/s`;
+
+    const depthBody = document.getElementById('pond_depth_body');
+    if (depthBody) {
+        const depths = [1.0, 1.5, 2.0, 2.5, 3.0];
+        depthBody.innerHTML = depths.map(d => {
+            const area = d > 0 ? vol / d : 0;
+            const sideW = Math.sqrt(Math.max(0, area) / 1.5);
+            const sideL = sideW * 1.5;
+            return `
+                <tr class="hover:bg-slate-100/70 dark:hover:bg-slate-800/50">
+                    <td class="py-1.5 font-semibold">${d.toFixed(1)} m</td>
+                    <td class="py-1.5 text-right">${area.toFixed(1)} m²</td>
+                    <td class="py-1.5 text-right text-slate-500 dark:text-slate-400">${sideL.toFixed(1)} × ${sideW.toFixed(1)} m</td>
+                </tr>
+            `;
+        }).join('');
+    }
 }
 
 

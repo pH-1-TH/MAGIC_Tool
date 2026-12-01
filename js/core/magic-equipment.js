@@ -433,11 +433,12 @@
         // --------------------------------------------------------------------
         exportXlsx() {
             if (typeof XLSX === 'undefined') { alert('SheetJS (XLSX) library not loaded.'); return; }
+            const safe = window.sanitizeSpreadsheetCell || (v => v);
             const header = COLUMNS.map(c => c[1]).concat(['Total kW', 'Total kVA']);
-            const rows = items.map(eq => COLUMNS.map(c => eq[c[0]]).concat([Number(totalKw(eq).toFixed(2)), Number(totalKva(eq).toFixed(2))]));
+            const rows = items.map(eq => COLUMNS.map(c => safe(eq[c[0]])).concat([Number(totalKw(eq).toFixed(2)), Number(totalKva(eq).toFixed(2))]));
             const wb = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([header].concat(rows)), 'Equipment Schedule');
-            const prj = (window.MagicSettings && window.MagicSettings.getGlobal().projectCode) || 'Project';
+            const prj = ((window.MagicSettings && window.MagicSettings.getGlobal().projectCode) || 'Project').replace(/[^A-Za-z0-9_-]/g, '_');
             XLSX.writeFile(wb, `MAGIC_${prj}_Equipment_Schedule.xlsx`);
         },
 
@@ -702,11 +703,12 @@
             if (!MODULE_BINDINGS[moduleId]) return '';
             return `
                 <button type="button" onclick="window.MagicEquipment.openPicker('${moduleId}')"
-                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold bg-violet-500/10 hover:bg-violet-500/20 text-violet-600 dark:text-violet-300 border border-violet-500/25 transition cursor-pointer"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-semibold bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-300 border border-blue-500/25 transition cursor-pointer"
                     title="Fill inputs from the Global Equipment Schedule">
-                    <span>📋 From Equipment</span>
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect width="6" height="4" x="9" y="3" rx="1"/></svg>
+                    <span>Equipment</span>
                 </button>
-                <span id="eq_ref_badge_${moduleId}" class="hidden px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-violet-600 text-white"></span>`;
+                <span id="eq_ref_badge_${moduleId}" class="hidden px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-600 text-white"></span>`;
         }
     };
 

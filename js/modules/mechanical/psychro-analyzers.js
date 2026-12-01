@@ -1007,12 +1007,15 @@ const _origUpdateAll = updateAll;
 updateAll = function() {
     _origUpdateAll();
     if (window.MagicStore) {
-        const qTot = parseFloat(document.getElementById('cc_tot')?.innerText) || 0;
-        const flow = parseFloat(document.getElementById('flowRate')?.value) || 0;
+        const qTot = parseFloat(document.getElementById('coilQt')?.innerText) || 0;
+        const f1 = parseFloat(document.getElementById('flow1')?.value) || 0;
+        const f2 = parseFloat(document.getElementById('flow2')?.value) || 0;
+        const unit = document.getElementById('flowUnit')?.value || 'LPS';
+        const totalFlowLps = unit === 'CFM' ? (f1 + f2) * 0.471947 : (unit === 'CMH' ? (f1 + f2) / 3.6 : (f1 + f2));
         window.MagicStore.publish({
             hvacCoolingLoadKw: qTot,
             hvacCoolingLoadRt: qTot / 3.51685,
-            hvacSupplyAirLps: flow
+            hvacSupplyAirLps: totalFlowLps
         }, 'analyzerPage');
     }
 };
@@ -1021,11 +1024,14 @@ const _origUpdateLoadAnalyzer = updateLoadAnalyzer;
 updateLoadAnalyzer = function() {
     _origUpdateLoadAnalyzer();
     if (window.MagicStore) {
-        const qTot = parseFloat(document.getElementById('load_cc_tot')?.innerText) || 0;
-        const saFlow = parseFloat(document.getElementById('load_res_flow_lps')?.innerText) || 0;
+        const qTot = parseFloat(document.getElementById('load_coilQt')?.innerText) || 0;
+        const saFlowText = document.getElementById('load_sysTotalFlow')?.innerText || '0';
+        const rawFlow = parseFloat(saFlowText) || 0;
+        const unit = document.getElementById('load_flowUnit')?.value || 'LPS';
+        const saFlowLps = unit === 'CFM' ? rawFlow * 0.471947 : (unit === 'CMH' ? rawFlow / 3.6 : rawFlow);
         window.MagicStore.publish({
             hvacRoomCoolingKw: qTot,
-            hvacRoomSupplyLps: saFlow
+            hvacRoomSupplyLps: saFlowLps
         }, 'loadAnalyzerPage');
     }
 };
