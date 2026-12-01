@@ -181,7 +181,7 @@
             });
             this.renderGlobalHeaderBadges();
             this.renderOverridesMatrix();
-            this.showToast('All 20 modules reset to inherit Global Settings');
+            this.showToast('All 23 modules reset to inherit Global Settings');
         },
 
         resetFactoryDefaults() {
@@ -584,7 +584,7 @@
             });
             this.updateGlobal(updates, true);
             this.loadGlobalPageUI();
-            this.showToast('✅ Global Settings Saved & Propagated Across All 20 Modules');
+            this.showToast('✅ Global Settings Saved & Propagated Across All 23 Modules');
             if (returnToMenu && typeof switchView === 'function') {
                 switchView('mainMenuPage');
             }

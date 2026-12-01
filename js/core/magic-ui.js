@@ -323,15 +323,16 @@ function updateStatusBar() {
     const g = (window.MagicSettings && typeof window.MagicSettings.getGlobal === 'function')
         ? window.MagicSettings.getGlobal()
         : { projectCode: 'PRJ-2026-001', unitSystem: 'SI', location: 'Bangkok', electricalStd: 'EIT', oaDbC: 35, oaWbC: 28 };
-    const modCount = window.MagicRegistry ? window.MagicRegistry.getAll().length : 22;
-    barEl.innerText = `${g.projectCode || 'PRJ-001'}  •  ${g.unitSystem || 'SI'}  •  ${g.electricalStd || 'EIT'}  •  ${g.location || 'Bangkok'} (${g.oaDbC ?? 35}°C / ${g.oaWbC ?? 28}°C)  •  ${modCount} Modules Active`;
+    const ver = (window.MagicDB && window.MagicDB.version) || '3.1.0';
+    const modCount = window.MagicRegistry ? window.MagicRegistry.getAll().length : 23;
+    barEl.innerText = `v${ver}  •  ${g.projectCode || 'PRJ-001'}  •  ${g.unitSystem || 'SI'}  •  ${g.electricalStd || 'EIT'}  •  ${g.location || 'Bangkok'} (${g.oaDbC ?? 35}°C / ${g.oaWbC ?? 28}°C)  •  ${modCount} Modules Active`;
 }
 
 function setGlobalUnitQuick(sys) {
     if (!window.MagicSettings) return;
     const g = window.MagicSettings.getGlobal();
     if (g.unitSystem === sys) return;
-    window.MagicSettings.saveGlobal({ unitSystem: sys });
+    window.MagicSettings.updateGlobal({ unitSystem: sys }, true);
     updateTopBarState();
     window.MagicSecurity.showToast(`Switched global units to ${sys === 'IP' ? 'IP (Imperial)' : 'SI (Metric)'}`, 'success');
 }

@@ -454,7 +454,7 @@ function solveWaterDemandProject(projInput) {
             coldPeakGpm, coldPeakLps,
             hotPeakGpm, hotPeakLps,
             hwrFlowLps,
-            qTotHunterGpm, qCwHunterGpm, qHwHunterGpm,
+            qHunterTotLps, qTotHunterGpm, qCwHunterGpm, qHwHunterGpm,
             qBsEnPeakLps, qBsEnPeakGpm,
             qUpcPeakLps, qUpcPeakGpm,
             contLps, contGpm

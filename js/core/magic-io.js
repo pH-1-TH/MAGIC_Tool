@@ -160,7 +160,7 @@
                 <div class="mt-6 pt-4 border-t border-slate-200 grid grid-cols-3 gap-4 text-xs text-slate-600">
                     <div>Prepared By: <strong>${esc(eff.engineerName || 'Lead Engineer')}</strong></div>
                     <div>Checked By: <strong>${esc(eff.reviewerName || 'Senior Reviewer')}</strong></div>
-                    <div class="text-right">M.A.G.I.C. Engineering Suite v3.0</div>
+                    <div class="text-right">M.A.G.I.C. Engineering Suite v3.1.0</div>
                 </div>
             </div>
         `;
@@ -177,7 +177,7 @@
 
             const payload = {
                 app: "M.A.G.I.C. Engineering Tools Suite",
-                version: "3.0.0",
+                version: "3.1.0",
                 exportedAt: new Date().toISOString(),
                 themeProfile: window.MagicTheme && typeof window.MagicTheme.exportProfile === 'function' ? window.MagicTheme.exportProfile() : null,
                 settings: window.MagicSettings ? window.MagicSettings.exportSettings() : {},

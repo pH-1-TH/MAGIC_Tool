@@ -5,7 +5,7 @@
 
 (function () {
     const modules = [
-        // Mechanical & HVAC (8)
+        // Mechanical & HVAC (10)
         {
             id: 'analyzerPage',
             title: 'System Analyzer',
@@ -201,7 +201,7 @@
             getBadge: (s) => `Inrush: ${(s.starterLineCurrentA || 0).toFixed(0)} A`
         },
 
-        // Plumbing & Sanitary (3)
+        // Plumbing & Sanitary (4)
         {
             id: 'waterDemandPage',
             title: 'Cold/Hot Water & Hunter Curve',
