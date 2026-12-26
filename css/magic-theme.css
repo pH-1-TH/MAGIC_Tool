@@ -1235,7 +1235,7 @@ html.dark .magic-quick-panel .q-inp {
     cursor: pointer;
 }
 
-html.dark .magic-card-fav-btn {
+html.dark .magic-card-fav-btn:not(.is-fav) {
     background: rgba(15, 23, 42, 0.8);
     border-color: rgba(148, 163, 184, 0.28);
     color: #64748b;
@@ -1248,10 +1248,27 @@ html.dark .magic-card-fav-btn {
     opacity: 1;
 }
 
-.magic-card-fav-btn.is-fav {
-    color: #f59e0b;
-    border-color: rgba(245, 158, 11, 0.55);
-    background: rgba(245, 158, 11, 0.14);
+.magic-card-fav-btn.is-fav,
+html.dark .magic-card-fav-btn.is-fav {
+    color: #f59e0b !important;
+    border-color: rgba(245, 158, 11, 0.65) !important;
+    background: rgba(245, 158, 11, 0.16) !important;
+    opacity: 1;
+}
+
+html.dark .magic-card-fav-btn.is-fav {
+    color: #fbbf24 !important;
+    border-color: rgba(251, 191, 36, 0.7) !important;
+    background: rgba(245, 158, 11, 0.22) !important;
+    box-shadow: 0 0 10px rgba(245, 158, 11, 0.25);
+}
+
+html[data-ui-mode="basic"] .magic-card-fav-btn {
+    top: 0.35rem;
+    right: 0.35rem;
+    width: 1.45rem;
+    height: 1.45rem;
+    font-size: 0.78rem;
 }
 
 .magic-card-fav-btn:hover {
