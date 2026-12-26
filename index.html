@@ -9852,26 +9852,29 @@
             <!-- Master Zone Summary Table -->
             <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
                 <div class="bg-slate-50 dark:bg-slate-900/60 px-4 py-3 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
-                    <div class="text-xs font-extrabold uppercase tracking-wider text-slate-800 dark:text-slate-100">Consolidated Fire Protection Zone Summary Table</div>
-                    <div class="text-[11px] text-slate-500 dark:text-slate-400">Legend: <strong>P</strong> = Pipe Loss, <strong>E</strong> = Elevation Lift, <strong>V</strong> = Valve &amp; Safety Cushion, <strong>vs Gov</strong> = Differential Pressure Surplus</div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="text-xs font-extrabold uppercase tracking-wider text-slate-800 dark:text-slate-100">Consolidated Fire Protection Zone Summary</div>
+                        <span id="fzs_table_count_pill" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200">0 Zones</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <span class="text-[11px] text-slate-500 dark:text-slate-400">Click <strong>Details</strong> on any row for full &Delta;P breakdown &amp; NFPA/EIT/FM citations</span>
+                        <button type="button" id="fzs_toggle_all_details_btn" onclick="toggleAllFireZoneDetails()"
+                            class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 transition cursor-pointer">
+                            Expand All Details
+                        </button>
+                    </div>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-xs text-left border-collapse">
                         <thead>
-                            <tr class="bg-slate-100 dark:bg-slate-900 text-[10px] uppercase tracking-wider text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
-                                <th class="py-2.5 px-2">Source</th>
-                                <th class="py-2.5 px-2">Riser /<br/><span class="font-normal">ZCV Tag</span></th>
-                                <th class="py-2.5 px-2">Zone / Floor / Area</th>
-                                <th class="py-2.5 px-2 text-center">Hazard</th>
-                                <th class="py-2.5 px-2">Sprinkler Type &amp; Spec</th>
-                                <th class="py-2.5 px-2 text-right">Heads<br/><span class="font-normal">(Tot / Act)</span></th>
-                                <th class="py-2.5 px-2 text-right">End Press<br/><span class="font-normal">(P<sub>end</sub>)</span></th>
-                                <th class="py-2.5 px-2 text-right">Diff. Press<br/><span class="font-normal">(&Delta;P<sub>hyd</sub> / vs Gov)</span></th>
-                                <th class="py-2.5 px-2 text-right">Req. Press<br/><span class="font-normal">(P<sub>req</sub>)</span></th>
-                                <th class="py-2.5 px-2 text-right">Flowrate<br/><span class="font-normal">(Q<sub>req</sub> / Q<sub>act</sub>)</span></th>
-                                <th class="py-2.5 px-2">Reference Design Criteria</th>
-                                <th class="py-2.5 px-2">Standard &amp; Table Reference</th>
-                                <th class="py-2.5 px-2 text-center">Status /<br/>Action</th>
+                            <tr class="bg-slate-100 dark:bg-slate-900 text-[10.5px] uppercase tracking-wider text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
+                                <th class="py-3 px-3 min-w-[230px]">Zone &amp; Riser</th>
+                                <th class="py-3 px-3 min-w-[175px]">Sprinkler Head</th>
+                                <th class="py-3 px-3 text-right min-w-[125px]">Req. Pressure</th>
+                                <th class="py-3 px-3 text-right min-w-[140px]">Flow Demand</th>
+                                <th class="py-3 px-3 min-w-[180px]">Criteria &amp; Code</th>
+                                <th class="py-3 px-3 text-center min-w-[100px]">Status</th>
+                                <th class="py-3 px-3 text-center min-w-[115px]">Action</th>
                             </tr>
                         </thead>
                         <tbody id="fzs_table_body"></tbody>
