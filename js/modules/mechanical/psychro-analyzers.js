@@ -181,7 +181,7 @@ function renderSysCapacities(sIn, sOut, massFlow, prefix) {
     document.getElementById(`${prefix}Ql`).innerHTML = renderCap(cap.Ql.toFixed(2), 'text-emerald-600 dark:text-emerald-400');
     document.getElementById(`${prefix}SHR`).innerHTML = renderCap(cap.SHR.toFixed(2), 'text-purple-600 dark:text-purple-400');
     document.getElementById(`${prefix}Moisture`).innerHTML = renderCap(cap.moistureDiff.toFixed(2), 'text-cyan-600 dark:text-cyan-400');
-    document.getElementById(`${prefix}DhDw`).innerHTML = renderCap(cap.dh_dw_text, 'text-orange-500 dark:text-orange-400');
+    document.getElementById(`${prefix}DhDw`).innerHTML = renderCap(cap.dh_dw_text, 'text-orange-700 dark:text-orange-400');
     document.getElementById(`${prefix}Mode`).innerText = cap.mode;
 }
 

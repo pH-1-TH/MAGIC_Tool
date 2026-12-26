@@ -6,6 +6,7 @@
 window.addEventListener('load', () => {
     try {
         if (window.MagicTheme && typeof window.MagicTheme.init === 'function') window.MagicTheme.init();
+        if (window.MagicMode && typeof window.MagicMode.init === 'function') window.MagicMode.init();
         if (typeof updateThemeIcon === 'function') updateThemeIcon();
         if (typeof updateStatusBar === 'function') updateStatusBar();
         if (typeof populateCategories === 'function') populateCategories();
@@ -23,12 +24,19 @@ window.addEventListener('load', () => {
             window.MagicStore.subscribe(() => {
                 window.updateLandingBadges();
                 if (typeof updateTopBarState === 'function') updateTopBarState();
+                if (window.MagicQuick && typeof window.MagicQuick.syncAll === 'function') window.MagicQuick.syncAll();
             });
         }
 
         // Inject Module Toolbars & Hydrate App Shell Sidebar
         if (window.MagicRegistry && typeof window.MagicRegistry.injectModuleToolbars === 'function') {
             window.MagicRegistry.injectModuleToolbars();
+        }
+        if (window.MagicLayout && typeof window.MagicLayout.init === 'function') {
+            window.MagicLayout.init();
+        }
+        if (window.MagicMode && typeof window.MagicMode.syncUI === 'function') {
+            window.MagicMode.syncUI();
         }
         if (window.MagicSettings && typeof window.MagicSettings.renderGlobalHeaderBadges === 'function') {
             window.MagicSettings.renderGlobalHeaderBadges();
@@ -66,8 +74,11 @@ window.addEventListener('load', () => {
             () => typeof calcStorm === 'function' && calcStorm(),
             () => typeof calcPond === 'function' && calcPond(),
             () => typeof calcOpenChannel === 'function' && calcOpenChannel(),
+            () => typeof calcPumpPower === 'function' && calcPumpPower(),
+            () => typeof calcAffinityLaw === 'function' && calcAffinityLaw(),
             () => typeof calcFire === 'function' && calcFire(),
             () => typeof calcFireWater === 'function' && calcFireWater(),
+            () => typeof calcFireZoneSummary === 'function' && calcFireZoneSummary(),
             () => typeof calcESFR === 'function' && calcESFR(),
             () => typeof updateFuel === 'function' && updateFuel(),
             () => typeof updatePUE === 'function' && updatePUE(),
@@ -86,6 +97,7 @@ window.addEventListener('load', () => {
                     runBatch();
                 } else {
                     if (typeof window.updateLandingBadges === 'function') window.updateLandingBadges();
+                    if (window.MagicQuick && typeof window.MagicQuick.syncAll === 'function') window.MagicQuick.syncAll();
                     if (typeof renderAppShellSidebar === 'function') renderAppShellSidebar();
                     if (typeof refreshActiveCharts === 'function') refreshActiveCharts();
                 }

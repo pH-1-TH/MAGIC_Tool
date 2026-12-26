@@ -573,6 +573,10 @@
             const isHidden = pop.classList.contains('hidden');
             const shouldOpen = typeof forceState === 'boolean' ? forceState : isHidden;
             if (shouldOpen) {
+                const modePop = document.getElementById('magicModePopover');
+                if (modePop && !modePop.classList.contains('hidden')) {
+                    modePop.classList.add('hidden');
+                }
                 syncThemeButtonsAndSwatches();
                 pop.classList.remove('hidden');
             } else {

@@ -2082,7 +2082,7 @@ function renderOpenChannelDesigner() {
             return `
                 <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 space-y-2.5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div class="flex items-center gap-2 flex-wrap flex-1 min-w-[200px]">
+                        <div class="flex items-center gap-2 flex-wrap flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px]">
                             <input type="text" value="${esc(z.name)}" oninput="updateOpenChannelZoneField('${zid}','name',this.value)"
                                 class="p-1.5 text-xs font-bold border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-700 w-44">
                             <select onchange="updateOpenChannelZoneField('${zid}','kind',this.value)"

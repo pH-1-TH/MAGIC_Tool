@@ -245,6 +245,40 @@
                 });
                 if (typeof renderEqTables === 'function') renderEqTables();
             }
+        },
+        pumpPowerPage: {
+            label: 'Water Flow (L/s) & Head (m)',
+            apply(eq) {
+                setVal('pp_flow_unit', 'LPS');
+                setVal('pp_flow', Number(eq.waterFlowLps) || 25);
+                if (Number(eq.headKpa) > 0) {
+                    setVal('pp_head_unit', 'm');
+                    setVal('pp_head', (Number(eq.headKpa) / 9.80665).toFixed(1));
+                }
+                if (Number(eq.voltage) > 0) setVal('pp_voltage', eq.voltage);
+                if (typeof calcPumpPower === 'function') calcPumpPower();
+            }
+        },
+        affinityLawPage: {
+            label: 'Baseline Flow, Head & Shaft Power (kW)',
+            apply(eq) {
+                const isFan = eq.discipline === 'mechanical' && (Number(eq.airflowLps) > 0 || (eq.type || '').toLowerCase().includes('fan'));
+                if (typeof setAffinityEquipType === 'function') setAffinityEquipType(isFan ? 'fan' : 'pump');
+                if (isFan) {
+                    setVal('af_q_unit', 'CMH');
+                    setVal('af_q1', Math.round((Number(eq.airflowLps) || 1000) * 3.6));
+                    setVal('af_h_unit', 'Pa');
+                    setVal('af_h1', Number(eq.espPa) || 500);
+                } else {
+                    setVal('af_q_unit', 'LPS');
+                    setVal('af_q1', Number(eq.waterFlowLps) || 25);
+                    setVal('af_h_unit', 'm');
+                    setVal('af_h1', Number(eq.headKpa) > 0 ? (Number(eq.headKpa) / 9.80665).toFixed(1) : 35);
+                }
+                setVal('af_p_unit', 'kW');
+                setVal('af_p1', Number(eq.powerKw) || 12);
+                if (typeof calcAffinityLaw === 'function') calcAffinityLaw();
+            }
         }
     };
 
@@ -598,7 +632,7 @@
                     <div class="p-4 space-y-3">
                         <div class="flex flex-wrap items-center gap-2">
                             <input type="search" id="eqPickerSearch" placeholder="Search tag, description, type, location..." oninput="window.MagicEquipment.setPickerSearch(this.value)"
-                                class="flex-1 min-w-[200px] p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-xs text-slate-900 dark:text-white">
+                                class="flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px] p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-xs text-slate-900 dark:text-white">
                             <button type="button" id="eqPickerAddAll" onclick="window.MagicEquipment.pickAllFiltered()" class="hidden px-3 py-2 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white cursor-pointer">＋ Add All Listed</button>
                             <button type="button" onclick="window.MagicEquipment.closePicker(); switchView('equipmentSchedulePage')" class="px-3 py-2 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer">✏️ Edit Schedule</button>
                         </div>

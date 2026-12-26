@@ -486,11 +486,14 @@ function calcWiring() {
 // Motor & Starter Selector
 function calcMotor() {
     if (typeof syncMotorCatalogFromInput === 'function') syncMotorCatalogFromInput('motor');
-    const pVal = parseFloat(document.getElementById('motor_power').value) || 0;
+    const pVal = Math.max(0, parseFloat(document.getElementById('motor_power').value) || 0);
     const pUnit = document.getElementById('motor_power_unit').value;
-    const volt = parseFloat(document.getElementById('motor_volt').value);
-    const eff = parseFloat(document.getElementById('motor_eff').value) || 0.85;
-    const pf = parseFloat(document.getElementById('motor_pf').value) || 0.85;
+    const rawVolt = parseFloat(document.getElementById('motor_volt').value);
+    const volt = (Number.isFinite(rawVolt) && rawVolt > 0) ? rawVolt : 400;
+    const rawEff = parseFloat(document.getElementById('motor_eff').value);
+    const eff = (Number.isFinite(rawEff) && rawEff > 0) ? Math.max(0.05, Math.min(1, rawEff)) : 0.85;
+    const rawPf = parseFloat(document.getElementById('motor_pf').value);
+    const pf = (Number.isFinite(rawPf) && rawPf > 0) ? Math.max(0.05, Math.min(1, rawPf)) : 0.85;
     const starter = document.getElementById('motor_starter').value;
     const cableType = document.getElementById('motor_cable_type').value;
     const dist = parseFloat(document.getElementById('motor_dist').value) || 0;

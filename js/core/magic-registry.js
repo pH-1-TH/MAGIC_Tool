@@ -201,7 +201,7 @@
             getBadge: (s) => `Inrush: ${(s.starterLineCurrentA || 0).toFixed(0)} A`
         },
 
-        // Plumbing & Sanitary (4)
+        // Plumbing & Sanitary (6)
         {
             id: 'waterDemandPage',
             title: 'Cold/Hot Water & Hunter Curve',
@@ -250,8 +250,32 @@
             calcFn: () => typeof calcOpenChannel === 'function' && calcOpenChannel(),
             getBadge: (s) => `${(s.openChannelFlowLps || 0).toFixed(1)} L/s • ${s.openChannelSizeText || '300×200 mm'} (${s.openChannelFillPct || 0}%)`
         },
+        {
+            id: 'pumpPowerPage',
+            title: 'Pump Power & Motor Sizer',
+            discipline: 'plumbing',
+            disciplineLabel: 'Plumbing & Sanitary',
+            standard: 'HI 9.6.3 / ISO 9906 / IEC 60034',
+            desc: 'Compute Hydraulic Water Power (WHP), Shaft Brake Horsepower (BHP/kW), and non-overloading Installed Motor Power (kW & HP).',
+            color: 'blue',
+            canvasId: 'pumpPowerChart',
+            calcFn: () => typeof calcPumpPower === 'function' && calcPumpPower(),
+            getBadge: (s) => `${(s.pumpBhp || 0).toFixed(1)} BHP • Motor: ${s.pumpMotorKw || 15} kW (${s.pumpMotorHp || 20} HP)`
+        },
+        {
+            id: 'affinityLawPage',
+            title: 'Pump & Fan Affinity Laws',
+            discipline: 'plumbing',
+            disciplineLabel: 'Plumbing & Sanitary',
+            standard: 'HI 14.3 / ASHRAE Ch. 44',
+            desc: 'Simulate VFD speed scaling (Hz/RPM), impeller trim (mm/in), and reverse target-flow sizing with cubic power savings.',
+            color: 'cyan',
+            canvasId: 'affinityChart',
+            calcFn: () => typeof calcAffinityLaw === 'function' && calcAffinityLaw(),
+            getBadge: (s) => `${((s.affinityRatio || 0.8) * 100).toFixed(0)}% Speed → ${(s.affinityPower2Kw || 0).toFixed(1)} kW (${(s.affinitySavingsPct || 0) >= 0 ? '-' : '+'}${Math.abs(s.affinitySavingsPct || 0).toFixed(0)}%)`
+        },
 
-        // Fire Protection (3)
+        // Fire Protection (4)
         {
             id: 'sprinklerPage',
             title: 'Building Sprinkler Designer',
@@ -287,6 +311,18 @@
             canvasId: 'fireWaterChart',
             calcFn: () => typeof calcFireWater === 'function' && calcFireWater(),
             getBadge: (s) => `Pump: ${s.fireWaterPumpGpm || 500} GPM • Tank: ${(s.fireWaterTankM3 || 118.7).toFixed(1)} m³`
+        },
+        {
+            id: 'fireZoneSummaryPage',
+            title: 'Fire Zone Summary Table',
+            discipline: 'fire',
+            disciplineLabel: 'Fire Protection',
+            standard: 'NFPA 13 (2022) / 14 / 20 / 22 / EIT 3002-51 / FM DS 2-0 & 8-9',
+            desc: 'Consolidated summary table of all Building, Warehouse, In-Rack & Custom sprinkler zones with ΔP, flowrate, table references, BOM spares & code advisories.',
+            color: 'rose',
+            canvasId: 'fireZoneChart',
+            calcFn: () => typeof calcFireZoneSummary === 'function' && calcFireZoneSummary(),
+            getBadge: (s) => `${s.fireZoneCount || 0} Zones • ${s.fireZoneTotalHeads || 0} Hds • ${(s.fireZoneGovPressurePsi || 0).toFixed(0)} psi`
         }
     ];
 
@@ -468,8 +504,31 @@
                 activeSearchQuery = searchText.trim().toLowerCase();
             }
 
-            // Show/hide discipline sections & individual module cards
+            // Show/hide Favorites section & discipline sections
+            const favSection = document.getElementById('landing_sec_favorites');
             const sections = ['mechanical', 'electrical', 'plumbing', 'fire'];
+            if (activeDisciplineFilter === 'favorites') {
+                sections.forEach(sec => {
+                    const secContainer = document.getElementById(`landing_sec_${sec}`);
+                    if (secContainer) secContainer.classList.add('hidden');
+                });
+                if (favSection) {
+                    favSection.classList.remove('hidden');
+                    favSection.querySelectorAll('#landing_fav_grid [data-module-id]').forEach(card => {
+                        const mId = card.dataset.moduleId;
+                        const mod = this.getById(mId);
+                        const textMatch = !activeSearchQuery ||
+                            (mod && (mod.title.toLowerCase().includes(activeSearchQuery) ||
+                                mod.desc.toLowerCase().includes(activeSearchQuery) ||
+                                mod.standard.toLowerCase().includes(activeSearchQuery) ||
+                                mod.disciplineLabel.toLowerCase().includes(activeSearchQuery)));
+                        card.classList.toggle('hidden', !textMatch);
+                    });
+                }
+                return;
+            }
+            if (favSection) favSection.classList.add('hidden');
+
             sections.forEach(sec => {
                 const secContainer = document.getElementById(`landing_sec_${sec}`);
                 if (!secContainer) return;
@@ -546,14 +605,33 @@
                         }
                     });
                     const plumbGroup = navSelect.querySelector('optgroup[label*="Plumbing"]');
-                    if (!navSelect.querySelector('option[value="openChannelPage"]')) {
-                        const opt = document.createElement('option');
-                        opt.value = 'openChannelPage';
-                        opt.textContent = 'Open Channel & Roof Gutter';
-                        if (mod.id === 'openChannelPage') opt.selected = true;
-                        if (plumbGroup) plumbGroup.appendChild(opt);
-                        else navSelect.appendChild(opt);
-                    }
+                    [
+                        { id: 'openChannelPage', label: 'Open Channel & Roof Gutter' },
+                        { id: 'pumpPowerPage', label: 'Pump Power & Motor Sizer' },
+                        { id: 'affinityLawPage', label: 'Pump & Fan Affinity Laws' }
+                    ].forEach(item => {
+                        if (!navSelect.querySelector(`option[value="${item.id}"]`)) {
+                            const opt = document.createElement('option');
+                            opt.value = item.id;
+                            opt.textContent = item.label;
+                            if (mod.id === item.id) opt.selected = true;
+                            if (plumbGroup) plumbGroup.appendChild(opt);
+                            else navSelect.appendChild(opt);
+                        }
+                    });
+                    const fireGroup = navSelect.querySelector('optgroup[label*="Fire"]');
+                    [
+                        { id: 'fireZoneSummaryPage', label: 'Fire Zone Summary Table' }
+                    ].forEach(item => {
+                        if (!navSelect.querySelector(`option[value="${item.id}"]`)) {
+                            const opt = document.createElement('option');
+                            opt.value = item.id;
+                            opt.textContent = item.label;
+                            if (mod.id === item.id) opt.selected = true;
+                            if (fireGroup) fireGroup.appendChild(opt);
+                            else navSelect.appendChild(opt);
+                        }
+                    });
                 }
 
                 // Build SSOT Cross-Module Sync buttons if defined
@@ -570,9 +648,9 @@
 
                 // Action Bar + Floating Non-Intrusive Local Settings Popover
                 const barWrapper = document.createElement('div');
-                barWrapper.className = 'no-print relative mb-3';
+                barWrapper.className = 'magic-toolbar-wrap no-print relative mb-3 space-y-2';
                 barWrapper.innerHTML = `
-                    <div class="flex flex-wrap items-center justify-between gap-2 bg-white/80 dark:bg-slate-900/70 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800 text-xs">
+                    <div data-magic-opt="toolbar" class="flex flex-wrap items-center justify-between gap-2 bg-white/80 dark:bg-slate-900/70 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800 text-xs">
                         <div class="flex flex-wrap items-center gap-2">
                             ${this.renderStdHoverIcon(mod.id, { direction: 'bottom', align: 'left' })}
                             <button type="button" onclick="window.MagicSettings.toggleLocalPanel('${mod.id}')"
@@ -599,6 +677,23 @@
                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                                 <span>XLSX</span>
                             </button>
+                        </div>
+                    </div>
+                    <div data-module-strip="${mod.id}" class="magic-basic-strip flex-wrap items-center justify-between gap-1.5 bg-white/90 dark:bg-slate-900/80 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 text-[11px]">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span data-basic-mode-pill class="px-2 py-0.5 rounded-full font-extrabold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30 text-[10px]">⚡ Basic</span>
+                            <button type="button" data-basic-chip="charts" onclick="window.MagicMode && window.MagicMode.toggleOption('charts')"
+                                class="px-2 py-0.5 rounded-lg font-semibold border transition cursor-pointer">+Charts</button>
+                            <button type="button" data-basic-chip="tables" onclick="window.MagicMode && window.MagicMode.toggleOption('tables')"
+                                class="px-2 py-0.5 rounded-lg font-semibold border transition cursor-pointer">+Tables</button>
+                            <button type="button" data-basic-chip="advInputs" onclick="window.MagicMode && window.MagicMode.toggleOption('advInputs')"
+                                class="px-2 py-0.5 rounded-lg font-semibold border transition cursor-pointer">+Inputs</button>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" data-module-expand-btn onclick="window.MagicMode && window.MagicMode.toggleModuleExpand('${mod.id}')"
+                                class="px-2.5 py-0.5 rounded-lg font-bold border transition cursor-pointer">Show All</button>
+                            <button type="button" onclick="window.MagicIO && window.MagicIO.exportSeparationReport('${mod.id}', 'print')"
+                                class="px-2 py-0.5 rounded-lg font-semibold bg-slate-800 hover:bg-slate-700 dark:bg-slate-700 text-white cursor-pointer">PDF</button>
                         </div>
                     </div>
                     <div id="local_settings_panel_${mod.id}" class="hidden absolute right-0 top-full mt-2 w-full max-w-2xl z-40 bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl">
@@ -646,6 +741,12 @@
                 navEl.insertAdjacentElement('afterend', barWrapper);
                 if (window.MagicSettings) window.MagicSettings.updateLocalSettingsUI(mod.id);
             });
+            if (window.MagicQuick && typeof window.MagicQuick.mountAll === 'function') {
+                window.MagicQuick.mountAll();
+            }
+            if (window.MagicMode && typeof window.MagicMode.syncUI === 'function') {
+                window.MagicMode.syncUI();
+            }
         },
 
         runSync(moduleId, syncIndex) {
@@ -670,5 +771,8 @@
                 if (syncSpan) syncSpan.innerText = sd.getDesc();
             });
         });
+        if (window.MagicLayout && typeof window.MagicLayout.syncFavoriteBadges === 'function') {
+            window.MagicLayout.syncFavoriteBadges();
+        }
     };
 })();

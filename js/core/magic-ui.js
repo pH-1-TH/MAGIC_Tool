@@ -100,8 +100,8 @@ function getCurrentActiveViewId() {
         'mainMenuPage', 'globalSettingsPage', 'equipmentSchedulePage', 'analyzerPage', 'loadAnalyzerPage', 'multiStagePage',
         'ductSizerPage', 'pipeSizerPage', 'ctPage', 'roiPage', 'puePage', 'wuePage', 'eqListPage',
         'wiringPage', 'transformerPage', 'motorSizerPage', 'shortCircuitPage',
-        'waterDemandPage', 'stormPage', 'pondPage', 'openChannelPage', 'sprinklerPage',
-        'warehouseSprinklerPage', 'fireWaterPage', 'fuelTankPage', 'starterSimulatorPage'
+        'waterDemandPage', 'stormPage', 'pondPage', 'openChannelPage', 'pumpPowerPage', 'affinityLawPage', 'sprinklerPage',
+        'warehouseSprinklerPage', 'fireWaterPage', 'fireZoneSummaryPage', 'fuelTankPage', 'starterSimulatorPage'
     ];
     return candidates.find(id => {
         const el = document.getElementById(id);
@@ -156,6 +156,9 @@ function toggleSidebar(forceState) {
 }
 
 function getPinnedTools() {
+    if (window.MagicLayout && typeof window.MagicLayout.getFavorites === 'function') {
+        return window.MagicLayout.getFavorites();
+    }
     try {
         const raw = JSON.parse(localStorage.getItem('magic_pinned_tools') || '[]');
         return Array.isArray(raw) ? raw : [];
@@ -175,11 +178,15 @@ function getRecentTools() {
 
 function togglePinTool(modId, evt) {
     if (evt) evt.stopPropagation();
+    if (window.MagicLayout && typeof window.MagicLayout.toggleFavorite === 'function') {
+        window.MagicLayout.toggleFavorite(modId, evt);
+        return;
+    }
     const pinned = getPinnedTools();
     const idx = pinned.indexOf(modId);
     if (idx >= 0) pinned.splice(idx, 1);
     else pinned.unshift(modId);
-    localStorage.setItem('magic_pinned_tools', JSON.stringify(pinned.slice(0, 8)));
+    localStorage.setItem('magic_pinned_tools', JSON.stringify(pinned));
     renderAppShellSidebar();
 }
 
@@ -264,20 +271,25 @@ function renderAppShellSidebar() {
             </div>`;
     }
 
-    const groups = [
-        { key: 'mechanical', title: 'Mechanical & HVAC' },
-        { key: 'electrical', title: 'Electrical' },
-        { key: 'plumbing', title: 'Plumbing & Sanitary' },
-        { key: 'fire', title: 'Fire Protection' }
-    ];
+    const discTitleMap = {
+        mechanical: 'Mechanical & HVAC',
+        electrical: 'Electrical',
+        plumbing: 'Plumbing & Sanitary',
+        fire: 'Fire Protection'
+    };
+    const orderedDiscs = (window.MagicLayout && typeof window.MagicLayout.getOrderedDisciplines === 'function')
+        ? window.MagicLayout.getOrderedDisciplines()
+        : ['mechanical', 'electrical', 'plumbing', 'fire'];
 
-    const groupsHtml = groups.map(g => {
-        const list = modules.filter(m => m.discipline === g.key);
+    const groupsHtml = orderedDiscs.map(key => {
+        const list = (window.MagicLayout && typeof window.MagicLayout.getOrderedModulesForDiscipline === 'function')
+            ? window.MagicLayout.getOrderedModulesForDiscipline(key)
+            : modules.filter(m => m.discipline === key);
         return `
             <div class="space-y-1 pt-2 border-t border-slate-200/80 dark:border-slate-800">
                 <div class="px-2.5 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    ${DISC_ICONS_SVG[g.key] || ''}
-                    <span>${escapeHtml(g.title)} (${list.length})</span>
+                    ${DISC_ICONS_SVG[key] || ''}
+                    <span>${escapeHtml(discTitleMap[key] || key)} (${list.length})</span>
                 </div>
                 <div class="space-y-0.5">${list.map(renderModRow).join('')}</div>
             </div>`;
@@ -324,8 +336,12 @@ function updateStatusBar() {
         ? window.MagicSettings.getGlobal()
         : { projectCode: 'PRJ-2026-001', unitSystem: 'SI', location: 'Bangkok', electricalStd: 'EIT', oaDbC: 35, oaWbC: 28 };
     const ver = (window.MagicDB && window.MagicDB.version) || '3.1.0';
-    const modCount = window.MagicRegistry ? window.MagicRegistry.getAll().length : 23;
-    barEl.innerText = `v${ver}  •  ${g.projectCode || 'PRJ-001'}  •  ${g.unitSystem || 'SI'}  •  ${g.electricalStd || 'EIT'}  •  ${g.location || 'Bangkok'} (${g.oaDbC ?? 35}°C / ${g.oaWbC ?? 28}°C)  •  ${modCount} Modules Active`;
+    const modCount = window.MagicRegistry ? window.MagicRegistry.getAll().length : 26;
+    const modeSt = (window.MagicMode && typeof window.MagicMode.getState === 'function')
+        ? window.MagicMode.getState()
+        : { preset: 'advanced' };
+    const modeTag = modeSt.preset === 'basic' ? 'Basic' : (modeSt.preset === 'custom' ? 'Custom' : 'Adv');
+    barEl.innerText = `v${ver}  •  ${modeTag}  •  ${g.projectCode || 'PRJ-001'}  •  ${g.unitSystem || 'SI'}  •  ${g.electricalStd || 'EIT'}  •  ${g.location || 'Bangkok'} (${g.oaDbC ?? 35}°C / ${g.oaWbC ?? 28}°C)  •  ${modCount} Modules Active`;
 }
 
 function setGlobalUnitQuick(sys) {
@@ -364,6 +380,8 @@ function renderCommandPalette(query) {
 
     const quickActions = [
         { label: 'Workspace Hub (All Modules)', meta: 'View', run: () => switchView('mainMenuPage') },
+        { label: 'View ★ Favorite Modules', meta: 'Favorites', run: () => { switchView('mainMenuPage'); if (window.MagicRegistry) window.MagicRegistry.filterLanding('favorites'); } },
+        { label: 'Toggle Arrange / Jiggle Mode', meta: 'Layout', run: () => { switchView('mainMenuPage'); if (window.MagicLayout) window.MagicLayout.toggleArrangeMode(); } },
         { label: 'Global Equipment Schedule', meta: 'SSOT Register', run: () => switchView('equipmentSchedulePage') },
         { label: 'Global Project & Standards Settings', meta: 'Settings', run: () => window.MagicSettings && window.MagicSettings.openGlobalPage() },
         { label: 'SSOT Central Data Hub', meta: 'Live Bus', run: () => window.MagicIO && window.MagicIO.openSSOTModal() },
@@ -375,14 +393,19 @@ function renderCommandPalette(query) {
         { label: 'Theme: Pastel (Soft Lavender)', meta: 'Appearance', run: () => window.MagicTheme && window.MagicTheme.setPalette('pastel') },
         { label: 'Theme: Earth Tone (Less Eye Strain)', meta: 'Appearance', run: () => window.MagicTheme && window.MagicTheme.setPalette('earth') },
         { label: 'Theme: Custom Palette Studio (WCAG AA)', meta: 'Appearance', run: () => { if (window.MagicTheme) { window.MagicTheme.setPalette('custom'); window.MagicTheme.togglePopover(true); } } },
+        { label: 'Switch to Basic Mode (Quick / Mobile)', meta: 'Mode', run: () => window.MagicMode && window.MagicMode.setMode('basic') },
+        { label: 'Switch to Advanced Mode (Full Engineering)', meta: 'Mode', run: () => window.MagicMode && window.MagicMode.setMode('advanced') },
+        { label: 'Customize Basic / Advanced Options', meta: 'Mode', run: () => window.MagicMode && window.MagicMode.togglePopover(true) },
         { label: 'Export Project (.magic.json)', meta: 'Backup', run: () => window.MagicIO && window.MagicIO.exportProjectJSON() }
     ];
 
+    const favSet = new Set(getPinnedTools());
     const mods = (window.MagicRegistry ? window.MagicRegistry.getAll() : []).map(m => ({
-        label: m.title,
+        label: favSet.has(m.id) ? `★ ${m.title}` : m.title,
         meta: `${m.disciplineLabel} • ${m.standard}`,
+        isFav: favSet.has(m.id),
         run: () => switchView(m.id)
-    }));
+    })).sort((a, b) => (b.isFav ? 1 : 0) - (a.isFav ? 1 : 0));
 
     const combined = mods.concat(quickActions);
     cmdPaletteItems = combined.filter(it => !q || it.label.toLowerCase().includes(q) || it.meta.toLowerCase().includes(q)).slice(0, 12);
@@ -443,17 +466,27 @@ document.addEventListener('keydown', (e) => {
         if (window.MagicTheme && typeof window.MagicTheme.togglePopover === 'function') {
             window.MagicTheme.togglePopover(false);
         }
+        if (window.MagicMode && typeof window.MagicMode.togglePopover === 'function') {
+            window.MagicMode.togglePopover(false);
+        }
         document.querySelectorAll('[id^="local_settings_panel_"]').forEach(el => el.classList.add('hidden'));
     }
 });
 
-// Close open local settings popovers & theme popover when clicking/tapping outside
+// Close open local settings popovers, theme popover & mode popover when clicking/tapping outside
 document.addEventListener('click', (e) => {
     const t = e.target;
     if (!t || !t.closest) return;
     if (!t.closest('#magicThemePopover') && !t.closest('#themePaletteBtn')) {
-        if (window.MagicTheme && typeof window.MagicTheme.togglePopover === 'function') {
+        const themePop = document.getElementById('magicThemePopover');
+        if (themePop && !themePop.classList.contains('hidden') && window.MagicTheme && typeof window.MagicTheme.togglePopover === 'function') {
             window.MagicTheme.togglePopover(false);
+        }
+    }
+    if (!t.closest('#magicModePopover') && !t.closest('#uiModeBtn')) {
+        const modePop = document.getElementById('magicModePopover');
+        if (modePop && !modePop.classList.contains('hidden') && window.MagicMode && typeof window.MagicMode.togglePopover === 'function') {
+            window.MagicMode.togglePopover(false);
         }
     }
     if (t.closest('[id^="local_settings_panel_"]') || t.closest('[onclick*="toggleLocalPanel"]')) return;
@@ -507,6 +540,12 @@ function switchView(viewId) {
     if (window.MagicTheme && typeof window.MagicTheme.togglePopover === 'function') {
         window.MagicTheme.togglePopover(false);
     }
+    if (window.MagicMode && typeof window.MagicMode.togglePopover === 'function') {
+        window.MagicMode.togglePopover(false);
+    }
+    if (viewId !== 'mainMenuPage' && window.MagicLayout && typeof window.MagicLayout.exitArrangeMode === 'function') {
+        window.MagicLayout.exitArrangeMode();
+    }
     if (window.innerWidth < 1024) toggleSidebar(false);
     document.querySelectorAll('[id^="local_settings_panel_"]').forEach(el => el.classList.add('hidden'));
     if (typeof updateMobileNavActiveState === 'function') updateMobileNavActiveState(viewId);
@@ -515,8 +554,8 @@ function switchView(viewId) {
         'mainMenuPage', 'globalSettingsPage', 'equipmentSchedulePage', 'analyzerPage', 'loadAnalyzerPage', 'multiStagePage',
         'ductSizerPage', 'pipeSizerPage', 'ctPage', 'roiPage', 'puePage', 'wuePage', 'eqListPage',
         'wiringPage', 'transformerPage', 'motorSizerPage', 'shortCircuitPage',
-        'waterDemandPage', 'stormPage', 'pondPage', 'openChannelPage', 'sprinklerPage',
-        'warehouseSprinklerPage', 'fireWaterPage', 'fuelTankPage', 'starterSimulatorPage'
+        'waterDemandPage', 'stormPage', 'pondPage', 'openChannelPage', 'pumpPowerPage', 'affinityLawPage', 'sprinklerPage',
+        'warehouseSprinklerPage', 'fireWaterPage', 'fireZoneSummaryPage', 'fuelTankPage', 'starterSimulatorPage'
     ];
     views.forEach(v => {
         const el = document.getElementById(v);
@@ -548,6 +587,9 @@ function switchView(viewId) {
         initMultiStage();
         syncMsState();
     }
+    if (window.MagicQuick && typeof window.MagicQuick.sync === 'function') {
+        window.MagicQuick.sync(viewId);
+    }
     window.scrollTo(0, 0);
 }
 
@@ -574,7 +616,7 @@ function refreshActiveCharts() {
     const activeView = [
         'mainMenuPage', 'analyzerPage', 'loadAnalyzerPage', 'multiStagePage',
         'ductSizerPage', 'pipeSizerPage', 'ctPage', 'roiPage', 'puePage', 'wuePage', 'eqListPage',
-        'wiringPage', 'transformerPage', 'unbalancedLoadPage', 'waterDemandPage', 'openChannelPage', 'sprinklerPage', 'warehouseSprinklerPage', 'fireWaterPage'
+        'wiringPage', 'transformerPage', 'waterDemandPage', 'openChannelPage', 'pumpPowerPage', 'affinityLawPage', 'sprinklerPage', 'warehouseSprinklerPage', 'fireWaterPage', 'fireZoneSummaryPage'
     ].find(id => {
         const el = document.getElementById(id);
         return el && !el.classList.contains('hidden');
@@ -601,12 +643,14 @@ function refreshActiveCharts() {
     }
     else if (activeView === 'wiringPage') calcWiring();
     else if (activeView === 'transformerPage') calcTransformer();
-    else if (activeView === 'unbalancedLoadPage') calcUnbalanced();
     else if (activeView === 'waterDemandPage') calcWater();
     else if (activeView === 'openChannelPage') { if (typeof calcOpenChannel === 'function') calcOpenChannel(); }
+    else if (activeView === 'pumpPowerPage') { if (typeof calcPumpPower === 'function') calcPumpPower(); }
+    else if (activeView === 'affinityLawPage') { if (typeof calcAffinityLaw === 'function') calcAffinityLaw(); }
     else if (activeView === 'sprinklerPage') calcFire();
     else if (activeView === 'warehouseSprinklerPage') calcESFR();
     else if (activeView === 'fireWaterPage') calcFireWater();
+    else if (activeView === 'fireZoneSummaryPage') { if (typeof calcFireZoneSummary === 'function') calcFireZoneSummary(); }
 }
 
 function showInfo(moduleKey) {
