@@ -170,6 +170,14 @@ function renderEqTables() {
 
 function exportEqToExcel() {
     if (eqRecords.length === 0) return; // Do nothing if there's no data
+    if (typeof XLSX === 'undefined') {
+        if (window.MagicSecurity && typeof window.MagicSecurity.showToast === 'function') {
+            window.MagicSecurity.showToast('Excel export requires SheetJS (XLSX library unavailable offline).', 'error');
+        } else {
+            alert('Excel export requires SheetJS (XLSX library unavailable offline).');
+        }
+        return;
+    }
 
     // 1. Prepare Summary Data
     let totalKW = 0, totalKVA = 0;

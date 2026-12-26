@@ -1,6 +1,6 @@
 # M.A.G.I.C. Engineering Tools Suite (`v3.1.0`)
 
-**Mechanical And Guests In Ceilings (M.A.G.I.C.) Engineering Tools Suite** is a client-side, multi-disciplinary **MEP (Mechanical, Electrical, Plumbing) & Fire Protection** engineering workbench supporting **23 integrated calculation modules**, dual **SI (Metric) / IP (Imperial)** units, interactive Canvas/SVG engineering diagrams, **Single Source of Truth (SSOT)** cross-module parameter syncing, and print-ready PDF / Excel calculation books.
+**Mechanical And Guests In Ceilings (M.A.G.I.C.) Engineering Tools Suite** is a client-side, multi-disciplinary **MEP (Mechanical, Electrical, Plumbing) & Fire Protection** engineering workbench supporting **26 integrated calculation modules**, dual **SI (Metric) / IP (Imperial)** units, interactive Canvas/SVG engineering diagrams, **Single Source of Truth (SSOT)** cross-module parameter syncing, customizable **`★ Favorites`** with iPhone-style long-press jiggle reordering, and print-ready PDF / Excel calculation books.
 
 ---
 
@@ -11,12 +11,13 @@
 - **SSOT Equipment Schedule & Parameter Bus**: Central Equipment Register (`MagicEquipment`) and reactive parameter bus (`MagicStore`) share calculated loads, flows, pump capacities, and pipe/cable sizes across disciplines.
 - **Interactive Engineering Visuals**: High-DPI HTML5 Canvas charts (Psychrometric Charts, Log-Log Duct/Pipe Nomograms with Schedule 40 IDs & `Re < 4000` transition overlay, NFPA 13 Density-Area, NFPA 20 H-Q Pump Curves, Hunter's Curve, Open Channel Rating Curve, Chiller ROI, Cooling Tower COC, Data Center PUE & WUE) plus scaled SVG blueprints/elevations.
 - **Multi-Theme Studio & WCAG 2.1 AA Guard (`MagicTheme`)**: Supports **Dark** and **Light** modes across 3 built-in palettes (**Original**, **Pastel**, **Earth Tone — Less Eye Strain**) and 1 **User Custom Theme** with independent Light/Dark color sets, zero-FOUC pre-render restoration, harmonized Canvas charts, and automatic WCAG 2.1 AA (`>= 4.5:1`) contrast enforcement.
-- **Project Persistence & Reporting (`MagicIO`)**: Export/import complete workspaces as `.magic.json` (with sanitized inputs & theme profiles), export Excel workbooks (`.xlsx` via SheetJS with formula-injection protection), or compile per-module Separation Reports and Multi-Discipline Master Calculation Books (`Ctrl+P` / PDF).
+- **Customizable Workspace & `★ Favorites` (`MagicLayout`)**: Unified **`★ Favorites`** tab (synced with Sidebar pins & `Ctrl+K`), Role Starter Packs (HVAC, Electrical, Plumbing, Fire Protection), **iPhone-style long-press (`480 ms`) organic jiggle arrange mode** with drag-and-drop & `◀`/`▶` card reordering, `▲`/`▼` discipline section reordering, reduced-motion fallback, and persistence via `localStorage` + `.magic.json`.
+- **Project Persistence & Reporting (`MagicIO`)**: Export/import complete workspaces as `.magic.json` (with sanitized inputs, layout preferences & theme profiles), export Excel workbooks (`.xlsx` via SheetJS with formula-injection protection), or compile per-module Separation Reports and Multi-Discipline Master Calculation Books (`Ctrl+P` / PDF).
 - **Security Hardening (`MagicSecurity`)**: Content Security Policy (CSP), strict HTML escaping (`escapeHtml`), spreadsheet cell sanitization (`sanitizeSpreadsheetCell`), prototype-pollution guard (`sanitizePlainObject`), and strict `#rrggbb` hex validation for custom themes.
 
 ---
 
-## 23 Calculation Modules
+## 26 Calculation Modules
 
 ### Mechanical & HVAC (`10` Modules)
 
@@ -44,7 +45,7 @@
 | **Short Circuit Calculator** | IEEE 242 Point-to-Point | Symmetrical and peak 3-phase fault currents along LV feeders |
 | **Starter Type Simulator** | IEC 60034 Starting Model | Inrush current & starting torque comparison for DOL, Star-Delta (`Y-Δ`) & Soft Starter |
 
-### Plumbing & Sanitary (`4` Modules)
+### Plumbing & Sanitary (`6` Modules)
 
 | Module | Governing Standard / Method | Purpose |
 | :--- | :--- | :--- |
@@ -52,14 +53,17 @@
 | **Storm Drainage Sizer** | Rational Method / Thailand IDF | Pipe & leader sizing using localized rainfall data across 77 Thailand provinces |
 | **Retention Pond Volume** | Pre/Post-Dev Runoff Volume | On-site stormwater detention volume from pre- vs. post-development runoff |
 | **Open Channel & Roof Gutter** | EIT / IPC / UPC / ASPE / BS EN 12056-3 | Guided 5-step sloped Manning channel & `0%` level roof gutter, downspouts, overflow scuppers & SVG cross-section |
+| **Pump Power & Motor Sizer** | HI 9.6.3 / ISO 9906 / IEC 60034 | Hydraulic water power (WHP), shaft brake horsepower (BHP/kW), non-overloading motor sizing & efficiency sensitivity |
+| **Pump & Fan Affinity Laws** | HI 14.3 / ASHRAE Ch. 44 | VFD speed scaling (Hz/RPM), impeller trim (mm/in), reverse target-flow sizing & cubic power savings |
 
-### Fire Protection (`3` Modules)
+### Fire Protection (`4` Modules)
 
 | Module | Governing Standard / Method | Purpose |
 | :--- | :--- | :--- |
-| **Building Sprinkler Designer** | EIT 3002-51 / NFPA 13, 14, 20, 22 | Guided 5-step room layout SVG, Hazen-Williams hydraulics, NFPA 20 H-Q curve, water tank & storage time (`hr`) |
-| **Warehouse & In-Rack Sprinkler** | EIT 3002-51 / NFPA 13 Ch.20–25 / FM DS 8-9 | Guided 5-step ESFR / CMDA / CMSA + multi-level IRAS riser balancing, scaled SVG rack elevation & pump/tank sizing |
+| **Building Sprinkler Designer** | EIT 3002-51 / NFPA 13 (2022), 14, 20, 22 | Guided 5-step room layout SVG, Hazen-Williams hydraulics, NFPA 13/20 reference tables, H-Q curve, water tank & storage time (`hr`) |
+| **Warehouse & In-Rack Sprinkler** | EIT 3002-51 / NFPA 13 (2022) Ch.20–25 / FM DS 8-9 | Guided 5-step ESFR / CMDA / CMSA + multi-level IRAS riser balancing, NFPA 13 Ch.20–25 ref tables, scaled SVG rack elevation & pump/tank sizing |
 | **Fire Water Consumption** | NFPA 13 / 14 / 20 / 22 | Combined sprinkler, hose stream & standpipe pump capacity and tank volume breakdown |
+| **Fire Zone Summary Table** | NFPA 13 (2022) / 14 / 20 / 22 / EIT 3002-51 / FM DS 2-0 & 8-9 | Consolidated Building, Warehouse, In-Rack & Custom zones with ZCV riser tags, `§4.5.1` area check, `Q_actual` PRV tank savings, Dual/SI/IP toggle, trim checklist, printable `§28.4.2 / §29.5` placards, BOM spares & 11-rule advisories |
 
 ---
 
@@ -72,8 +76,8 @@
    ```
    Then open `http://127.0.0.1:8765/index.html`.
 3. **Keyboard Shortcuts**:
-   - `Ctrl + K` / `/` — Open Command Palette (jump to any of the 23 modules, themes, or exports)
-   - `Esc` — Close open modals, drawers, and popovers
+   - `Ctrl + K` / `/` — Open Command Palette (jump to any of the 26 modules, themes, or exports)
+   - `Esc` — Close open modals, drawers, popovers, or exit Arrange Mode
 
 ---
 
@@ -81,9 +85,9 @@
 
 ```text
 .
-├── index.html                                  # Single Page Application shell & 23 module views
+├── index.html                                  # Single Page Application shell & 26 module views
 ├── css/
-│   └── magic-theme.css                         # Multi-theme CSS tokens, responsive rules & print styles
+│   └── magic-theme.css                         # Multi-theme CSS tokens, jiggle arrange mode, responsive rules & print styles
 ├── js/
 │   ├── core/
 │   │   ├── magic-db.js                         # Version (3.1.0), regional standards & lookup catalogs
@@ -91,9 +95,11 @@
 │   │   ├── magic-settings.js                   # Global & per-module override settings engine
 │   │   ├── magic-equipment.js                  # Shared Global Equipment Schedule manager
 │   │   ├── magic-theme.js                      # Light/Dark, Original/Pastel/Earth/Custom & WCAG 2.1 AA engine
+│   │   ├── magic-mode.js                       # Basic / Advanced / Custom UI complexity controller
+│   │   ├── magic-layout.js                     # Unified ★ Favorites, Starter Packs & iPhone-style jiggle arrange engine
 │   │   ├── magic-ui.js                         # Navigation, sidebar, command palette & security helpers
 │   │   ├── magic-charts.js                     # Unified high-DPI Canvas chart & touch-bridge engine
-│   │   ├── magic-registry.js                   # 23-module metadata registry & landing page controller
+│   │   ├── magic-registry.js                   # 26-module metadata registry & landing page controller
 │   │   ├── magic-io.js                         # .magic.json backup, .xlsx export & Master Report builder
 │   │   └── magic-init.js                       # Application bootstrap & idle-frame initialization
 │   └── modules/
@@ -105,9 +111,13 @@
 │       │   ├── load-transformer.js             # Load list, transformer, MCC & short-circuit helpers
 │       │   └── wiring-motor-sc.js              # Wiring, EIT/IEC derating, motor, SC & starter simulator
 │       ├── plumbing/
-│       │   └── plumbing-tools.js               # Hunter's Curve CW/HW, Storm, Pond & Open Channel solvers
+│       │   ├── plumbing-tools.js               # Hunter's Curve CW/HW, Storm, Pond & Open Channel solvers
+│       │   └── pump-affinity-tools.js          # Pump Power/Motor Sizer & Pump/Fan Affinity Laws
 │       └── fire/
-│           └── fire-tools.js                   # Building Sprinkler, Warehouse/IRAS & Fire Water solvers
+│           ├── nfpa-sprinkler-data.js          # NFPA 13 (2022), NFPA 14, 20 & 22 lookup tables
+│           ├── fm-sprinkler-data.js            # FM Global DS 2-0 / 8-9 reference tables
+│           ├── fire-tools.js                   # Building Sprinkler, Warehouse/IRAS & Fire Water solvers
+│           └── fire-zone-summary.js            # Fire Zone Summary Table, ZCV trim checklist & Riser Placards
 ├── Project_Datalog.md                          # Engineering formulas, tables & implementation log
 ├── Bug_Log.md                                  # QA findings & resolution history
 ├── Project_Chat.md                             # Development activity milestone log

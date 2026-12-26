@@ -43,7 +43,7 @@ const SPRINKLER_HAZARDS = {
         eitDurationMin: 30,
         nfpaDurationMin: 30,
         eitHeadNote: 'EIT 3002-51: Max 18.6 m²/head (unobstructed) or 12.1 m² (obstructed); practical metric grid 4.5 m',
-        nfpaHeadNote: 'NFPA 13 §10.2: Max 200 ft²/head (18.6 m²) standard, 225 ft² (20.9 m²) hydraulically calc.; max 15 ft (4.6 m)'
+        nfpaHeadNote: 'NFPA 13 (2022) Table 10.2.4.2.1(a): Max 200 ft²/head (18 m²) pipe schedule, 225 ft² (20 m²) hyd. calc.; max 15 ft (4.6 m)'
     },
     OH1: {
         code: 'OH1',
@@ -67,7 +67,7 @@ const SPRINKLER_HAZARDS = {
         eitDurationMin: 60,
         nfpaDurationMin: 60,
         eitHeadNote: 'EIT 3002-51: Max 12.1 m²/head, max spacing 4.5–4.6 m',
-        nfpaHeadNote: 'NFPA 13 Table 10.2.4.2.1(b): Max 130 ft²/head (12.1 m²), max spacing 15 ft (4.6 m)'
+        nfpaHeadNote: 'NFPA 13 (2022) Table 10.2.4.2.1(b): Max 130 ft²/head (12 m²), max spacing 15 ft (4.6 m)'
     },
     OH2: {
         code: 'OH2',
@@ -91,7 +91,7 @@ const SPRINKLER_HAZARDS = {
         eitDurationMin: 60,
         nfpaDurationMin: 90,
         eitHeadNote: 'EIT 3002-51: Max 12.1 m²/head; typical OH baseline tank duration 60 min (1.0 hr)',
-        nfpaHeadNote: 'NFPA 13 Table 19.3.3.1.2: 60–90 min range (90 min / 1.5 hr conservative OH2 water supply)'
+        nfpaHeadNote: 'NFPA 13 (2022) Table 19.2.3.1.2: 60–90 min range (90 min / 1.5 hr conservative OH2 water supply); Table 10.2.4.2.1(b) 130 ft² (12 m²)'
     },
     EH1: {
         code: 'EH1',
@@ -115,7 +115,7 @@ const SPRINKLER_HAZARDS = {
         eitDurationMin: 90,
         nfpaDurationMin: 90,
         eitHeadNote: 'EIT 3002-51: Max 9.3 m²/head, max spacing 3.6–3.7 m',
-        nfpaHeadNote: 'NFPA 13 Table 10.2.4.2.1(c): Max 100 ft²/head (9.3 m²), max spacing 12 ft (3.7 m)'
+        nfpaHeadNote: 'NFPA 13 (2022) Table 10.2.4.2.1(c): Max 100 ft²/head (9 m²), max spacing 12 ft* (3.7 m*) for density > 0.25 gpm/ft²'
     },
     EH2: {
         code: 'EH2',
@@ -139,9 +139,65 @@ const SPRINKLER_HAZARDS = {
         eitDurationMin: 120,
         nfpaDurationMin: 120,
         eitHeadNote: 'EIT 3002-51: Max 9.3 m²/head, max spacing 3.6–3.7 m; K-11.2 recommended',
-        nfpaHeadNote: 'NFPA 13: Max 100 ft²/head (9.3 m²), max spacing 12 ft (3.7 m); 120 min (2.0 hr) supply'
+        nfpaHeadNote: 'NFPA 13 (2022) Table 10.2.4.2.1(c) & Table 19.2.3.1.2: Max 100 ft²/head (9 m²), max 12 ft* (3.7 m*); 120 min (2.0 hr) supply'
     }
 };
+
+const SPRINKLER_PIPING_LAYOUTS = {
+    central_feed: {
+        id: 'central_feed',
+        code: 'ก',
+        label: 'Central Feed',
+        shortLabel: 'Central Feed (ก)',
+        branchSplit: true,
+        crossSplit: true,
+        branchLenFactor: 0.5,
+        crossLenFactor: 0.5,
+        crossFlowFactor: 0.5,
+        summary: 'Center cross main fed at midpoint; balanced 2-sided branches (lowest ΔP)',
+        hydNote: 'Branch 50% run • Cross Main 50% split'
+    },
+    side_central_feed: {
+        id: 'side_central_feed',
+        code: 'ข',
+        label: 'Side Central Feed',
+        shortLabel: 'Side Central Feed (ข)',
+        branchSplit: false,
+        crossSplit: true,
+        branchLenFactor: 1.0,
+        crossLenFactor: 0.5,
+        crossFlowFactor: 0.5,
+        summary: 'Side cross main fed at midpoint; full-width single-sided branches',
+        hydNote: 'Full branch run • Cross Main 50% split'
+    },
+    central_end_feed: {
+        id: 'central_end_feed',
+        code: 'ค',
+        label: 'Central End Feed',
+        shortLabel: 'Central End Feed (ค)',
+        branchSplit: true,
+        crossSplit: false,
+        branchLenFactor: 0.5,
+        crossLenFactor: 1.0,
+        crossFlowFactor: 1.0,
+        summary: 'Center cross main fed from end; balanced 2-sided short branches',
+        hydNote: 'Branch 50% run • Full Cross Main flow'
+    },
+    side_end_feed: {
+        id: 'side_end_feed',
+        code: 'ง',
+        label: 'Side End Feed',
+        shortLabel: 'Side End Feed (ง)',
+        branchSplit: false,
+        crossSplit: false,
+        branchLenFactor: 1.0,
+        crossLenFactor: 1.0,
+        crossFlowFactor: 1.0,
+        summary: 'Side cross main fed from corner end; full-width branches (highest ΔP)',
+        hydNote: 'Full branch run • Full Cross Main flow'
+    }
+};
+window.SPRINKLER_PIPING_LAYOUTS = SPRINKLER_PIPING_LAYOUTS;
 
 const SPRINKLER_QUICK_ROOMS = {
     office:   { name: 'Open Office',         floor: '2F', lengthM: 16, widthM: 12, ceilingM: 3.0, qty: 1, hazard: 'LH',  kFactor: 5.6, response: 'QR', tempC: 68, orientation: 'Pendent' },
@@ -243,6 +299,7 @@ function createDefaultSprinklerProject(presetId = 'office') {
         floorHeightM: p.floorHeightM,
         pumpElevM: p.pumpElevM,
         standpipeMode: p.standpipeMode || 'auto',
+        pipingLayout: 'central_feed',
         cFactor: 120,
         branchDn: 32,
         branchLenM: 18,
@@ -290,9 +347,9 @@ function normalizeSprinklerProject(raw) {
         ? raw.rooms.slice(0, 60).map((r, i) => normalizeSprinklerRoom(r, i))
         : base.rooms;
     const out = {
-        standard: raw.standard === 'NFPA_US' ? 'NFPA_US' : 'EIT_NFPA',
-        durationBasis: ['EIT', 'NFPA', 'CUSTOM'].includes(raw.durationBasis) ? raw.durationBasis : 'EIT',
-        hoseBasis: ['EIT', 'NFPA'].includes(raw.hoseBasis) ? raw.hoseBasis : 'EIT',
+        standard: ['EIT_NFPA', 'NFPA_US', 'FM_2_0'].includes(raw.standard) ? raw.standard : 'EIT_NFPA',
+        durationBasis: ['EIT', 'NFPA', 'FM', 'CUSTOM'].includes(raw.durationBasis) ? raw.durationBasis : 'EIT',
+        hoseBasis: ['EIT', 'NFPA', 'FM'].includes(raw.hoseBasis) ? raw.hoseBasis : 'EIT',
         activeStep: Math.max(1, Math.min(5, Math.round(Number(raw.activeStep) || 1))),
         presetId: SPRINKLER_BUILDING_PRESETS[raw.presetId] ? raw.presetId : 'custom',
         buildingName: String(raw.buildingName || base.buildingName).slice(0, 80),
@@ -300,7 +357,8 @@ function normalizeSprinklerProject(raw) {
         floorHeightM: Math.max(2.4, Math.min(12, Number(raw.floorHeightM) || base.floorHeightM)),
         pumpElevM: Math.max(-30, Math.min(50, Number(raw.pumpElevM ?? base.pumpElevM))),
         standpipeMode: ['auto', 'none', 'class2', 'class1_single', 'highrise_multi'].includes(raw.standpipeMode) ? raw.standpipeMode : 'auto',
-        cFactor: [100, 120, 150].includes(Number(raw.cFactor)) ? Number(raw.cFactor) : 120,
+        pipingLayout: SPRINKLER_PIPING_LAYOUTS[raw.pipingLayout] ? raw.pipingLayout : 'central_feed',
+        cFactor: [100, 120, 140, 150].includes(Number(raw.cFactor)) ? Number(raw.cFactor) : 120,
         branchDn: Number(raw.branchDn) || 32,
         branchLenM: Math.max(1, Math.min(500, Number(raw.branchLenM) || 18)),
         crossDn: Number(raw.crossDn) || 65,
@@ -380,7 +438,15 @@ function calcHazenWilliamsSegment(flowGpm, dn, lengthM, fittingPct, cFactor) {
 function solveRoomSprinklers(room, project) {
     const r = normalizeSprinklerRoom(room);
     const hz = SPRINKLER_HAZARDS[r.hazard] || SPRINKLER_HAZARDS.LH;
-    const maxS = project && project.standard === 'EIT_NFPA' ? hz.maxSpacingM : hz.maxSpacingM;
+    const fmApi = (typeof window !== 'undefined' && window.FM_SPRINKLER_DATA) ? window.FM_SPRINKLER_DATA : null;
+    const fmHc = fmApi ? fmApi.hazardToFmHc(hz.code) : (hz.code === 'LH' ? 'HC-1' : (hz.code.startsWith('OH') ? 'HC-2' : 'HC-3'));
+    const fmSpace = fmApi ? fmApi.lookupFm20NonstorageSpacing(fmHc, r.ceilingM) : null;
+    const fmMinK = fmApi ? fmApi.lookupFm20MinK(hz.densityGpmFt2) : null;
+    const fmMinPsi = fmApi ? fmApi.lookupFm20MinPressure(r.kFactor, r.orientation, r.response, false) : 7;
+
+    const isFmMode = Boolean(project && project.standard === 'FM_2_0' && fmSpace);
+    const maxS = isFmMode ? fmSpace.maxLinearM : hz.maxSpacingM;
+    const maxArea = isFmMode ? fmSpace.maxAreaM2 : hz.maxAreaHeadM2;
 
     const areaM2 = r.lengthM * r.widthM;
     const areaFt2 = areaM2 / 0.092903;
@@ -396,7 +462,7 @@ function solveRoomSprinklers(room, project) {
             const sy = r.widthM / rows;
             if (sy > maxS + 1e-6) continue;
             const aHead = sx * sy;
-            if (aHead <= hz.maxAreaHeadM2 + 1e-6) {
+            if (aHead <= maxArea + 1e-6) {
                 const count = cols * rows;
                 const aspectPenalty = Math.abs(sx - sy) * 0.01;
                 const score = count + aspectPenalty;
@@ -409,8 +475,8 @@ function solveRoomSprinklers(room, project) {
     }
 
     if (!best) {
-        const cols = Math.max(1, Math.ceil(r.lengthM / Math.sqrt(hz.maxAreaHeadM2)));
-        const rows = Math.max(1, Math.ceil(r.widthM / Math.sqrt(hz.maxAreaHeadM2)));
+        const cols = Math.max(1, Math.ceil(r.lengthM / Math.sqrt(maxArea)));
+        const rows = Math.max(1, Math.ceil(r.widthM / Math.sqrt(maxArea)));
         const sx = r.lengthM / cols;
         const sy = r.widthM / rows;
         best = { cols, rows, sx, sy, aHeadM2: sx * sy, count: cols * rows, score: cols * rows };
@@ -423,14 +489,16 @@ function solveRoomSprinklers(room, project) {
     const edgeYM = best.sy / 2;
 
     const minSpacingViolation = (best.cols > 1 && best.sx < hz.minSpacingM - 0.05) || (best.rows > 1 && best.sy < hz.minSpacingM - 0.05);
-    const maxSpacingOk = best.sx <= hz.maxSpacingM + 0.02 && best.sy <= hz.maxSpacingM + 0.02 && best.aHeadM2 <= hz.maxAreaHeadM2 + 0.05;
+    const maxSpacingOk = best.sx <= maxS + 0.02 && best.sy <= maxS + 0.02 && best.aHeadM2 <= maxArea + 0.05;
     const eitSpacingDiff = best.sx > hz.eitPracticalSpacingM || best.sy > hz.eitPracticalSpacingM;
+    const fmKVio = Boolean(isFmMode && fmMinK && r.kFactor < fmMinK.stdK - 0.05);
 
-    const minHeadFlowGpm = r.kFactor * Math.sqrt(7);
+    const floorMinPsi = isFmMode ? fmMinPsi : 7;
+    const minHeadFlowGpm = r.kFactor * Math.sqrt(floorMinPsi);
     const densityHeadFlowGpm = hz.densityGpmFt2 * aHeadFt2;
     const qHeadGpm = Math.max(minHeadFlowGpm, densityHeadFlowGpm);
     const qHeadLpm = qHeadGpm * 3.78541;
-    const pHeadPsi = Math.max(7, Math.pow(qHeadGpm / r.kFactor, 2));
+    const pHeadPsi = Math.max(floorMinPsi, Math.pow(qHeadGpm / r.kFactor, 2));
     const pHeadBar = pHeadPsi * 0.0689476;
 
     const designHeadsRemote = Math.max(1, Math.ceil(hz.areaM2 / Math.max(0.5, best.aHeadM2)));
@@ -439,14 +507,19 @@ function solveRoomSprinklers(room, project) {
     const roomActualGpm = designHeadsRoomCap * qHeadGpm;
 
     let statusText = 'PASS';
-    let statusReason = 'Compliant with EIT 3002-51 & NFPA 13 §10.2';
-    if (!maxSpacingOk) {
+    let statusReason = isFmMode
+        ? `Compliant with FM Global DS 2-0 (${fmHc}, max ${maxS} m / ${maxArea} m²)`
+        : 'Compliant with EIT 3002-51 & NFPA 13 §10.2';
+    if (fmKVio) {
+        statusText = 'CHECK';
+        statusReason = `FM DS 2-0 Table 2.5.2.1.1(b) requires ≥ K-${fmMinK.stdK} for ${hz.densityGpmFt2.toFixed(2)} gpm/ft²`;
+    } else if (!maxSpacingOk) {
         statusText = 'CHECK';
         statusReason = 'Exceeds max coverage/spacing limit';
     } else if (minSpacingViolation) {
         statusText = 'NEAR';
         statusReason = 'Heads < 1.8 m apart (check cold-soldering baffle requirement)';
-    } else if (eitSpacingDiff) {
+    } else if (!isFmMode && eitSpacingDiff) {
         statusText = 'EIT NOTE';
         statusReason = `Spacing ${Math.max(best.sx, best.sy).toFixed(2)} m exceeds typical EIT 4.5 m grid (within NFPA 4.6 m)`;
     }
@@ -454,6 +527,7 @@ function solveRoomSprinklers(room, project) {
     return {
         room: r,
         hazard: hz,
+        fmMeta: { hc: fmHc, spacing: fmSpace, minK: fmMinK, minPsi: fmMinPsi },
         areaM2,
         totalAreaM2: areaM2 * r.qty,
         areaFt2,
@@ -484,11 +558,12 @@ function solveRoomSprinklers(room, project) {
     };
 }
 
-function renderSprinklerRoomSvg(room, solved) {
+function renderSprinklerRoomSvg(room, solved, pipingLayout = 'central_feed') {
     const esc = window.escapeHtml || (s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+    const layoutSpec = SPRINKLER_PIPING_LAYOUTS[pipingLayout] || SPRINKLER_PIPING_LAYOUTS.central_feed;
     const W_VIEW = 640;
     const H_VIEW = 360;
-    const pad = { left: 66, right: 34, top: 54, bottom: 52 };
+    const pad = { left: 66, right: 38, top: 54, bottom: 52 };
     const availW = W_VIEW - pad.left - pad.right;
     const availH = H_VIEW - pad.top - pad.bottom;
 
@@ -504,21 +579,20 @@ function renderSprinklerRoomSvg(room, solved) {
     const syPx = solved.sy * scale;
     const covRad = Math.min(sxPx, syPx) * 0.46;
 
-    const crossMainX = ox + Math.max(8, Math.min(18, sxPx * 0.2));
-    const firstHeadY = oy + syPx * 0.5;
+    const firstHeadX = ox + 0.5 * sxPx;
+    const lastHeadX = ox + (solved.cols - 0.5) * sxPx;
+    const firstHeadY = oy + 0.5 * syPx;
     const lastHeadY = oy + (solved.rows - 0.5) * syPx;
 
     let coverageRects = '';
     let branchPipes = '';
     let headNodes = '';
+    let crossMainSvg = '';
+    let teeMarkers = '';
     const tooManyHeads = solved.headsPerRoom > 96;
 
     for (let rIdx = 0; rIdx < solved.rows; rIdx++) {
         const cy = oy + (rIdx + 0.5) * syPx;
-        const xStart = crossMainX;
-        const xEnd = ox + (solved.cols - 0.5) * sxPx;
-        branchPipes += `<line x1="${xStart.toFixed(1)}" y1="${cy.toFixed(1)}" x2="${xEnd.toFixed(1)}" y2="${cy.toFixed(1)}" stroke="#dc2626" stroke-width="2" stroke-opacity="0.85" />`;
-
         for (let cIdx = 0; cIdx < solved.cols; cIdx++) {
             const cx = ox + (cIdx + 0.5) * sxPx;
             if (!tooManyHeads) {
@@ -531,6 +605,77 @@ function renderSprinklerRoomSvg(room, solved) {
                 headNodes += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="1.8" fill="#dc2626" />`;
             }
         }
+    }
+
+    const drawFeedNode = (fx, fy, lblX, lblY, anchor = 'start') => `
+        <circle cx="${fx.toFixed(1)}" cy="${fy.toFixed(1)}" r="5" fill="#ffffff" stroke="#991b1b" stroke-width="2" />
+        <line x1="${(fx - 3.3).toFixed(1)}" y1="${(fy - 3.3).toFixed(1)}" x2="${(fx + 3.3).toFixed(1)}" y2="${(fy + 3.3).toFixed(1)}" stroke="#991b1b" stroke-width="1.6" />
+        <line x1="${(fx - 3.3).toFixed(1)}" y1="${(fy + 3.3).toFixed(1)}" x2="${(fx + 3.3).toFixed(1)}" y2="${(fy - 3.3).toFixed(1)}" stroke="#991b1b" stroke-width="1.6" />
+        <text x="${lblX.toFixed(1)}" y="${lblY.toFixed(1)}" text-anchor="${anchor}" font-size="9" font-weight="800" fill="#991b1b">Feed (${esc(layoutSpec.code)})</text>`;
+
+    if (layoutSpec.id === 'central_feed') {
+        const cyMain = oy + rh / 2;
+        const xSpanStart = solved.cols > 1 ? firstHeadX : Math.max(ox + 8, firstHeadX - 18);
+        const xSpanEnd = solved.cols > 1 ? lastHeadX : Math.min(ox + rw - 8, firstHeadX + 18);
+        const feedX = ox + rw / 2;
+        const feedY = Math.min(oy + rh - 8, cyMain + 14);
+
+        for (let cIdx = 0; cIdx < solved.cols; cIdx++) {
+            const cx = ox + (cIdx + 0.5) * sxPx;
+            const yTop = Math.min(firstHeadY, cyMain);
+            const yBot = Math.max(lastHeadY, cyMain);
+            branchPipes += `<line x1="${cx.toFixed(1)}" y1="${yTop.toFixed(1)}" x2="${cx.toFixed(1)}" y2="${yBot.toFixed(1)}" stroke="#dc2626" stroke-width="2" stroke-opacity="0.88" />`;
+            teeMarkers += `<circle cx="${cx.toFixed(1)}" cy="${cyMain.toFixed(1)}" r="2.6" fill="#991b1b" />`;
+        }
+        crossMainSvg = `
+            <line x1="${xSpanStart.toFixed(1)}" y1="${cyMain.toFixed(1)}" x2="${xSpanEnd.toFixed(1)}" y2="${cyMain.toFixed(1)}" stroke="#991b1b" stroke-width="3.5" stroke-linecap="round" />
+            <line x1="${feedX.toFixed(1)}" y1="${cyMain.toFixed(1)}" x2="${feedX.toFixed(1)}" y2="${feedY.toFixed(1)}" stroke="#991b1b" stroke-width="3" />
+            ${drawFeedNode(feedX, feedY, feedX + 8, feedY + 3, 'start')}`;
+    } else if (layoutSpec.id === 'side_central_feed') {
+        const xMain = ox + rw - Math.max(8, Math.min(16, sxPx * 0.18));
+        const ySpanStart = solved.rows > 1 ? firstHeadY : Math.max(oy + 8, firstHeadY - 14);
+        const ySpanEnd = solved.rows > 1 ? lastHeadY : Math.min(oy + rh - 8, firstHeadY + 14);
+        const feedY = oy + rh / 2;
+        const feedX = xMain + 10;
+
+        for (let rIdx = 0; rIdx < solved.rows; rIdx++) {
+            const cy = oy + (rIdx + 0.5) * syPx;
+            branchPipes += `<line x1="${firstHeadX.toFixed(1)}" y1="${cy.toFixed(1)}" x2="${xMain.toFixed(1)}" y2="${cy.toFixed(1)}" stroke="#dc2626" stroke-width="2" stroke-opacity="0.88" />`;
+            teeMarkers += `<circle cx="${xMain.toFixed(1)}" cy="${cy.toFixed(1)}" r="2.6" fill="#991b1b" />`;
+        }
+        crossMainSvg = `
+            <line x1="${xMain.toFixed(1)}" y1="${ySpanStart.toFixed(1)}" x2="${xMain.toFixed(1)}" y2="${ySpanEnd.toFixed(1)}" stroke="#991b1b" stroke-width="3.5" stroke-linecap="round" />
+            <line x1="${xMain.toFixed(1)}" y1="${feedY.toFixed(1)}" x2="${feedX.toFixed(1)}" y2="${feedY.toFixed(1)}" stroke="#991b1b" stroke-width="3" />
+            ${drawFeedNode(feedX, feedY, xMain - 8, feedY - 6, 'end')}`;
+    } else if (layoutSpec.id === 'central_end_feed') {
+        const xMain = ox + rw / 2;
+        const feedX = xMain;
+        const feedY = oy + rh - 6;
+
+        for (let rIdx = 0; rIdx < solved.rows; rIdx++) {
+            const cy = oy + (rIdx + 0.5) * syPx;
+            const xStart = Math.min(firstHeadX, xMain);
+            const xEnd = Math.max(lastHeadX, xMain);
+            branchPipes += `<line x1="${xStart.toFixed(1)}" y1="${cy.toFixed(1)}" x2="${xEnd.toFixed(1)}" y2="${cy.toFixed(1)}" stroke="#dc2626" stroke-width="2" stroke-opacity="0.88" />`;
+            teeMarkers += `<circle cx="${xMain.toFixed(1)}" cy="${cy.toFixed(1)}" r="2.6" fill="#991b1b" />`;
+        }
+        crossMainSvg = `
+            <line x1="${xMain.toFixed(1)}" y1="${firstHeadY.toFixed(1)}" x2="${xMain.toFixed(1)}" y2="${feedY.toFixed(1)}" stroke="#991b1b" stroke-width="3.5" stroke-linecap="round" />
+            ${drawFeedNode(feedX, feedY, feedX + 8, feedY - 3, 'start')}`;
+    } else {
+        // side_end_feed (ง)
+        const xMain = ox + Math.max(8, Math.min(16, sxPx * 0.18));
+        const feedX = xMain;
+        const feedY = oy + rh - 6;
+
+        for (let rIdx = 0; rIdx < solved.rows; rIdx++) {
+            const cy = oy + (rIdx + 0.5) * syPx;
+            branchPipes += `<line x1="${xMain.toFixed(1)}" y1="${cy.toFixed(1)}" x2="${lastHeadX.toFixed(1)}" y2="${cy.toFixed(1)}" stroke="#dc2626" stroke-width="2" stroke-opacity="0.88" />`;
+            teeMarkers += `<circle cx="${xMain.toFixed(1)}" cy="${cy.toFixed(1)}" r="2.6" fill="#991b1b" />`;
+        }
+        crossMainSvg = `
+            <line x1="${xMain.toFixed(1)}" y1="${firstHeadY.toFixed(1)}" x2="${xMain.toFixed(1)}" y2="${feedY.toFixed(1)}" stroke="#991b1b" stroke-width="3.5" stroke-linecap="round" />
+            ${drawFeedNode(feedX, feedY, feedX + 8, feedY - 3, 'start')}`;
     }
 
     let spacingCallout = '';
@@ -550,7 +695,7 @@ function renderSprinklerRoomSvg(room, solved) {
     if (solved.rows >= 2) {
         const y1 = oy + 0.5 * syPx;
         const y2 = oy + 1.5 * syPx;
-        const xDim = ox + rw + 14;
+        const xDim = ox + rw + 18;
         spacingCallout += `
             <line x1="${xDim.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${xDim.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#0284c7" stroke-width="1.5" />
             <circle cx="${xDim.toFixed(1)}" cy="${y1.toFixed(1)}" r="2.2" fill="#0284c7" />
@@ -560,7 +705,7 @@ function renderSprinklerRoomSvg(room, solved) {
     const statusBadgeFill = solved.statusText === 'PASS' ? '#10b981' : (solved.statusText === 'CHECK' ? '#ef4444' : '#f59e0b');
 
     return `
-        <svg viewBox="0 0 ${W_VIEW} ${H_VIEW}" class="w-full h-auto block select-none rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700" role="img" aria-label="Scaled Sprinkler Head Layout for ${esc(solved.room.name)}">
+        <svg viewBox="0 0 ${W_VIEW} ${H_VIEW}" class="w-full h-auto block select-none rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700" role="img" aria-label="Scaled Sprinkler Head Layout for ${esc(solved.room.name)} (${esc(layoutSpec.shortLabel)})">
             <!-- Header bar inside blueprint -->
             <text x="14" y="20" font-size="11.5" font-weight="800" fill="currentColor" class="text-slate-800 dark:text-slate-100">${esc(solved.room.name)} (${esc(solved.room.floor)}) — ${solved.cols} &times; ${solved.rows} = ${solved.headsPerRoom} heads${solved.room.qty > 1 ? ` (&times;${solved.room.qty} = ${solved.totalHeads} total)` : ''}</text>
             <rect x="${W_VIEW - 92}" y="7" width="78" height="20" rx="10" fill="${statusBadgeFill}" fill-opacity="0.15" stroke="${statusBadgeFill}" stroke-width="1" />
@@ -583,13 +728,12 @@ function renderSprinklerRoomSvg(room, solved) {
             <!-- Coverage zones -->
             ${coverageRects}
 
-            <!-- Cross Main & Feed Point -->
-            <line x1="${crossMainX.toFixed(1)}" y1="${Math.min(firstHeadY, oy + rh - 10).toFixed(1)}" x2="${crossMainX.toFixed(1)}" y2="${Math.max(lastHeadY, firstHeadY).toFixed(1)}" stroke="#991b1b" stroke-width="3.5" stroke-linecap="round" />
-            <circle cx="${crossMainX.toFixed(1)}" cy="${lastHeadY.toFixed(1)}" r="4.5" fill="#991b1b" />
-            <text x="${(crossMainX + 6).toFixed(1)}" y="${(oy + rh - 5).toFixed(1)}" font-size="9" font-weight="700" fill="#991b1b">Cross Main</text>
-
             <!-- Branch Lines -->
             ${branchPipes}
+
+            <!-- Cross Main & Feed Riser -->
+            ${crossMainSvg}
+            ${teeMarkers}
 
             <!-- Sprinkler Heads -->
             ${headNodes}
@@ -598,7 +742,7 @@ function renderSprinklerRoomSvg(room, solved) {
             ${spacingCallout}
 
             <!-- Bottom Legend -->
-            <text x="14" y="${H_VIEW - 10}" font-size="9.5" fill="#64748b">Area/Head: ${solved.aHeadM2.toFixed(1)} m&sup2; (Max ${solved.hazard.maxAreaHeadM2} m&sup2;) &bull; Sy: ${solved.sy.toFixed(2)} m &bull; Head Flow: ${solved.qHeadGpm.toFixed(1)} GPM (${solved.qHeadLpm.toFixed(0)} LPM) @ ${solved.pHeadPsi.toFixed(1)} psi</text>
+            <text x="14" y="${H_VIEW - 10}" font-size="9.5" fill="#64748b">Layout: ${esc(layoutSpec.shortLabel)} &bull; Area/Head: ${solved.aHeadM2.toFixed(1)} m&sup2; (Max ${solved.hazard.maxAreaHeadM2} m&sup2;) &bull; Sy: ${solved.sy.toFixed(2)} m &bull; ${solved.qHeadGpm.toFixed(1)} GPM @ ${solved.pHeadPsi.toFixed(1)} psi</text>
         </svg>
     `;
 }
@@ -643,14 +787,20 @@ function solveSprinklerBuilding(projectInput) {
     const elevPsi = headElevationM * 3.28084 * 0.433;
     const elevBar = headElevationM * 0.0980665;
 
-    // 3-Segment Hazen-Williams Hydraulic Path
-    const branchHeads = Math.min(governing.designHeadsRemote, Math.max(2, Math.min(5, governing.cols)));
+    // 3-Segment Hazen-Williams Hydraulic Path (Layout-Aware Branch & Cross Main Split)
+    const layoutSpec = SPRINKLER_PIPING_LAYOUTS[p.pipingLayout] || SPRINKLER_PIPING_LAYOUTS.central_feed;
+    const branchAxisHeads = p.pipingLayout === 'central_feed' ? governing.rows : governing.cols;
+    const fullBranchHeads = Math.min(governing.designHeadsRemote, Math.max(2, Math.min(6, branchAxisHeads)));
+    const branchHeads = layoutSpec.branchSplit ? Math.max(1, Math.ceil(fullBranchHeads / 2)) : fullBranchHeads;
     const qBranchGpm = branchHeads * governing.qHeadGpm;
+    const effBranchLenM = Math.max(1.5, p.branchLenM * layoutSpec.branchLenFactor);
     const qSprBaseGpm = governing.roomRemoteGpm;
+    const qCrossGpm = qSprBaseGpm * layoutSpec.crossFlowFactor;
+    const effCrossLenM = Math.max(2.0, p.crossLenM * layoutSpec.crossLenFactor);
     const qSprImbGpm = qSprBaseGpm * (1 + p.hydImbalancePct / 100);
 
-    const segBranch = calcHazenWilliamsSegment(qBranchGpm, p.branchDn, p.branchLenM, p.fittingFactorPct, p.cFactor);
-    const segCross = calcHazenWilliamsSegment(qSprBaseGpm, p.crossDn, p.crossLenM, p.fittingFactorPct, p.cFactor);
+    const segBranch = calcHazenWilliamsSegment(qBranchGpm, p.branchDn, effBranchLenM, p.fittingFactorPct, p.cFactor);
+    const segCross = calcHazenWilliamsSegment(qCrossGpm, p.crossDn, effCrossLenM, p.fittingFactorPct, p.cFactor);
     const segMain = calcHazenWilliamsSegment(qSprImbGpm, p.mainDn, p.mainLenM + headElevationM, p.fittingFactorPct, p.cFactor);
 
     const frictionPsi = segBranch.lossPsi + segCross.lossPsi + segMain.lossPsi;
@@ -659,65 +809,66 @@ function solveSprinklerBuilding(projectInput) {
     const requiredPressureBar = requiredPressurePsi * 0.0689476;
     const requiredPressureM = requiredPressurePsi * 0.70307;
 
-    // EIT 3002-51 vs NFPA 13/14/20/22 Conflict Evaluation
+    // EIT 3002-51 vs NFPA 13/14/20/22 vs FM Global DS 2-0 Evaluation
     // 1. Storage duration (min & hr)
     let eitDurationMin = maxHazard.eitDurationMin;
-    if (isHighRise && eitDurationMin < 60) eitDurationMin = 60; // Thai BMA / Ministerial Reg 33 high-rise floor
+    if (isHighRise && eitDurationMin < 60) eitDurationMin = 60;
     const nfpaDurationMin = maxHazard.nfpaDurationMin;
-    const durationConflict = eitDurationMin !== nfpaDurationMin;
+    const fmDurationMin = (maxHazardKey === 'LH') ? (isHighRise ? 60 : 30) : (maxHazardKey.startsWith('OH') ? 60 : (maxHazardKey === 'EH1' ? 90 : 120));
+    const durationConflict = eitDurationMin !== nfpaDurationMin || eitDurationMin !== fmDurationMin;
 
     // 2. Hose / Standpipe demand (GPM)
     let eitHoseGpm = maxHazard.eitHoseGpm;
     let nfpaHoseGpm = maxHazard.nfpaHoseGpm;
+    let fmHoseGpm = maxHazardKey === 'LH' ? 100 : (maxHazardKey.startsWith('OH') ? 250 : 500);
     let eitStandpipeGpm = 0;
     let nfpaStandpipeGpm = 0;
+    let fmStandpipeGpm = 0;
 
     if (p.standpipeMode === 'none') {
-        eitStandpipeGpm = 0; nfpaStandpipeGpm = 0;
+        eitStandpipeGpm = 0; nfpaStandpipeGpm = 0; fmStandpipeGpm = 0;
     } else if (p.standpipeMode === 'class2') {
         eitHoseGpm = Math.max(eitHoseGpm, 100);
         nfpaHoseGpm = Math.max(nfpaHoseGpm, 100);
+        fmHoseGpm = Math.max(fmHoseGpm, 100);
     } else if (p.standpipeMode === 'class1_single') {
         eitStandpipeGpm = 500;
         nfpaStandpipeGpm = 500;
+        fmStandpipeGpm = 500;
     } else if (p.standpipeMode === 'highrise_multi') {
         eitStandpipeGpm = 750;
         nfpaStandpipeGpm = 750;
+        fmStandpipeGpm = 750;
     } else {
-        // Auto based on building height & floors
         if (isHighRise) {
             eitStandpipeGpm = p.floors >= 10 ? 750 : 500;
             nfpaStandpipeGpm = p.floors >= 10 ? 750 : 500;
-            // Under NFPA 14 §7.10.1.1.5, standpipe allowance covers inside/outside hose in fully sprinklered high-rise, whereas EIT often keeps combined check; flag difference cleanly
+            fmStandpipeGpm = p.floors >= 10 ? 750 : 500;
             eitHoseGpm = Math.max(100, maxHazard.eitHoseGpm);
-            nfpaHoseGpm = 0; // NFPA 14 Class I/III standpipe allowance replaces separate sprinkler inside-hose addition when larger
+            nfpaHoseGpm = 0;
         }
     }
 
     const activeDurationMin = p.durationBasis === 'NFPA'
         ? nfpaDurationMin
-        : (p.durationBasis === 'CUSTOM' ? p.customDurationMin : eitDurationMin);
+        : (p.durationBasis === 'FM' ? fmDurationMin : (p.durationBasis === 'CUSTOM' ? p.customDurationMin : eitDurationMin));
     const activeDurationHr = activeDurationMin / 60;
 
-    const activeHoseCombinedGpm = p.hoseBasis === 'NFPA'
-        ? Math.max(nfpaHoseGpm, nfpaStandpipeGpm)
-        : Math.max(eitHoseGpm, eitStandpipeGpm > 0 ? eitStandpipeGpm : eitHoseGpm);
-
-    // Note: allow both sprinkler + hose/standpipe clarity: show hose vs standpipe separately cleanly
     const eitCombinedHoseSpGpm = isHighRise && p.standpipeMode === 'auto'
         ? eitStandpipeGpm
         : (eitStandpipeGpm > 0 ? Math.max(eitStandpipeGpm, eitHoseGpm) : eitHoseGpm);
     const nfpaCombinedHoseSpGpm = isHighRise && p.standpipeMode === 'auto'
         ? Math.max(nfpaStandpipeGpm, maxHazard.nfpaHoseGpm)
         : (nfpaStandpipeGpm > 0 ? Math.max(nfpaStandpipeGpm, nfpaHoseGpm) : nfpaHoseGpm);
+    const fmCombinedHoseSpGpm = isHighRise && p.standpipeMode === 'auto'
+        ? Math.max(fmStandpipeGpm, fmHoseGpm)
+        : (fmStandpipeGpm > 0 ? Math.max(fmStandpipeGpm, fmHoseGpm) : fmHoseGpm);
 
-    // Keep hose + standpipe explicit & intuitive:
-    const displayHoseGpm = p.hoseBasis === 'NFPA' ? maxHazard.nfpaHoseGpm : maxHazard.eitHoseGpm;
-    const displayStandpipeGpm = p.hoseBasis === 'NFPA' ? nfpaStandpipeGpm : eitStandpipeGpm;
-    // Standard engineering practice: total fire water demand uses Sprinkler + larger of (Hose Stream vs Standpipe Demand) unless high-rise extra risers are selected
+    const displayHoseGpm = p.hoseBasis === 'NFPA' ? maxHazard.nfpaHoseGpm : (p.hoseBasis === 'FM' ? fmHoseGpm : maxHazard.eitHoseGpm);
+    const displayStandpipeGpm = p.hoseBasis === 'NFPA' ? nfpaStandpipeGpm : (p.hoseBasis === 'FM' ? fmStandpipeGpm : eitStandpipeGpm);
     const qHoseAllowanceGpm = p.standpipeMode === 'none'
         ? 0
-        : (p.hoseBasis === 'NFPA' ? nfpaCombinedHoseSpGpm : eitCombinedHoseSpGpm);
+        : (p.hoseBasis === 'NFPA' ? nfpaCombinedHoseSpGpm : (p.hoseBasis === 'FM' ? fmCombinedHoseSpGpm : eitCombinedHoseSpGpm));
 
     const qTotalDemandGpm = qSprImbGpm + qHoseAllowanceGpm;
     const qTotalDemandLpm = qTotalDemandGpm * 3.78541;
@@ -774,11 +925,13 @@ function solveSprinklerBuilding(projectInput) {
     const volGrossM3 = volGrossGal * galToM3;
     const volGrossLiters = Math.round(volGrossM3 * 1000);
 
-    // Dual EIT vs NFPA tank volumes so user sees conflict immediately
+    // Dual EIT vs NFPA vs FM tank volumes so user sees conflict immediately
     const eitQTotalGpm = qSprImbGpm + (p.standpipeMode === 'none' ? 0 : eitCombinedHoseSpGpm);
     const nfpaQTotalGpm = qSprImbGpm + (p.standpipeMode === 'none' ? 0 : nfpaCombinedHoseSpGpm);
+    const fmQTotalGpm = qSprImbGpm + (p.standpipeMode === 'none' ? 0 : fmCombinedHoseSpGpm);
     const eitTankGrossM3 = eitQTotalGpm * eitDurationMin * galToM3 * (1 + p.tankMarginPct / 100);
     const nfpaTankGrossM3 = nfpaQTotalGpm * nfpaDurationMin * galToM3 * (1 + p.tankMarginPct / 100);
+    const fmTankGrossM3 = fmQTotalGpm * fmDurationMin * galToM3 * (1 + p.tankMarginPct / 100);
 
     // Suggested Tank Dimensions (L x W x H at p.tankDepthM effective water depth + 0.4 m freeboard)
     const tankFootprintM2 = Math.max(4, volGrossM3 / Math.max(1.5, p.tankDepthM));
@@ -786,50 +939,58 @@ function solveSprinklerBuilding(projectInput) {
     const tankLengthM = Math.ceil((tankFootprintM2 / tankWidthM) * 2) / 2;
     const tankHeightTotalM = p.tankDepthM + 0.4;
 
-    // Build Explicit EIT vs NFPA Conflict Comparison Rows
+    const govFmHc = governing.fmMeta ? governing.fmMeta.hc : 'HC-1';
+    const govFmSpace = governing.fmMeta && governing.fmMeta.spacing ? governing.fmMeta.spacing : { maxLinearM: 4.6, maxAreaM2: 20.9 };
+
+    // Build Explicit EIT vs NFPA vs FM DS 2-0 Comparison Rows
     const conflicts = [
         {
             key: 'duration',
             topic: 'Water Storage Duration',
             eitVal: `${eitDurationMin} min (${(eitDurationMin / 60).toFixed(2)} hr)`,
             nfpaVal: `${nfpaDurationMin} min (${(nfpaDurationMin / 60).toFixed(2)} hr)`,
+            fmVal: `${fmDurationMin} min (${(fmDurationMin / 60).toFixed(2)} hr)`,
             isConflict: durationConflict,
             note: isHighRise && maxHazardKey === 'LH'
                 ? 'Thai BMA / EIT 3002-51 requires ≥ 60 min (1.0 hr) for high-rise (≥ 23 m) vs NFPA 13 30 min (0.5 hr) LH baseline.'
                 : (maxHazardKey === 'OH2'
-                    ? 'EIT baseline is 60 min (1.0 hr) for Ordinary Hazard Gr. 2; NFPA 13 Table 19.3.3.1.2 allows 60–90 min (90 min / 1.5 hr conservative).'
-                    : 'Both EIT 3002-51 and NFPA 13 agree on this hazard duration.')
+                    ? 'EIT & FM DS 2-0/3-26 baseline is 60 min (1.0 hr) for HC-2/OH2 vs. NFPA 13 60–90 min conservative.'
+                    : 'EIT 3002-51, NFPA 13, and FM DS 2-0/3-26 align on this hazard duration.')
         },
         {
             key: 'hose',
             topic: 'Hose / Standpipe Allowance',
             eitVal: `${eitCombinedHoseSpGpm} GPM (${(eitCombinedHoseSpGpm * 3.785).toFixed(0)} LPM)`,
             nfpaVal: `${nfpaCombinedHoseSpGpm} GPM (${(nfpaCombinedHoseSpGpm * 3.785).toFixed(0)} LPM)`,
-            isConflict: Math.abs(eitCombinedHoseSpGpm - nfpaCombinedHoseSpGpm) > 1,
+            fmVal: `${fmCombinedHoseSpGpm} GPM (${(fmCombinedHoseSpGpm * 3.785).toFixed(0)} LPM)`,
+            isConflict: Math.abs(eitCombinedHoseSpGpm - nfpaCombinedHoseSpGpm) > 1 || Math.abs(eitCombinedHoseSpGpm - fmCombinedHoseSpGpm) > 1,
             note: isHighRise
                 ? 'Buildings ≥ 23 m require Class I/III standpipe riser demand (500 GPM 1st riser + 250 GPM extra).'
-                : `Low/Mid-rise inside+outside hose allowance per ${maxHazard.shortLabel} occupancy.`
+                : `Low/Mid-rise inside+outside hose allowance per ${maxHazard.shortLabel} (${govFmHc}) occupancy.`
         },
         {
             key: 'spacing',
             topic: 'Max Head Spacing Grid',
             eitVal: `${governing.hazard.eitPracticalSpacingM.toFixed(1)} m practical / ${governing.hazard.maxAreaHeadM2} m²`,
             nfpaVal: `${governing.hazard.maxSpacingM.toFixed(1)} m (15 ft) / ${governing.hazard.maxAreaHeadFt2} ft²`,
-            isConflict: governing.sx > governing.hazard.eitPracticalSpacingM || governing.sy > governing.hazard.eitPracticalSpacingM,
-            note: 'EIT Thai practice commonly rounds max branch/head spacing to 4.5 m metric grid; NFPA 13 permits 4.6 m (15 ft) for LH/OH.'
+            fmVal: `DS 2-0 (${govFmHc}): ${govFmSpace.maxLinearM.toFixed(1)} m / ${govFmSpace.maxAreaM2} m²`,
+            isConflict: governing.sx > governing.hazard.eitPracticalSpacingM || governing.sy > governing.hazard.eitPracticalSpacingM || governing.aHeadM2 > govFmSpace.maxAreaM2 + 0.05,
+            note: 'FM DS 2-0 Table 2.5.2.3.1.1 permits 20.9 m² (HC-1 ≤ 9.1 m), 12.1 m² (HC-2), and 9.3 m² (HC-3); EIT typically rounds max grid to 4.5 m.'
         },
         {
             key: 'tank',
             topic: 'Gross Fire Water Tank',
             eitVal: `${eitTankGrossM3.toFixed(1)} m³ (${(eitDurationMin / 60).toFixed(2)} hr)`,
             nfpaVal: `${nfpaTankGrossM3.toFixed(1)} m³ (${(nfpaDurationMin / 60).toFixed(2)} hr)`,
-            isConflict: Math.abs(eitTankGrossM3 - nfpaTankGrossM3) > 0.5,
+            fmVal: `${fmTankGrossM3.toFixed(1)} m³ (${(fmDurationMin / 60).toFixed(2)} hr)`,
+            isConflict: Math.abs(eitTankGrossM3 - nfpaTankGrossM3) > 0.5 || Math.abs(eitTankGrossM3 - fmTankGrossM3) > 0.5,
             note: 'Includes active supply duration plus suction dead-zone & freeboard margin.'
         }
     ];
 
     return {
         project: p,
+        pipingLayout: layoutSpec,
         rooms: roomSolutions,
         governing,
         maxHazard,
@@ -839,8 +1000,10 @@ function solveSprinklerBuilding(projectInput) {
         totalHeads,
         totalProtectedAreaM2,
         hydraulics: {
+            pipingLayout: layoutSpec,
             branchHeads,
             qBranchGpm,
+            qCrossGpm,
             qSprBaseGpm,
             qSprImbGpm,
             segBranch,
@@ -861,6 +1024,8 @@ function solveSprinklerBuilding(projectInput) {
             eitDurationHr: eitDurationMin / 60,
             nfpaDurationMin,
             nfpaDurationHr: nfpaDurationMin / 60,
+            fmDurationMin,
+            fmDurationHr: fmDurationMin / 60,
             activeDurationMin,
             activeDurationHr,
             displayHoseGpm,
@@ -906,6 +1071,7 @@ function solveSprinklerBuilding(projectInput) {
             volGrossLiters,
             eitTankGrossM3,
             nfpaTankGrossM3,
+            fmTankGrossM3,
             tankWidthM,
             tankLengthM,
             tankHeightTotalM
@@ -952,10 +1118,13 @@ function applySprinklerPreset(presetId) {
 }
 
 function setSprinklerStandard(std) {
-    window.sprinklerProject.standard = std === 'NFPA_US' ? 'NFPA_US' : 'EIT_NFPA';
+    window.sprinklerProject.standard = ['EIT_NFPA', 'NFPA_US', 'FM_2_0'].includes(std) ? std : 'EIT_NFPA';
     if (std === 'NFPA_US') {
         window.sprinklerProject.durationBasis = 'NFPA';
         window.sprinklerProject.hoseBasis = 'NFPA';
+    } else if (std === 'FM_2_0') {
+        window.sprinklerProject.durationBasis = 'FM';
+        window.sprinklerProject.hoseBasis = 'FM';
     } else {
         window.sprinklerProject.durationBasis = 'EIT';
         window.sprinklerProject.hoseBasis = 'EIT';
@@ -964,6 +1133,18 @@ function setSprinklerStandard(std) {
     renderSprinklerDesigner();
 }
 
+function setSprinklerPipingLayout(layoutId) {
+    if (!window.sprinklerProject) window.sprinklerProject = loadSprinklerProject();
+    window.sprinklerProject.pipingLayout = SPRINKLER_PIPING_LAYOUTS[layoutId] ? layoutId : 'central_feed';
+    window.sprinklerProject = normalizeSprinklerProject(window.sprinklerProject);
+    saveSprinklerProject();
+    renderSprinklerDesigner();
+    if (window.MagicQuick && typeof window.MagicQuick.sync === 'function') {
+        window.MagicQuick.sync('sprinklerPage');
+    }
+}
+window.setSprinklerPipingLayout = setSprinklerPipingLayout;
+
 function applyConflictBasis(basis) {
     if (basis === 'EIT') {
         window.sprinklerProject.durationBasis = 'EIT';
@@ -971,10 +1152,15 @@ function applyConflictBasis(basis) {
     } else if (basis === 'NFPA') {
         window.sprinklerProject.durationBasis = 'NFPA';
         window.sprinklerProject.hoseBasis = 'NFPA';
+    } else if (basis === 'FM') {
+        window.sprinklerProject.durationBasis = 'FM';
+        window.sprinklerProject.hoseBasis = 'FM';
     } else if (basis === 'STRICTER') {
         const res = solveSprinklerBuilding();
-        window.sprinklerProject.durationBasis = res.supply.nfpaDurationMin > res.supply.eitDurationMin ? 'NFPA' : 'EIT';
-        window.sprinklerProject.hoseBasis = res.tank.nfpaTankGrossM3 > res.tank.eitTankGrossM3 ? 'NFPA' : 'EIT';
+        const maxDur = Math.max(res.supply.eitDurationMin, res.supply.nfpaDurationMin, res.supply.fmDurationMin || 0);
+        window.sprinklerProject.durationBasis = maxDur === res.supply.nfpaDurationMin ? 'NFPA' : (maxDur === res.supply.fmDurationMin ? 'FM' : 'EIT');
+        const maxTank = Math.max(res.tank.eitTankGrossM3, res.tank.nfpaTankGrossM3, res.tank.fmTankGrossM3 || 0);
+        window.sprinklerProject.hoseBasis = maxTank === res.tank.nfpaTankGrossM3 ? 'NFPA' : (maxTank === res.tank.fmTankGrossM3 ? 'FM' : 'EIT');
     }
     saveSprinklerProject();
     renderSprinklerDesigner();
@@ -1121,10 +1307,12 @@ function renderSprinklerDesigner() {
     });
     const stdEitBtn = document.getElementById('spr_std_eit_btn');
     const stdNfpaBtn = document.getElementById('spr_std_nfpa_btn');
+    const stdFmBtn = document.getElementById('spr_std_fm_btn');
     if (stdEitBtn && stdNfpaBtn) {
-        const isEit = p.standard === 'EIT_NFPA';
-        stdEitBtn.className = `px-3 py-2 rounded-lg text-xs font-bold border transition cursor-pointer ${isEit ? 'bg-red-600 text-white border-red-600' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-600'}`;
-        stdNfpaBtn.className = `px-3 py-2 rounded-lg text-xs font-bold border transition cursor-pointer ${!isEit ? 'bg-red-600 text-white border-red-600' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-600'}`;
+        const clsBtn = (act) => `px-3 py-2 rounded-lg text-xs font-bold border transition cursor-pointer ${act ? 'bg-red-700 text-white border-red-700' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600'}`;
+        stdEitBtn.className = clsBtn(p.standard === 'EIT_NFPA');
+        stdNfpaBtn.className = clsBtn(p.standard === 'NFPA_US');
+        if (stdFmBtn) stdFmBtn.className = clsBtn(p.standard === 'FM_2_0');
     }
 
     // 4. Step 2: Room List, Selected Room Editor & SVG Blueprint
@@ -1177,8 +1365,14 @@ function renderSprinklerDesigner() {
             btn.className = `spr-hz-btn text-left p-2.5 rounded-xl border transition cursor-pointer ${active ? 'border-red-500 bg-red-500/10 ring-1 ring-red-500' : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 hover:border-slate-400'}`;
         });
 
+        document.querySelectorAll('.spr-layout-btn').forEach(btn => {
+            const lid = btn.dataset.layout;
+            const active = lid === (p.pipingLayout || 'central_feed');
+            btn.className = `spr-layout-btn text-left p-2.5 rounded-xl border transition cursor-pointer ${active ? 'border-red-600 bg-red-500/10 ring-1 ring-red-600' : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 hover:border-slate-400'}`;
+        });
+
         const svgWrap = document.getElementById('spr_room_svg_wrap');
-        if (svgWrap) svgWrap.innerHTML = renderSprinklerRoomSvg(rm, selSolved);
+        if (svgWrap) svgWrap.innerHTML = renderSprinklerRoomSvg(rm, selSolved, p.pipingLayout);
 
         setTxt('spr_rm_heads_out', `${selSolved.cols} × ${selSolved.rows} = ${selSolved.headsPerRoom} / room (${selSolved.totalHeads} total)`);
         setTxt('spr_rm_spacing_out', `Sx ${selSolved.sx.toFixed(2)} m × Sy ${selSolved.sy.toFixed(2)} m (${selSolved.aHeadM2.toFixed(1)} m²/hd)`);
@@ -1195,6 +1389,8 @@ function renderSprinklerDesigner() {
         govSel.value = p.governingOverrideId || 'auto';
     }
     setTxt('spr_gov_banner', `${res.governing.room.name} (${res.governing.room.floor}) — ${res.governing.hazard.label}`);
+    setVal('spr_piping_layout', p.pipingLayout || 'central_feed');
+    setTxt('spr_layout_hyd_note', `${res.pipingLayout.shortLabel} — ${res.pipingLayout.hydNote}`);
 
     setVal('spr_c_factor', p.cFactor);
     setVal('spr_branch_dn', p.branchDn);
@@ -1260,24 +1456,26 @@ function renderSprinklerDesigner() {
         conflictBox.innerHTML = `
             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <div>
-                    <div class="text-xs font-extrabold uppercase tracking-wider ${hasAnyConflict ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}">
-                        ${hasAnyConflict ? 'EIT 3002-51 vs. NFPA 13/14/20/22 Standard Comparison (Differences Found)' : 'EIT 3002-51 & NFPA 13/14/20/22 Aligned'}
+                    <div class="text-xs font-extrabold uppercase tracking-wider ${hasAnyConflict ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-300'}">
+                        ${hasAnyConflict ? 'EIT 3002-51 vs. NFPA 13/14/20/22 vs. FM Global DS 2-0 Comparison' : 'EIT 3002-51, NFPA 13/14/20/22 & FM Global DS 2-0 Aligned'}
                     </div>
-                    <p class="text-[11px] text-slate-500 dark:text-slate-400">Both standards are shown side-by-side so you can inspect conflicts and choose your design basis in 1 click.</p>
+                    <p class="text-[11px] text-slate-600 dark:text-slate-300">All three standards shown side-by-side; apply your governing basis in 1 click.</p>
                 </div>
                 <div class="flex flex-wrap gap-1.5">
-                    <button type="button" onclick="applyConflictBasis('EIT')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border ${p.durationBasis === 'EIT' ? 'bg-red-600 text-white border-red-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600'} cursor-pointer">Apply EIT</button>
-                    <button type="button" onclick="applyConflictBasis('NFPA')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border ${p.durationBasis === 'NFPA' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600'} cursor-pointer">Apply NFPA</button>
-                    <button type="button" onclick="applyConflictBasis('STRICTER')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 cursor-pointer">Use Conservative Max</button>
+                    <button type="button" onclick="applyConflictBasis('EIT')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border ${p.durationBasis === 'EIT' ? 'bg-red-700 text-white border-red-700' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600'} cursor-pointer">Apply EIT</button>
+                    <button type="button" onclick="applyConflictBasis('NFPA')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border ${p.durationBasis === 'NFPA' ? 'bg-blue-700 text-white border-blue-700' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600'} cursor-pointer">Apply NFPA</button>
+                    <button type="button" onclick="applyConflictBasis('FM')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border ${p.durationBasis === 'FM' ? 'bg-emerald-700 text-white border-emerald-700' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600'} cursor-pointer">Apply FM DS 2-0</button>
+                    <button type="button" onclick="applyConflictBasis('STRICTER')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300 hover:bg-amber-500/20 cursor-pointer">Use Conservative Max</button>
                 </div>
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-xs border-collapse">
                     <thead>
-                        <tr class="border-b border-slate-200 dark:border-slate-700 text-[10px] uppercase tracking-wider text-slate-500">
+                        <tr class="border-b border-slate-200 dark:border-slate-700 text-[10px] uppercase tracking-wider text-slate-600 dark:text-slate-300">
                             <th class="py-1.5 pr-2 text-left">Parameter</th>
                             <th class="py-1.5 px-2 text-left">EIT 3002-51 (Thailand)</th>
                             <th class="py-1.5 px-2 text-left">NFPA 13 / 14 / 20 / 22</th>
+                            <th class="py-1.5 px-2 text-left">FM Global DS 2-0</th>
                             <th class="py-1.5 pl-2 text-left">Status &amp; Engineering Note</th>
                         </tr>
                     </thead>
@@ -1287,9 +1485,10 @@ function renderSprinklerDesigner() {
                                 <td class="py-2 pr-2 font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">${esc(c.topic)}</td>
                                 <td class="py-2 px-2 font-mono text-slate-700 dark:text-slate-200 whitespace-nowrap">${esc(c.eitVal)}</td>
                                 <td class="py-2 px-2 font-mono text-slate-700 dark:text-slate-200 whitespace-nowrap">${esc(c.nfpaVal)}</td>
+                                <td class="py-2 px-2 font-mono text-slate-700 dark:text-slate-200 whitespace-nowrap">${esc(c.fmVal || '--')}</td>
                                 <td class="py-2 pl-2">
-                                    <span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold mr-1 ${c.isConflict ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'}">${c.isConflict ? 'DIFFERENCE' : 'MATCH'}</span>
-                                    <span class="text-[11px] text-slate-600 dark:text-slate-400">${esc(c.note)}</span>
+                                    <span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold mr-1 ${c.isConflict ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300' : 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'}">${c.isConflict ? 'DIFFERENCE' : 'MATCH'}</span>
+                                    <span class="text-[11px] text-slate-600 dark:text-slate-300">${esc(c.note)}</span>
                                 </td>
                             </tr>
                         `).join('')}
@@ -1337,8 +1536,19 @@ function renderSprinklerDesigner() {
     setTxt('spr_rep_gov_zone', `${res.governing.room.name} (${Math.round(res.governing.roomRemoteGpm)} GPM)`);
     setTxt('spr_rep_pump_summary', `${res.pump.ratedPumpGpm} GPM @ ${res.pump.ratedPumpPsi} psi (${res.pump.ratedPumpBar.toFixed(2)} bar) • ${res.pump.driverKw} kW (${res.pump.driverHp} HP)`);
     setTxt('spr_rep_jockey_summary', `${res.pump.jockeyGpm} GPM @ ${res.pump.jockeyPsi} psi`);
+    setTxt('spr_rep_layout_summary', `Piping Layout: ${res.pipingLayout.shortLabel} (${res.pipingLayout.hydNote})`);
     setTxt('spr_rep_tank_summary', `${res.tank.volGrossM3.toFixed(1)} m³ (${res.tank.volGrossLiters.toLocaleString()} L) • Storage Time: ${res.supply.activeDurationHr.toFixed(2)} hr (${res.supply.activeDurationMin} min)`);
-    setTxt('spr_rep_conflict_summary', `EIT 3002-51: ${res.tank.eitTankGrossM3.toFixed(1)} m³ (${res.supply.eitDurationHr.toFixed(2)} hr) | NFPA 13/14/22: ${res.tank.nfpaTankGrossM3.toFixed(1)} m³ (${res.supply.nfpaDurationHr.toFixed(2)} hr)`);
+    setTxt('spr_rep_conflict_summary', `EIT 3002-51: ${res.tank.eitTankGrossM3.toFixed(1)} m³ (${res.supply.eitDurationHr.toFixed(2)} hr) | NFPA: ${res.tank.nfpaTankGrossM3.toFixed(1)} m³ (${res.supply.nfpaDurationHr.toFixed(2)} hr) | FM DS 2-0: ${(res.tank.fmTankGrossM3 || res.tank.eitTankGrossM3).toFixed(1)} m³ (${(res.supply.fmDurationHr || 1).toFixed(2)} hr)`);
+
+    const sprNfpaWrap = document.getElementById('spr_nfpa_ref_tables_wrap');
+    if (sprNfpaWrap && window.NFPA_SPRINKLER_DATA && typeof window.NFPA_SPRINKLER_DATA.buildNfpaBuildingRefTablesHtml === 'function') {
+        sprNfpaWrap.innerHTML = window.NFPA_SPRINKLER_DATA.buildNfpaBuildingRefTablesHtml(res, false);
+    }
+
+    const sprFmWrap = document.getElementById('spr_fm_ref_tables_wrap');
+    if (sprFmWrap && window.FM_SPRINKLER_DATA && typeof window.FM_SPRINKLER_DATA.buildFmDs20RefTablesHtml === 'function') {
+        sprFmWrap.innerHTML = window.FM_SPRINKLER_DATA.buildFmDs20RefTablesHtml(res, false);
+    }
 
     // 8. Charts (drawn only if visible; Step 3 & Step 4 re-draw on step change)
     if (typeof drawNfpaChart === 'function') {
@@ -1547,10 +1757,14 @@ function buildSprinklerExportSheetsData(resInput) {
     const safe = window.sanitizeSpreadsheetCell || (v => v);
     const p = res.project;
 
+    const stdLabel = p.standard === 'FM_2_0'
+        ? 'FM Global DS 2-0 (Rev. Apr 2026)'
+        : (p.standard === 'NFPA_US' ? 'NFPA 13/14/20/22 (US)' : 'EIT 3002-51 + NFPA 13/14/20/22');
     const summaryRows = [
         ['M.A.G.I.C. BUILDING SPRINKLER HYDRAULIC DESIGN REPORT'],
-        ['Building Name', safe(p.buildingName), 'Standard Basis', safe(p.standard === 'EIT_NFPA' ? 'EIT 3002-51 + NFPA 13/14/20/22' : 'NFPA 13/14/20/22 (US)')],
+        ['Building Name', safe(p.buildingName), 'Standard Basis', safe(stdLabel)],
         ['Floors / Height', safe(`${p.floors} Floors / ${res.buildingHeightM.toFixed(1)} m`), 'Classification', safe(res.isHighRise ? 'High-Rise (>= 23 m)' : 'Low / Mid-Rise (< 23 m)')],
+        ['Piping Layout', safe(res.pipingLayout.shortLabel), 'Hydraulic Basis', safe(res.pipingLayout.hydNote)],
         ['Total Protected Area (m²)', Number(res.totalProtectedAreaM2.toFixed(1)), 'Total Sprinkler Heads', res.totalHeads],
         ['Governing Hazard Zone', safe(`${res.governing.room.name} (${res.governing.hazard.label})`), 'Required System Pressure', safe(`${res.hydraulics.requiredPressurePsi.toFixed(1)} psi (${res.hydraulics.requiredPressureBar.toFixed(2)} bar)`)],
         [],
@@ -1561,9 +1775,9 @@ function buildSprinklerExportSheetsData(resInput) {
         ['Effective Net Tank (m³)', Number(res.tank.volNetM3.toFixed(1)), 'Gross Tank w/ Margin (m³)', Number(res.tank.volGrossM3.toFixed(1))],
         ['Gross Tank (Liters)', res.tank.volGrossLiters, 'Suggested Tank Footprint', safe(`${res.tank.tankLengthM} x ${res.tank.tankWidthM} x ${res.tank.tankHeightTotalM} m`)],
         [],
-        ['EIT 3002-51 vs. NFPA 13/14/20/22 STANDARD COMPARISON & CONFLICTS'],
-        ['PARAMETER', 'EIT 3002-51 (THAILAND)', 'NFPA 13/14/20/22', 'STATUS', 'ENGINEERING NOTE'],
-        ...res.conflicts.map(c => [safe(c.topic), safe(c.eitVal), safe(c.nfpaVal), safe(c.isConflict ? 'DIFFERENCE' : 'MATCH'), safe(c.note)])
+        ['EIT 3002-51 vs. NFPA 13/14/20/22 vs. FM DS 2-0 COMPARISON'],
+        ['PARAMETER', 'EIT 3002-51 (THAILAND)', 'NFPA 13/14/20/22', 'FM GLOBAL DS 2-0', 'STATUS', 'ENGINEERING NOTE'],
+        ...res.conflicts.map(c => [safe(c.topic), safe(c.eitVal), safe(c.nfpaVal), safe(c.fmVal || '--'), safe(c.isConflict ? 'DIFFERENCE' : 'MATCH'), safe(c.note)])
     ];
 
     const roomRows = [
@@ -1595,6 +1809,7 @@ function buildSprinklerExportSheetsData(resInput) {
 
     const hydRows = [
         ['GOVERNING HYDRAULIC PATH (HAZEN-WILLIAMS C=' + p.cFactor + ') & NFPA 20 PUMP CURVE'],
+        ['Piping Layout', safe(res.pipingLayout.shortLabel), safe(res.pipingLayout.summary)],
         ['Segment', 'Pipe DN', 'Actual ID (mm)', 'Eq. Length (m)', 'Flow (GPM)', 'Velocity (m/s)', 'Velocity (fps)', 'Friction Loss (psi)', 'Friction Loss (bar)'],
         ['1. Branch Line', res.hydraulics.segBranch.dn, res.hydraulics.segBranch.idMm, Number(res.hydraulics.segBranch.eqLenM.toFixed(1)), Number(res.hydraulics.segBranch.flowGpm.toFixed(1)), Number(res.hydraulics.segBranch.velMs.toFixed(2)), Number(res.hydraulics.segBranch.velFps.toFixed(2)), Number(res.hydraulics.segBranch.lossPsi.toFixed(2)), Number(res.hydraulics.segBranch.lossBar.toFixed(3))],
         ['2. Cross Main', res.hydraulics.segCross.dn, res.hydraulics.segCross.idMm, Number(res.hydraulics.segCross.eqLenM.toFixed(1)), Number(res.hydraulics.segCross.flowGpm.toFixed(1)), Number(res.hydraulics.segCross.velMs.toFixed(2)), Number(res.hydraulics.segCross.velFps.toFixed(2)), Number(res.hydraulics.segCross.lossPsi.toFixed(2)), Number(res.hydraulics.segCross.lossBar.toFixed(3))],
@@ -1620,9 +1835,15 @@ function exportSprinklerExcel() {
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summaryRows), '01_Building_Summary');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(roomRows), '02_Room_Schedule');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(hydRows), '03_Hydraulics_Pump');
+    if (window.NFPA_SPRINKLER_DATA && typeof window.NFPA_SPRINKLER_DATA.buildNfpaBuildingRefSheetsRows === 'function') {
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(window.NFPA_SPRINKLER_DATA.buildNfpaBuildingRefSheetsRows(res)), '04_NFPA_13_20_Ref_Tables');
+    }
+    if (window.FM_SPRINKLER_DATA && typeof window.FM_SPRINKLER_DATA.buildFmDs20RefSheetsRows === 'function') {
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(window.FM_SPRINKLER_DATA.buildFmDs20RefSheetsRows(res)), '05_FM_DS_2-0_Ref_Tables');
+    }
     const safeCode = (res.project.buildingName || 'Sprinkler').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 30);
     XLSX.writeFile(wb, `MAGIC_Sprinkler_${safeCode}.xlsx`);
-    if (window.MagicSecurity) window.MagicSecurity.showToast('Exported 3-sheet Sprinkler Workbook (.xlsx)', 'success');
+    if (window.MagicSecurity) window.MagicSecurity.showToast('Exported Sprinkler Workbook with NFPA & FM ref tables (.xlsx)', 'success');
 }
 
 function buildSprinklerReportExtraHtml() {
@@ -1668,16 +1889,19 @@ function buildSprinklerReportExtraHtml() {
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                 <div class="p-3 rounded-lg bg-slate-50 border border-slate-200">
                     <div class="font-bold uppercase text-[10px] text-slate-500 mb-1">Fundamental Fire Pump &amp; Tank Sizing</div>
+                    <div><strong>Piping Layout:</strong> ${esc(res.pipingLayout.shortLabel)} &mdash; ${esc(res.pipingLayout.hydNote)}</div>
                     <div><strong>Main Fire Pump:</strong> ${res.pump.ratedPumpGpm} GPM @ ${res.pump.ratedPumpPsi} psi (${res.pump.ratedPumpBar.toFixed(2)} bar) • ${res.pump.driverKw} kW (${res.pump.driverHp} HP)</div>
                     <div><strong>Jockey Pump:</strong> ${res.pump.jockeyGpm} GPM @ ${res.pump.jockeyPsi} psi (Start ${res.pump.jockeyStartPsi} psi)</div>
                     <div><strong>Storage Time:</strong> ${res.supply.activeDurationHr.toFixed(2)} hr (${res.supply.activeDurationMin} min)</div>
                     <div><strong>Gross Water Tank:</strong> ${res.tank.volGrossM3.toFixed(1)} m&sup3; (${res.tank.volGrossLiters.toLocaleString()} L) • ${res.tank.tankLengthM}&times;${res.tank.tankWidthM}&times;${res.tank.tankHeightTotalM} m</div>
                 </div>
                 <div class="p-3 rounded-lg bg-slate-50 border border-slate-200">
-                    <div class="font-bold uppercase text-[10px] text-slate-500 mb-1">EIT 3002-51 vs. NFPA 13/14/20/22 Comparison</div>
-                    ${res.conflicts.map(c => `<div class="mb-1"><strong>${esc(c.topic)}:</strong> EIT ${esc(c.eitVal)} | NFPA ${esc(c.nfpaVal)}</div>`).join('')}
+                    <div class="font-bold uppercase text-[10px] text-slate-500 mb-1">EIT 3002-51 vs. NFPA vs. FM DS 2-0 Comparison</div>
+                    ${res.conflicts.map(c => `<div class="mb-1"><strong>${esc(c.topic)}:</strong> EIT ${esc(c.eitVal)} | NFPA ${esc(c.nfpaVal)} | FM ${esc(c.fmVal || '--')}</div>`).join('')}
                 </div>
             </div>
+            ${window.NFPA_SPRINKLER_DATA && typeof window.NFPA_SPRINKLER_DATA.buildNfpaBuildingRefTablesHtml === 'function' ? window.NFPA_SPRINKLER_DATA.buildNfpaBuildingRefTablesHtml(res, true) : ''}
+            ${window.FM_SPRINKLER_DATA && typeof window.FM_SPRINKLER_DATA.buildFmDs20RefTablesHtml === 'function' ? window.FM_SPRINKLER_DATA.buildFmDs20RefTablesHtml(res, true) : ''}
             ${pumpChartImg ? `<div><h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200 pb-1 mb-2">NFPA 20 Fire Pump Performance Curve</h3><img src="${pumpChartImg}" class="w-full max-h-[300px] object-contain border border-slate-200 rounded-lg" /></div>` : ''}
         </div>
     `;
@@ -1873,6 +2097,8 @@ function createDefaultWarehouseProject(presetId = 'logistics_12m') {
         shelfType: p.shelfType,
         flueMm: p.flueMm,
         systemType: p.systemType,
+        ceilKPref: 'auto',
+        ceilOrient: 'pendent',
         irasK: 8.0,
         irasLevelsOverride: 0,
         irasBarrier: 'auto',
@@ -1912,6 +2138,8 @@ function normalizeWarehouseProject(raw) {
         shelfType: raw.shelfType === 'solid' ? 'solid' : 'open',
         flueMm: Math.max(0, Math.min(450, Number(raw.flueMm ?? 150))),
         systemType: raw.systemType === 'dry_preaction' ? 'dry_preaction' : 'wet',
+        ceilKPref: ['auto', '11.2', '14.0', '16.8', '22.4', '25.2', '25.2EC', '28.0', '33.6'].includes(String(raw.ceilKPref || 'auto')) ? String(raw.ceilKPref || 'auto') : 'auto',
+        ceilOrient: raw.ceilOrient === 'upright' ? 'upright' : 'pendent',
         irasK: [5.6, 8.0, 11.2].includes(Number(raw.irasK)) ? Number(raw.irasK) : 8.0,
         irasLevelsOverride: Math.max(0, Math.min(10, Math.round(Number(raw.irasLevelsOverride ?? 0)))),
         irasBarrier: ['auto', 'yes', 'no'].includes(raw.irasBarrier) ? raw.irasBarrier : 'auto',
@@ -1961,7 +2189,9 @@ function solveWarehouseSprinkler(projInput) {
     if (clearanceM < 0.9) esfrBlockers.push(`Ceiling-to-storage clearance ${clearanceM.toFixed(2)} m < 0.90 m minimum for ESFR.`);
     if (p.aisleWidthM < 1.2) esfrBlockers.push(`Aisle width ${p.aisleWidthM.toFixed(1)} m < 1.20 m minimum for ESFR.`);
     if (p.flueMm < 150 && p.rackType !== 'solid_pile') esfrBlockers.push(`Longitudinal flue ${p.flueMm} mm < 150 mm (6 in) minimum.`);
-    const maxEsfrCeilEnv = p.standard === 'FM_8_9' ? 15.2 : 14.6;
+    const fmApi = (typeof window !== 'undefined' && window.FM_SPRINKLER_DATA) ? window.FM_SPRINKLER_DATA : null;
+    const isFmEligibleHigh = Boolean(fmApi && p.standard === 'FM_8_9' && p.systemType === 'wet' && p.shelfType === 'open' && Number(p.commodity) <= 3 && p.ceilingM <= 16.8);
+    const maxEsfrCeilEnv = isFmEligibleHigh ? 16.8 : (p.standard === 'FM_8_9' ? 15.2 : 14.6);
     if (p.ceilingM > maxEsfrCeilEnv) esfrBlockers.push(`Ceiling height ${p.ceilingM.toFixed(1)} m exceeds ${maxEsfrCeilEnv} m ESFR ceiling-only limit.`);
 
     // 2. Determine Recommended Strategy
@@ -1984,6 +2214,23 @@ function solveWarehouseSprinkler(projInput) {
     const isIrasActive = activeStrategy === 'esfr_iras' || activeStrategy === 'cmda_iras';
     const overrideConflictWarn = (activeStrategy === 'esfr_only' && esfrBlockers.length > 0) || (activeStrategy === 'cmsa_only' && (p.shelfType === 'solid' || !comm.esfrOk || p.ceilingM > 10.7));
 
+    // Exact FM DS 8-9 Lookup (Parallel reference for Comparison Mode & Primary when standard === 'FM_8_9')
+    const prelimHasBarrier = p.irasBarrier === 'yes' || (p.irasBarrier === 'auto' && (p.shelfType === 'solid' || Number(p.commodity) >= 5 || p.ceilingM > 13.7 || p.standard === 'FM_8_9'));
+    const fmT13 = fmApi ? fmApi.lookupFm89Table13(p.commodity, prelimHasBarrier, clearanceM) : null;
+    const fmLookup = fmApi ? fmApi.lookupFm89CeilingDesign({
+        commodity: p.commodity,
+        rackType: p.rackType,
+        ceilingM: p.ceilingM,
+        systemType: p.systemType,
+        orient: p.ceilOrient,
+        rti: activeStrategy === 'cmsa_only' ? 'SR' : 'QR',
+        ceilKPref: p.ceilKPref,
+        aisleWidthM: p.aisleWidthM,
+        shelfType: p.shelfType,
+        overrideTableNum: isIrasActive && fmT13 ? fmT13.tableNum : null,
+        overrideCeilFt: isIrasActive && fmT13 ? fmT13.effCeilFt : null
+    }) : null;
+
     // 3. Ceiling Sprinkler Selection
     let ceilSpec = '';
     let ceilK = 25.2;
@@ -1991,8 +2238,17 @@ function solveWarehouseSprinkler(projInput) {
     let ceilHeads = 12;
     let ceilCmdaAreaFt2 = 0;
     let ceilCmdaDens = 0;
+    let ceilIsEc = false;
 
-    if (activeStrategy === 'esfr_only' || activeStrategy === 'esfr_iras') {
+    if (p.standard === 'FM_8_9' && fmLookup && fmLookup.found && activeStrategy !== 'cmsa_only') {
+        ceilK = fmLookup.k;
+        ceilPsi = fmLookup.psi;
+        ceilHeads = fmLookup.heads;
+        ceilIsEc = Boolean(fmLookup.ec);
+        const kLbl = fmLookup.kStr || ceilK.toFixed(1);
+        const orientLbl = fmLookup.orient === 'upright' ? 'Up' : 'Pend';
+        ceilSpec = `K-${kLbl} FM DS 8-9 (${fmLookup.source}, ${fmLookup.rti} ${orientLbl})`;
+    } else if (activeStrategy === 'esfr_only' || activeStrategy === 'esfr_iras') {
         const expFactor = Number(p.commodity) >= 4 ? 10 : 0;
         const irasRelief = activeStrategy === 'esfr_iras' ? -10 : 0;
         if (p.ceilingM <= 9.1) { ceilK = 14.0; ceilPsi = 50; }
@@ -2053,11 +2309,18 @@ function solveWarehouseSprinkler(projInput) {
         irasFaceReq = p.rackType === 'multi' || p.shelfType === 'solid' || Number(p.commodity) >= 5;
         irasBarrierReq = p.irasBarrier === 'yes' || (p.irasBarrier === 'auto' && (p.shelfType === 'solid' || Number(p.commodity) >= 5 || p.ceilingM > 13.7 || p.standard === 'FM_8_9'));
 
-        irasHeadsActive = irasLevels === 1 ? comm.irasHeads1Lvl : comm.irasHeadsMulti;
-        if (p.standard === 'FM_8_9') irasHeadsActive = Math.min(irasHeadsActive, irasBarrierReq ? 6 : 8);
-        const minPsiIras = activeStrategy === 'esfr_iras' ? 30 : 15;
-        irasGpmHead = Math.max(comm.irasGpmHead * (p.standard === 'FM_8_9' ? 1.1 : 1.0), p.irasK * Math.sqrt(minPsiIras));
-        irasEndPsi = Math.max(minPsiIras, Math.pow(irasGpmHead / p.irasK, 2));
+        if (p.standard === 'FM_8_9' && fmApi) {
+            const fm12 = fmApi.lookupFm89IrasDesign(p.commodity, irasLevels);
+            irasHeadsActive = fm12.activeHeads;
+            const minPsiIras = Math.max(fm12.minPsi, activeStrategy === 'esfr_iras' ? 30 : 7);
+            irasGpmHead = Math.max(fm12.flowGpm, p.irasK * Math.sqrt(minPsiIras));
+            irasEndPsi = Math.max(minPsiIras, Math.pow(irasGpmHead / p.irasK, 2));
+        } else {
+            irasHeadsActive = irasLevels === 1 ? comm.irasHeads1Lvl : comm.irasHeadsMulti;
+            const minPsiIras = activeStrategy === 'esfr_iras' ? 30 : 15;
+            irasGpmHead = Math.max(comm.irasGpmHead, p.irasK * Math.sqrt(minPsiIras));
+            irasEndPsi = Math.max(minPsiIras, Math.pow(irasGpmHead / p.irasK, 2));
+        }
     }
 
     const qIrasBaseGpm = irasHeadsActive * irasGpmHead;
@@ -2094,13 +2357,14 @@ function solveWarehouseSprinkler(projInput) {
         : 0;
     const qSprCombinedGpm = qCeilImbGpm + qIrasBalancedGpm;
 
+    const fmT14 = fmApi ? fmApi.lookupFm89Table14(ceilHeads, ceilIsEc, 3.0) : { hoseGpm: 250, durMin: 60 };
     const nfpaHoseGpm = isIrasActive ? 500 : 250;
-    const fmHoseGpm = 250;
+    const fmHoseGpm = fmLookup && fmLookup.hoseGpm ? fmLookup.hoseGpm : fmT14.hoseGpm;
     const activeHoseGpm = p.standard === 'FM_8_9' ? fmHoseGpm : nfpaHoseGpm;
 
     const nfpaDurMin = isIrasActive ? (Number(p.commodity) >= 5 ? 120 : 90) : 60;
     const eitDurMin = Math.max(nfpaDurMin, isIrasActive ? 120 : 90);
-    const fmDurMin = 60;
+    const fmDurMin = fmLookup && fmLookup.durMin ? fmLookup.durMin : fmT14.durMin;
     const activeDurMin = p.durationOverrideMin > 0
         ? p.durationOverrideMin
         : (p.standard === 'FM_8_9' ? fmDurMin : (p.standard === 'CONSERVATIVE' || p.standard === 'EIT_NFPA' ? eitDurMin : nfpaDurMin));
@@ -2139,33 +2403,58 @@ function solveWarehouseSprinkler(projInput) {
     const tankW = Math.ceil(Math.sqrt(fpArea / 1.5) * 2) / 2;
     const tankL = Math.ceil((fpArea / tankW) * 2) / 2;
 
+    const nfpaApi = (typeof window !== 'undefined' && window.NFPA_SPRINKLER_DATA) ? window.NFPA_SPRINKLER_DATA : null;
+    const nfpaEsfrRef = nfpaApi ? nfpaApi.lookupNfpa13EsfrDesign({ commodity: p.commodity, ceilingM: p.ceilingM, orient: p.ceilOrient, ceilKPref: p.ceilKPref }) : null;
+    const nfpaIrasRef = nfpaApi ? nfpaApi.lookupNfpa13IrasDesign(p.commodity, p.shelfType, p.storageM, irasLevels || 1) : null;
+    const nfpaHoseRef = nfpaApi ? nfpaApi.lookupNfpa13StorageHoseDuration(activeStrategy, ceilHeads, ceilCmdaAreaFt2 || 2000) : null;
+    const nfpaRef = {
+        esfr: nfpaEsfrRef,
+        iras: nfpaIrasRef,
+        hose: nfpaHoseRef
+    };
+
+    const fmRefCells = fmLookup && fmLookup.found
+        ? `FM DS 8-9 ${fmLookup.source} (${fmLookup.effCeilFt} ft): ${fmLookup.heads}@${fmLookup.psi} psi (K${fmLookup.kStr || fmLookup.k})`
+        : `FM DS 8-9: ${Number(p.commodity) <= 3 && p.ceilingM <= 12.2 ? '9 ESFR QR heads' : '12 QR heads'}`;
+    const fm12Ref = fmApi ? fmApi.lookupFm89IrasDesign(p.commodity, irasLevels || 1) : { activeHeads: 8, flowGpm: 30 };
+
+    const nfpaCeilConflictStr = nfpaEsfrRef && nfpaEsfrRef.found
+        ? `Table 23.3.1 (${nfpaEsfrRef.maxCeilFt} ft): 12 @ ${nfpaEsfrRef.psi} psi (${nfpaEsfrRef.colLabel})`
+        : `${ceilSpec} (NFPA 13 Table 23.3.1 / Ch. 25 IRAS req.)`;
+    const nfpaIrasConflictStr = isIrasActive
+        ? (nfpaIrasRef ? `Table 25.3.1.1: ${nfpaIrasRef.note} • ${irasBarrierReq ? 'Barrier Req.' : 'Open Tiers'}` : `Max ${irasSpacingM} m spacing • ${irasBarrierReq ? 'Barrier Req.' : 'Open Tiers'}`)
+        : 'ESFR Allowed (Open Rack Wet, §23.1.3)';
+    const nfpaHoseConflictStr = nfpaHoseRef
+        ? `Table 20.15.2.6 (${nfpaHoseRef.type}): ${nfpaHoseRef.hoseGpm} GPM • ${nfpaHoseRef.durMin} min`
+        : `${nfpaHoseGpm} GPM hose • ${nfpaDurMin} min (${(nfpaDurMin / 60).toFixed(2)} hr)`;
+
     const conflicts = [
         {
             key: 'heads',
             topic: 'Ceiling Sprinkler Design',
             eitVal: `${ceilSpec} (${ceilHeads} heads @ ${ceilPsi} psi)`,
-            nfpaVal: `${ceilSpec} (12 ESFR / NFPA 13 Ch. 23)`,
-            fmVal: `FM DS 8-9: ${Number(p.commodity) <= 3 && p.ceilingM <= 12.2 ? '9 ESFR QR heads' : '12 QR heads'} (max 15.2 m ceil)`,
+            nfpaVal: nfpaCeilConflictStr,
+            fmVal: fmRefCells,
             isConflict: Number(p.commodity) <= 3 && p.ceilingM <= 12.2,
-            note: 'FM DS 8-9 permits 9-head ceiling design for Class 1–4 / cartoned unexpanded plastics ≤12.2 m vs. 12 heads in NFPA 13.'
+            note: 'NFPA 13 (2022) Table 23.3.1 (12 heads per §23.2.2) vs. FM DS 8-9 Tables 2–11 & 17b specify exact head count @ pressure.'
         },
         {
             key: 'iras',
             topic: 'In-Rack Sprinklers & Barriers',
             eitVal: isIrasActive ? `${irasLevels} Lvls • ${irasHeadsActive} active K-${p.irasK} @ ${irasEndPsi.toFixed(0)} psi` : 'Ceiling-Only (0 IRAS)',
-            nfpaVal: isIrasActive ? `Max ${irasSpacingM} m spacing • ${irasBarrierReq ? 'Barrier Req.' : 'Open Tiers'}` : 'ESFR Allowed (Open Rack Wet)',
-            fmVal: isIrasActive ? `FM DS 8-9: 1.5 m spacing • ${irasBarrierReq ? 'Mandatory Sheet/Wood Barrier' : '6–8 heads'}` : 'FM prefers 1.5–2.4 m IRAS above 13.7 m',
+            nfpaVal: nfpaIrasConflictStr,
+            fmVal: isIrasActive ? `Table 12: ${fm12Ref.activeHeads} @ ${fm12Ref.flowGpm} gpm • 1.5 m spacing` : 'Table 13 / Fig. 5–7 open rack rules',
             isConflict: isIrasActive,
-            note: 'FM DS 8-9 often enforces tighter horizontal IRAS spacing (1.5 m) and barriers than baseline NFPA 13.'
+            note: 'NFPA 13 Table 25.3.1.1 & FM DS 8-9 Table 12 specify exact IRAS design flows (22 or 30 gpm/hd) by commodity and shelf type.'
         },
         {
             key: 'dur',
             topic: 'Hose Stream & Storage Time',
             eitVal: `${nfpaHoseGpm} GPM hose • ${eitDurMin} min (${(eitDurMin / 60).toFixed(2)} hr)`,
-            nfpaVal: `${nfpaHoseGpm} GPM hose • ${nfpaDurMin} min (${(nfpaDurMin / 60).toFixed(2)} hr)`,
-            fmVal: `${fmHoseGpm} GPM hose • ${fmDurMin} min (${(fmDurMin / 60).toFixed(2)} hr)`,
-            isConflict: eitDurMin !== fmDurMin || nfpaDurMin !== fmDurMin,
-            note: 'EIT / Thai insurer practice often holds 90 min for ESFR & 120 min for CMDA+IRAS vs. 60 min FM DS 8-9.'
+            nfpaVal: nfpaHoseConflictStr,
+            fmVal: `Table 14: ${fmHoseGpm} GPM • ${fmDurMin} min (${(fmDurMin / 60).toFixed(2)} hr)`,
+            isConflict: eitDurMin !== fmDurMin || nfpaDurMin !== fmDurMin || nfpaHoseGpm !== fmHoseGpm,
+            note: 'FM DS 8-9 Table 14 scales hose & duration by ceiling head count (≤12: 250/60, 13–19: 500/90, ≥20: 500/120).'
         },
         {
             key: 'tank',
@@ -2178,8 +2467,24 @@ function solveWarehouseSprinkler(projInput) {
         }
     ];
 
+    const fmRef = {
+        source: fmLookup ? fmLookup.source : 'Table 8',
+        tableNum: fmLookup ? fmLookup.tableNum : 8,
+        tableTitle: fmLookup ? fmLookup.tableTitle : '',
+        effCeilFt: fmLookup ? fmLookup.effCeilFt : Math.round(p.ceilingM * 3.28084),
+        colKey: fmLookup ? fmLookup.colKey : '',
+        colLabel: fmLookup ? fmLookup.colLabel : ceilSpec,
+        ec: ceilIsEc,
+        table1BranchHeads: fmApi ? fmApi.lookupFm89Table1(ceilHeads, ceilIsEc, p.roofSlopePct, 3.0) : '3',
+        table12: fm12Ref,
+        table13: fmT13,
+        table14: fmT14
+    };
+
     return {
         project: p,
+        nfpaRef,
+        fmRef,
         commodity: comm,
         clearanceM,
         tierCount,
@@ -2366,8 +2671,8 @@ function renderWarehouseDesigner() {
             if (panel) panel.classList.toggle('hidden', !active);
             if (btn) {
                 btn.className = active
-                    ? 'flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold bg-orange-600 text-white shadow-xs transition cursor-pointer whitespace-nowrap'
-                    : 'flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-700/70 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer whitespace-nowrap';
+                    ? 'flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold bg-orange-700 text-white shadow-xs transition cursor-pointer whitespace-nowrap'
+                    : 'flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-700/70 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer whitespace-nowrap';
             }
         }
 
@@ -2387,7 +2692,7 @@ function renderWarehouseDesigner() {
         });
         document.querySelectorAll('.wh-std-btn').forEach(btn => {
             const active = btn.dataset.std === p.standard;
-            btn.className = `wh-std-btn px-3 py-2 rounded-lg text-xs font-bold border transition cursor-pointer ${active ? 'bg-orange-600 text-white border-orange-600' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-600'}`;
+            btn.className = `wh-std-btn px-3 py-2 rounded-lg text-xs font-bold border transition cursor-pointer ${active ? 'bg-orange-700 text-white border-orange-700' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600'}`;
         });
         setVal('wh_title', p.projectTitle);
         setVal('wh_len', p.lengthM);
@@ -2414,6 +2719,8 @@ function renderWarehouseDesigner() {
                 ? `<strong>Warning — Manual Strategy Violates Code Rules:</strong> ${esc(res.esfrBlockers.join(' '))}`
                 : `<strong>Recommended Strategy (${esc(res.recommendedStrategy.toUpperCase())}):</strong> ${esc(res.recommendationReason)}`;
         }
+        setVal('wh_ceil_k_pref', String(p.ceilKPref || 'auto'));
+        setVal('wh_ceil_orient', String(p.ceilOrient || 'pendent'));
         setVal('wh_iras_k', String(p.irasK));
         setVal('wh_iras_lvls', String(p.irasLevelsOverride));
         setVal('wh_iras_barrier', p.irasBarrier);
@@ -2450,10 +2757,10 @@ function renderWarehouseDesigner() {
                         <p class="text-[11px] text-slate-500 dark:text-slate-400">Compare ceiling head counts, in-rack spacing/barriers, hose stream &amp; tank duration side-by-side.</p>
                     </div>
                     <div class="flex flex-wrap gap-1.5 text-[11px]">
-                        <button type="button" onclick="setWarehouseStandard('EIT_NFPA')" class="px-2.5 py-1 rounded-lg font-bold border ${p.standard === 'EIT_NFPA' ? 'bg-orange-600 text-white border-orange-600' : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-600'} cursor-pointer">Apply EIT+NFPA</button>
-                        <button type="button" onclick="setWarehouseStandard('NFPA_13')" class="px-2.5 py-1 rounded-lg font-bold border ${p.standard === 'NFPA_13' ? 'bg-orange-600 text-white border-orange-600' : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-600'} cursor-pointer">Apply NFPA 13</button>
-                        <button type="button" onclick="setWarehouseStandard('FM_8_9')" class="px-2.5 py-1 rounded-lg font-bold border ${p.standard === 'FM_8_9' ? 'bg-orange-600 text-white border-orange-600' : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-600'} cursor-pointer">Apply FM DS 8-9</button>
-                        <button type="button" onclick="setWarehouseStandard('CONSERVATIVE')" class="px-2.5 py-1 rounded-lg font-bold border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 cursor-pointer">Conservative Max</button>
+                        <button type="button" onclick="setWarehouseStandard('EIT_NFPA')" class="px-2.5 py-1 rounded-lg font-bold border ${p.standard === 'EIT_NFPA' ? 'bg-orange-700 text-white border-orange-700' : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-600'} cursor-pointer">Apply EIT+NFPA</button>
+                        <button type="button" onclick="setWarehouseStandard('NFPA_13')" class="px-2.5 py-1 rounded-lg font-bold border ${p.standard === 'NFPA_13' ? 'bg-orange-700 text-white border-orange-700' : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-600'} cursor-pointer">Apply NFPA 13</button>
+                        <button type="button" onclick="setWarehouseStandard('FM_8_9')" class="px-2.5 py-1 rounded-lg font-bold border ${p.standard === 'FM_8_9' ? 'bg-orange-700 text-white border-orange-700' : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-600'} cursor-pointer">Apply FM DS 8-9</button>
+                        <button type="button" onclick="setWarehouseStandard('CONSERVATIVE')" class="px-2.5 py-1 rounded-lg font-bold border border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300 cursor-pointer">Conservative Max</button>
                     </div>
                 </div>
                 <div class="overflow-x-auto">
@@ -2489,6 +2796,16 @@ function renderWarehouseDesigner() {
         setTxt('wh_rep_ceil', `${res.ceiling.spec}: ${res.ceiling.designHeads} active heads @ ${res.ceiling.psi} psi (${res.ceiling.qImbGpm.toFixed(0)} GPM w/ imb.) • Est. ${res.ceiling.totalHeads} ceiling heads in warehouse`);
         setTxt('wh_rep_iras', res.inRack.active ? `${res.inRack.levels} Lvl @ [${res.inRack.elevationsM.join(', ')}] m • ${res.inRack.designHeads} active K-${res.inRack.k} (${res.inRack.qBalancedGpm.toFixed(0)} GPM balanced) • Est. ${res.inRack.totalHeads} rack heads` : 'None (Ceiling-only ESFR/CMSA)');
         setTxt('wh_rep_pump_tank', `Pump: ${res.pump.ratedPumpGpm} GPM @ ${res.pump.ratedPumpPsi} psi (${res.pump.driverKw} kW) | Tank: ${res.tank.volGrossM3.toFixed(1)} m³ (${res.supply.activeDurHr.toFixed(2)} hr)`);
+
+        const whNfpaWrap = document.getElementById('wh_nfpa_ref_tables_wrap');
+        if (whNfpaWrap && window.NFPA_SPRINKLER_DATA && typeof window.NFPA_SPRINKLER_DATA.buildNfpaWarehouseRefTablesHtml === 'function') {
+            whNfpaWrap.innerHTML = window.NFPA_SPRINKLER_DATA.buildNfpaWarehouseRefTablesHtml(res, false);
+        }
+
+        const whFmWrap = document.getElementById('wh_fm_ref_tables_wrap');
+        if (whFmWrap && window.FM_SPRINKLER_DATA && typeof window.FM_SPRINKLER_DATA.buildFmDs89RefTablesHtml === 'function') {
+            whFmWrap.innerHTML = window.FM_SPRINKLER_DATA.buildFmDs89RefTablesHtml(res, false);
+        }
 
         if (typeof drawFirePumpCurve === 'function') {
             drawFirePumpCurve('warehousePumpChart', res);
@@ -2619,9 +2936,15 @@ function exportWarehouseExcel() {
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summaryRows), '01_Warehouse_Summary');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(schedRows), '02_Ceiling_InRack_Schedule');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(stdRows), '03_Hydraulics_Standards');
+    if (window.NFPA_SPRINKLER_DATA && typeof window.NFPA_SPRINKLER_DATA.buildNfpaWarehouseRefSheetsRows === 'function') {
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(window.NFPA_SPRINKLER_DATA.buildNfpaWarehouseRefSheetsRows(res)), '04_NFPA_13_Ch20-25_Ref');
+    }
+    if (window.FM_SPRINKLER_DATA && typeof window.FM_SPRINKLER_DATA.buildFmDs89RefSheetsRows === 'function') {
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(window.FM_SPRINKLER_DATA.buildFmDs89RefSheetsRows(res)), '05_FM_DS_8-9_Ref_Tables');
+    }
     const safeCode = (res.project.projectTitle || 'Warehouse').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 30);
     XLSX.writeFile(wb, `MAGIC_Warehouse_${safeCode}.xlsx`);
-    if (window.MagicSecurity) window.MagicSecurity.showToast('Exported 3-sheet Warehouse Sprinkler Workbook (.xlsx)', 'success');
+    if (window.MagicSecurity) window.MagicSecurity.showToast('Exported Warehouse Workbook with NFPA & FM ref tables (.xlsx)', 'success');
 }
 
 function buildWarehouseReportExtraHtml() {
@@ -2640,6 +2963,8 @@ function buildWarehouseReportExtraHtml() {
                 <div class="font-bold uppercase text-[10px] text-slate-500 mb-1">EIT 3002-51 vs. NFPA 13 vs. FM Global DS 8-9</div>
                 ${res.conflicts.map(c => `<div class="mb-1"><strong>${esc(c.topic)}:</strong> EIT ${esc(c.eitVal)} | NFPA ${esc(c.nfpaVal)} | FM ${esc(c.fmVal)}</div>`).join('')}
             </div>
+            ${window.NFPA_SPRINKLER_DATA && typeof window.NFPA_SPRINKLER_DATA.buildNfpaWarehouseRefTablesHtml === 'function' ? window.NFPA_SPRINKLER_DATA.buildNfpaWarehouseRefTablesHtml(res, true) : ''}
+            ${window.FM_SPRINKLER_DATA && typeof window.FM_SPRINKLER_DATA.buildFmDs89RefTablesHtml === 'function' ? window.FM_SPRINKLER_DATA.buildFmDs89RefTablesHtml(res, true) : ''}
         </div>
     `;
 }

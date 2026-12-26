@@ -181,7 +181,8 @@
             });
             this.renderGlobalHeaderBadges();
             this.renderOverridesMatrix();
-            this.showToast('All 23 modules reset to inherit Global Settings');
+            const modCount = window.MagicRegistry ? window.MagicRegistry.getAll().length : 26;
+            this.showToast(`All ${modCount} modules reset to inherit Global Settings`);
         },
 
         resetFactoryDefaults() {
@@ -208,13 +209,16 @@
         },
 
         propagateSettings() {
-            const allModules = [
-                'analyzerPage', 'loadAnalyzerPage', 'multiStagePage', 'ductSizerPage',
-                'pipeSizerPage', 'ctPage', 'roiPage', 'fuelTankPage', 'puePage', 'wuePage', 'eqListPage',
-                'wiringPage', 'transformerPage', 'motorSizerPage', 'shortCircuitPage',
-                'starterSimulatorPage', 'waterDemandPage', 'stormPage', 'pondPage', 'openChannelPage',
-                'sprinklerPage', 'warehouseSprinklerPage', 'fireWaterPage'
-            ];
+            const allModules = (window.MagicRegistry && typeof window.MagicRegistry.getAll === 'function')
+                ? window.MagicRegistry.getAll().map(m => m.id)
+                : [
+                    'analyzerPage', 'loadAnalyzerPage', 'multiStagePage', 'ductSizerPage',
+                    'pipeSizerPage', 'ctPage', 'roiPage', 'fuelTankPage', 'puePage', 'wuePage', 'eqListPage',
+                    'wiringPage', 'transformerPage', 'motorSizerPage', 'shortCircuitPage',
+                    'starterSimulatorPage', 'waterDemandPage', 'stormPage', 'pondPage', 'openChannelPage',
+                    'pumpPowerPage', 'affinityLawPage',
+                    'sprinklerPage', 'warehouseSprinklerPage', 'fireWaterPage', 'fireZoneSummaryPage'
+                ];
             allModules.forEach(mId => {
                 this.applyModuleSettings(mId);
                 this.updateLocalSettingsUI(mId);
@@ -285,6 +289,131 @@
                 if (provEl && eff.location) {
                     provEl.value = eff.location;
                     if (typeof applyProvData === 'function') applyProvData(eff.location, 'pond');
+                }
+            } else if (moduleId === 'pumpPowerPage') {
+                const qEl = document.getElementById('pp_flow');
+                const quEl = document.getElementById('pp_flow_unit');
+                const hEl = document.getElementById('pp_head');
+                const huEl = document.getElementById('pp_head_unit');
+                const vEl = document.getElementById('pp_voltage');
+                if (qEl && quEl) {
+                    const qVal = parseFloat(qEl.value);
+                    const curQ = quEl.value;
+                    if (sys === 'IP' && curQ !== 'GPM') {
+                        if (Number.isFinite(qVal)) {
+                            const fMap = { LPS: 15.850323, M3H: 4.4028675, LPM: 0.26417205 };
+                            qEl.value = (qVal * (fMap[curQ] || 15.850323)).toFixed(1);
+                        }
+                        quEl.value = 'GPM';
+                    } else if (sys === 'SI' && curQ === 'GPM') {
+                        if (Number.isFinite(qVal)) {
+                            qEl.value = (qVal / 15.850323).toFixed(1);
+                        }
+                        quEl.value = 'LPS';
+                    }
+                }
+                if (hEl && huEl) {
+                    const hVal = parseFloat(hEl.value);
+                    const curH = huEl.value;
+                    if (sys === 'IP' && curH !== 'ft') {
+                        if (Number.isFinite(hVal)) {
+                            const hMap = { m: 3.28084, kPa: 0.334553, bar: 33.4553 };
+                            hEl.value = (hVal * (hMap[curH] || 3.28084)).toFixed(1);
+                        }
+                        huEl.value = 'ft';
+                    } else if (sys === 'SI' && curH === 'ft') {
+                        if (Number.isFinite(hVal)) {
+                            hEl.value = (hVal * 0.3048).toFixed(1);
+                        }
+                        huEl.value = 'm';
+                    }
+                }
+                if (vEl && Array.from(vEl.options || []).some(o => o.value === String(eff.voltage3P))) {
+                    vEl.value = String(eff.voltage3P);
+                }
+                if (typeof calcPumpPower === 'function') calcPumpPower();
+            } else if (moduleId === 'affinityLawPage') {
+                const q1El = document.getElementById('af_q1');
+                const qtEl = document.getElementById('af_q_target');
+                const quEl = document.getElementById('af_q_unit');
+                const h1El = document.getElementById('af_h1');
+                const hsEl = document.getElementById('af_static_head');
+                const huEl = document.getElementById('af_h_unit');
+                const p1El = document.getElementById('af_p1');
+                const puEl = document.getElementById('af_p_unit');
+                const scaleInput = (el, factor, decimals) => {
+                    if (!el) return;
+                    const v = parseFloat(el.value);
+                    if (Number.isFinite(v)) el.value = (v * factor).toFixed(decimals);
+                };
+                if (quEl) {
+                    const curQ = quEl.value;
+                    if (sys === 'IP') {
+                        if (curQ === 'CMH') {
+                            scaleInput(q1El, 0.588578, 1);
+                            scaleInput(qtEl, 0.588578, 1);
+                            quEl.value = 'CFM';
+                        } else if (curQ === 'LPS') {
+                            scaleInput(q1El, 15.850323, 1);
+                            scaleInput(qtEl, 15.850323, 1);
+                            quEl.value = 'GPM';
+                        } else if (curQ === 'M3H') {
+                            scaleInput(q1El, 4.4028675, 1);
+                            scaleInput(qtEl, 4.4028675, 1);
+                            quEl.value = 'GPM';
+                        }
+                    } else if (sys === 'SI') {
+                        if (curQ === 'CFM') {
+                            scaleInput(q1El, 1 / 0.588578, 1);
+                            scaleInput(qtEl, 1 / 0.588578, 1);
+                            quEl.value = 'CMH';
+                        } else if (curQ === 'GPM') {
+                            scaleInput(q1El, 1 / 15.850323, 1);
+                            scaleInput(qtEl, 1 / 15.850323, 1);
+                            quEl.value = 'LPS';
+                        }
+                    }
+                }
+                if (huEl) {
+                    const curH = huEl.value;
+                    if (sys === 'IP') {
+                        if (curH === 'Pa') {
+                            scaleInput(h1El, 1 / 248.84, 2);
+                            scaleInput(hsEl, 1 / 248.84, 2);
+                            huEl.value = 'inWG';
+                        } else if (curH === 'm') {
+                            scaleInput(h1El, 3.28084, 1);
+                            scaleInput(hsEl, 3.28084, 1);
+                            huEl.value = 'ft';
+                        }
+                    } else if (sys === 'SI') {
+                        if (curH === 'inWG') {
+                            scaleInput(h1El, 248.84, 0);
+                            scaleInput(hsEl, 248.84, 0);
+                            huEl.value = 'Pa';
+                        } else if (curH === 'ft') {
+                            scaleInput(h1El, 0.3048, 1);
+                            scaleInput(hsEl, 0.3048, 1);
+                            huEl.value = 'm';
+                        }
+                    }
+                }
+                if (puEl) {
+                    const curP = puEl.value;
+                    if (sys === 'IP' && curP === 'kW') {
+                        scaleInput(p1El, 1 / 0.7457, 2);
+                        puEl.value = 'HP';
+                    } else if (sys === 'SI' && curP === 'HP') {
+                        scaleInput(p1El, 0.7457, 2);
+                        puEl.value = 'kW';
+                    }
+                }
+                if (typeof calcAffinityLaw === 'function') calcAffinityLaw();
+            } else if (moduleId === 'fireZoneSummaryPage') {
+                if (eff.isOverridden && typeof window.setFireZoneUnitMode === 'function') {
+                    window.setFireZoneUnitMode(sys);
+                } else if (typeof calcFireZoneSummary === 'function') {
+                    calcFireZoneSummary();
                 }
             }
         },
@@ -584,7 +713,8 @@
             });
             this.updateGlobal(updates, true);
             this.loadGlobalPageUI();
-            this.showToast('✅ Global Settings Saved & Propagated Across All 23 Modules');
+            const modCount = window.MagicRegistry ? window.MagicRegistry.getAll().length : 26;
+            this.showToast(`✅ Global Settings Saved & Propagated Across All ${modCount} Modules`);
             if (returnToMenu && typeof switchView === 'function') {
                 switchView('mainMenuPage');
             }

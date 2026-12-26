@@ -60,6 +60,11 @@
         } else if (moduleId === 'fireWaterPage') {
             const tot = document.getElementById('fw_brk_total')?.innerText;
             if (tot) results.push({ label: 'Total Effective Tank Volume', value: tot, sub: 'Per NFPA 13 / 14 / 22' });
+        } else if (moduleId === 'fireZoneSummaryPage') {
+            const z = document.getElementById('fzs_kpi_zones')?.innerText;
+            const h = document.getElementById('fzs_kpi_heads')?.innerText;
+            const p = document.getElementById('fzs_kpi_pump')?.innerText;
+            if (z) results.push({ label: 'Active Zones & Heads', value: `${z} / ${h || ''}`, sub: p ? `Consolidated Pump: ${p}` : '' });
         }
 
         // 3. Capture Canvas Chart Snapshot if present
@@ -155,9 +160,10 @@
                 ${moduleId === 'openChannelPage' && typeof buildOpenChannelReportExtraHtml === 'function' ? buildOpenChannelReportExtraHtml() : ''}
                 ${moduleId === 'waterDemandPage' && typeof buildWaterDemandReportExtraHtml === 'function' ? buildWaterDemandReportExtraHtml() : ''}
                 ${moduleId === 'warehouseSprinklerPage' && typeof buildWarehouseReportExtraHtml === 'function' ? buildWarehouseReportExtraHtml() : ''}
+                ${moduleId === 'fireZoneSummaryPage' && typeof buildFireZoneSummaryReportExtraHtml === 'function' ? buildFireZoneSummaryReportExtraHtml() : ''}
 
                 <!-- Sign-off Footer -->
-                <div class="mt-6 pt-4 border-t border-slate-200 grid grid-cols-3 gap-4 text-xs text-slate-600">
+                <div class="mt-6 pt-4 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-4 text-xs text-slate-600">
                     <div>Prepared By: <strong>${esc(eff.engineerName || 'Lead Engineer')}</strong></div>
                     <div>Checked By: <strong>${esc(eff.reviewerName || 'Senior Reviewer')}</strong></div>
                     <div class="text-right">M.A.G.I.C. Engineering Suite v3.1.0</div>
@@ -171,7 +177,7 @@
         exportProjectJSON() {
             const domInputs = {};
             document.querySelectorAll('input[id], select[id]').forEach(el => {
-                if (el.id.startsWith('gs_') || el.id.startsWith('loc_') || el.id.startsWith('theme_') || el.id.startsWith('gsp_theme_')) return;
+                if (el.id.startsWith('gs_') || el.id.startsWith('loc_') || el.id.startsWith('theme_') || el.id.startsWith('gsp_theme_') || el.id.startsWith('mode_opt_') || el.id.startsWith('gsp_mode_')) return;
                 domInputs[el.id] = el.type === 'checkbox' ? el.checked : el.value;
             });
 
@@ -180,6 +186,8 @@
                 version: "3.1.0",
                 exportedAt: new Date().toISOString(),
                 themeProfile: window.MagicTheme && typeof window.MagicTheme.exportProfile === 'function' ? window.MagicTheme.exportProfile() : null,
+                uiMode: window.MagicMode && typeof window.MagicMode.exportState === 'function' ? window.MagicMode.exportState() : null,
+                workspaceLayout: window.MagicLayout && typeof window.MagicLayout.exportLayout === 'function' ? window.MagicLayout.exportLayout() : null,
                 settings: window.MagicSettings ? window.MagicSettings.exportSettings() : {},
                 equipmentSchedule: window.MagicEquipment ? window.MagicEquipment.exportData() : [],
                 ssotStore: window.MagicStore ? window.MagicStore.exportState() : {},
@@ -191,7 +199,8 @@
                 sprinklerProject: typeof getSprinklerProjectData === 'function' ? getSprinklerProjectData() : null,
                 openChannelProject: typeof getOpenChannelProjectData === 'function' ? getOpenChannelProjectData() : null,
                 waterDemandProject: typeof getWaterDemandProjectData === 'function' ? getWaterDemandProjectData() : null,
-                warehouseProject: typeof getWarehouseProjectData === 'function' ? getWarehouseProjectData() : null
+                warehouseProject: typeof getWarehouseProjectData === 'function' ? getWarehouseProjectData() : null,
+                fireZoneSummaryProject: typeof getFireZoneSummaryData === 'function' ? getFireZoneSummaryData() : null
             };
 
             const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -230,12 +239,18 @@
                     if (data.themeProfile && typeof data.themeProfile === 'object' && window.MagicTheme && typeof window.MagicTheme.importProfile === 'function') {
                         window.MagicTheme.importProfile(data.themeProfile);
                     }
+                    if (data.uiMode && typeof data.uiMode === 'object' && window.MagicMode && typeof window.MagicMode.importState === 'function') {
+                        window.MagicMode.importState(data.uiMode);
+                    }
+                    if (data.workspaceLayout && typeof data.workspaceLayout === 'object' && window.MagicLayout && typeof window.MagicLayout.importLayout === 'function') {
+                        window.MagicLayout.importLayout(data.workspaceLayout);
+                    }
                     if (data.ssotStore && typeof data.ssotStore === 'object' && window.MagicStore) {
                         window.MagicStore.importState(data.ssotStore);
                     }
                     if (data.domInputs && typeof data.domInputs === 'object') {
                         Object.keys(data.domInputs).forEach(id => {
-                            if (!/^[A-Za-z0-9_-]+$/.test(id) || id.startsWith('gs_') || id.startsWith('loc_') || id.startsWith('theme_') || id.startsWith('gsp_theme_')) return;
+                            if (!/^[A-Za-z0-9_-]+$/.test(id) || id.startsWith('gs_') || id.startsWith('loc_') || id.startsWith('theme_') || id.startsWith('gsp_theme_') || id.startsWith('mode_opt_') || id.startsWith('gsp_mode_')) return;
                             const el = document.getElementById(id);
                             if (!el || (el.tagName !== 'INPUT' && el.tagName !== 'SELECT' && el.tagName !== 'TEXTAREA')) return;
                             if (el.type === 'checkbox') el.checked = Boolean(data.domInputs[id]);
@@ -273,6 +288,9 @@
                     }
                     if (data.warehouseProject && typeof data.warehouseProject === 'object' && typeof setWarehouseProjectData === 'function') {
                         setWarehouseProjectData(data.warehouseProject);
+                    }
+                    if (data.fireZoneSummaryProject && typeof data.fireZoneSummaryProject === 'object' && typeof setFireZoneSummaryData === 'function') {
+                        setFireZoneSummaryData(data.fireZoneSummaryProject);
                     }
                     if (window.MagicRegistry) {
                         window.MagicRegistry.getAll().forEach(m => {

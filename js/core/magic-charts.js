@@ -66,6 +66,52 @@ function beginThemedChart(ctx, w, h) {
     return ct;
 }
 
+function getResponsiveCanvasDims(canvas, defaultW, defaultH, desktopMargins, opts = null) {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    const isFullH = canvas.classList.contains('h-full');
+    const dm = Object.assign({ left: 60, right: 24, top: 24, bottom: 40 }, desktopMargins || {});
+
+    let width, height, margins;
+    if (rect.width > 120 && rect.width < 520) {
+        width = Math.round(rect.width);
+        if (!isFullH) {
+            height = Math.max(248, Math.round(width * 0.70));
+            if (canvas.style) canvas.style.height = height + 'px';
+        } else {
+            height = rect.height >= 200 ? Math.round(rect.height) : Math.max(248, Math.round(width * 0.72));
+        }
+        margins = {
+            left: Math.min(dm.left, 48),
+            right: Math.min(dm.right, dm.right >= 50 ? 54 : 16),
+            top: Math.min(dm.top, dm.top >= 40 ? 40 : 26),
+            bottom: Math.min(dm.bottom, 38)
+        };
+    } else if (rect.width >= 520) {
+        if (!isFullH && canvas.style && canvas.style.height) {
+            canvas.style.height = '';
+        }
+        width = Math.round(rect.width);
+        if (opts && opts.desktopAspect) {
+            height = Math.round(width * opts.desktopAspect);
+        } else {
+            height = rect.height > 120 ? Math.round(rect.height) : defaultH;
+        }
+        margins = dm;
+    } else {
+        width = defaultW;
+        height = defaultH;
+        margins = dm;
+    }
+
+    if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+    }
+    canvas._magicMargins = margins;
+    return { width, height, dpr, margins, isCompact: width < 520 };
+}
+
 function bindCanvasTouchBridge(canvas) {
     if (!canvas || canvas.dataset.touchBridgeBound === 'true') return;
     canvas.dataset.touchBridgeBound = 'true';
@@ -102,7 +148,8 @@ function bindCanvasTouchBridge(canvas) {
         const relX = touch.clientX - r.left;
         const relY = touch.clientY - r.top;
         // Prevent vertical page scroll while actively dragging/scrubbing inside the plot area
-        if (relX >= 36 && relX <= r.width - 24 && relY >= 16 && relY <= r.height - 24) {
+        const m = canvas._magicMargins || { left: 36, right: 24, top: 16, bottom: 24 };
+        if (relX >= m.left && relX <= r.width - m.right && relY >= m.top && relY <= r.height - m.bottom) {
             if (e.cancelable) e.preventDefault();
         }
         throttledMove({ clientX: touch.clientX, clientY: touch.clientY, screenX: touch.screenX, screenY: touch.screenY });
@@ -143,14 +190,11 @@ function drawNfpaChart(area, density) {
     bindCanvasTouchBridge(canvas);
 
     // High-DPI responsive canvas setup
-    const rect = canvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    const logicalW = rect.width > 100 ? rect.width : 780;
-    const logicalH = rect.height > 100 ? rect.height : 430;
-    if (canvas.width !== Math.round(logicalW * dpr) || canvas.height !== Math.round(logicalH * dpr)) {
-        canvas.width = Math.round(logicalW * dpr);
-        canvas.height = Math.round(logicalH * dpr);
-    }
+    const dims = getResponsiveCanvasDims(canvas, 780, 430, { left: 68, right: 64, top: 48, bottom: 50 });
+    const logicalW = dims.width;
+    const logicalH = dims.height;
+    const dpr = dims.dpr;
+    const margins = dims.margins;
 
     const ctx = canvas.getContext('2d');
     ctx.save();
@@ -160,7 +204,6 @@ function drawNfpaChart(area, density) {
     const isDark = ct.isDark;
 
     // Margins for dual axes (ft² left, m² right, gpm/ft² bottom, mm/min top)
-    const margins = { left: 68, right: 64, top: 48, bottom: 50 };
     const w = logicalW - margins.left - margins.right;
     const h = logicalH - margins.top - margins.bottom;
 
@@ -178,7 +221,7 @@ function drawNfpaChart(area, density) {
             const r = canvas.getBoundingClientRect();
             const mx = evt.clientX - r.left;
             const my = evt.clientY - r.top;
-            const m = { left: 68, right: 64, top: 48, bottom: 50 };
+            const m = canvas._magicMargins || { left: 68, right: 64, top: 48, bottom: 50 };
             const pw = r.width - m.left - m.right;
             const ph = r.height - m.top - m.bottom;
             if (mx < m.left || mx > r.width - m.right || my < m.top || my > r.height - m.bottom) return null;
@@ -277,9 +320,10 @@ function drawNfpaChart(area, density) {
     });
 
     // Axis Titles (Top & Bottom)
-    ctx.font = 'bold 12px Inter, sans-serif';
-    ctx.fillText('Density (gpm/ft²)', margins.left + w / 2, margins.top + h + 38);
-    ctx.fillText('Density (mm/min)', margins.left + w / 2, margins.top - 28);
+    const isCompactNfpa = logicalW < 480;
+    ctx.font = isCompactNfpa ? 'bold 10px Inter, sans-serif' : 'bold 12px Inter, sans-serif';
+    ctx.fillText('Density (gpm/ft²)', margins.left + w / 2, margins.top + h + (isCompactNfpa ? 32 : 38));
+    ctx.fillText('Density (mm/min)', margins.left + w / 2, Math.max(10, margins.top - (isCompactNfpa ? 24 : 28)));
 
     // Left Y-Axis: Area (ft²) & Right Y-Axis: Area (m²)
     ctx.font = '600 11px Inter, sans-serif';
@@ -475,15 +519,18 @@ function drawChart(canvasId, points, lines, boundary = null) {
     bindCanvasTouchBridge(canvas);
 
     // High-DPI responsive canvas setup
-    const rect = canvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
     const defaultH = canvasId === 'ms_psyChart' ? 480 : 410;
-    const width = rect.width > 120 ? rect.width : 900;
-    const height = rect.height > 120 ? Math.round(width * (defaultH / 900)) : defaultH;
-    if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
-        canvas.width = Math.round(width * dpr);
-        canvas.height = Math.round(height * dpr);
-    }
+    const dims = getResponsiveCanvasDims(
+        canvas,
+        900,
+        defaultH,
+        { left: 66, right: 34, top: 24, bottom: 44 },
+        { desktopAspect: defaultH / 900 }
+    );
+    const width = dims.width;
+    const height = dims.height;
+    const dpr = dims.dpr;
+    const margins = dims.margins;
 
     const ctx = canvas.getContext('2d');
     ctx.save();
@@ -491,7 +538,6 @@ function drawChart(canvasId, points, lines, boundary = null) {
     const ct = beginThemedChart(ctx, width, height);
 
     const isDark = ct.isDark;
-    const margins = { left: 66, right: 34, top: 24, bottom: 44 };
     const chartW = width - margins.left - margins.right;
     const chartH = height - margins.top - margins.bottom;
 
@@ -646,15 +692,18 @@ function drawChart(canvasId, points, lines, boundary = null) {
     ctx.strokeStyle = ct.grid;
     ctx.lineWidth = 1;
 
+    const isCompact = width < 460;
     for (let t = 0; t <= maxTdb; t += 5) {
         const x = getX(t);
         ctx.moveTo(x, margins.top);
         ctx.lineTo(x, height - margins.bottom);
-        ctx.fillStyle = ct.textMuted;
-        ctx.font = '600 11px Inter, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'top';
-        ctx.fillText(`${t}°`, x, height - margins.bottom + 8);
+        if (!isCompact || t % 10 === 0) {
+            ctx.fillStyle = ct.textMuted;
+            ctx.font = isCompact ? '600 10px Inter, sans-serif' : '600 11px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            ctx.fillText(`${t}°`, x, height - margins.bottom + 8);
+        }
     }
 
     for (let w = 0; w <= maxW + 0.0001; w += 0.005) {
@@ -711,11 +760,19 @@ function drawChart(canvasId, points, lines, boundary = null) {
         ctx.stroke();
 
         if (labelPos) {
-            ctx.fillStyle = rh === 1.0 ? (isDark ? '#38bdf8' : '#0284c7') : (ct.textMuted);
-            ctx.font = '600 9.5px Inter, sans-serif';
-            ctx.textAlign = 'left';
-            ctx.textBaseline = 'bottom';
-            ctx.fillText(`${Math.round(rh * 100)}%`, labelPos.x + 2, labelPos.y - 2);
+            const collidesWithPoint = points.some(pt => {
+                if (!pt || !pt.s) return false;
+                const px = getX(pt.s.Tdb);
+                const py = getY(pt.s.W);
+                return Math.abs((labelPos.x + 12) - (px + 10)) < 26 && Math.abs((labelPos.y - 8) - (py - 10)) < 20;
+            });
+            if (!collidesWithPoint) {
+                ctx.fillStyle = rh === 1.0 ? (isDark ? '#38bdf8' : '#0284c7') : (ct.textMuted);
+                ctx.font = '600 9.5px Inter, sans-serif';
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'bottom';
+                ctx.fillText(`${Math.round(rh * 100)}%`, labelPos.x + 2, labelPos.y - 2);
+            }
         }
     });
 
@@ -791,6 +848,7 @@ function drawChart(canvasId, points, lines, boundary = null) {
     const activeHover = window._psyChartStates[canvasId]?.hoverInfo;
 
     // 5. Draggable State Points
+    const placedPointLabels = [];
     points.forEach((pt, idx) => {
         if (!pt.s) return;
         const px = getX(pt.s.Tdb), py = getY(pt.s.W);
@@ -815,7 +873,20 @@ function drawChart(canvasId, points, lines, boundary = null) {
         ctx.font = 'bold 12px Inter, sans-serif';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'bottom';
-        ctx.fillText(pt.l, px + 8, py - 4);
+        let lx = px + 8;
+        let ly = py - 4;
+        for (const [dx, dy] of [[8, -4], [-16, -4], [8, 16], [-16, 16], [8, -18]]) {
+            const cx = Math.max(margins.left + 4, Math.min(width - margins.right - 14, px + dx));
+            const cy = Math.max(margins.top + 14, Math.min(height - margins.bottom - 4, py + dy));
+            const hits = placedPointLabels.some(p => Math.abs(p.x - cx) < 14 && Math.abs(p.y - cy) < 14);
+            if (!hits) {
+                lx = cx;
+                ly = cy;
+                break;
+            }
+        }
+        placedPointLabels.push({ x: lx, y: ly });
+        ctx.fillText(pt.l, lx, ly);
     });
 
     // 6. Interactive Hover Crosshairs & Psychrometric Parameter Tooltip
@@ -913,14 +984,17 @@ function drawLogLogNomogram(canvasId, inputFlow, flowUnit, Q_m3s, D_m, rho, mu, 
     bindCanvasTouchBridge(canvas);
 
     // High-DPI responsive canvas setup
-    const rect = canvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    const width = rect.width > 120 ? rect.width : 1000;
-    const height = rect.width > 120 ? Math.round(width * 0.42) : 420;
-    if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
-        canvas.width = Math.round(width * dpr);
-        canvas.height = Math.round(height * dpr);
-    }
+    const dims = getResponsiveCanvasDims(
+        canvas,
+        1000,
+        420,
+        { left: 68, right: 32, top: 24, bottom: 44 },
+        { desktopAspect: 0.42 }
+    );
+    const width = dims.width;
+    const height = dims.height;
+    const dpr = dims.dpr;
+    const margins = dims.margins;
 
     const ctx = canvas.getContext('2d');
     ctx.save();
@@ -930,7 +1004,6 @@ function drawLogLogNomogram(canvasId, inputFlow, flowUnit, Q_m3s, D_m, rho, mu, 
     const isDark = ct.isDark;
     const sys = isPipe ? currentPipeSys : currentDuctSys;
 
-    const margins = { left: 68, right: 32, top: 24, bottom: 44 };
     const chartW = width - margins.left - margins.right;
     const chartH = height - margins.top - margins.bottom;
 
@@ -1520,23 +1593,36 @@ function drawLogLogNomogram(canvasId, inputFlow, flowUnit, Q_m3s, D_m, rho, mu, 
 
         ctx.restore();
 
-        // Operating Point Callout Badge (positioned to avoid yMaxFric overlap)
+        // Operating Point Callout Badge (positioned to avoid yMaxFric overlap & mobile clipping)
+        const isCompactNomo = width < 480;
         const currV = calcFlowProps(Q_m3s, D_m, rho, mu, epsilon).V * v_conv;
         const altV = altProps.V * v_conv;
-        const opLine1 = isPipe
-            ? `${isManualPipe ? 'Manual' : 'Active'} DN${activeStdItem.dn} (ID ${(D_m * 1000).toFixed(1)}mm): ${displayF >= 10 ? displayF.toFixed(0) : displayF.toFixed(1)} ${f_label} | V: ${currV.toFixed(2)} ${v_label}`
-            : `Exact OP: ${displayF.toFixed(2)} ${f_label} | V: ${currV.toFixed(2)} ${v_label}`;
-        const opLine2 = isPipe
-            ? ((isManualPipe && autoRecItem && autoRecItem.dn !== activeStdItem.dn)
-                ? `Auto Rec DN${autoRecItem.dn}: ${altF_disp >= 10 ? altF_disp.toFixed(0) : altF_disp.toFixed(1)} ${f_label} | V: ${altV.toFixed(2)} ${v_label}`
-                : `Min Req ID: ${(exactReqD_m * 1000).toFixed(1)}mm @ Limit: ${altF_disp >= 10 ? altF_disp.toFixed(0) : altF_disp.toFixed(1)} ${f_label}`)
-            : `Std Ø${recStdMm}mm: ${altF_disp.toFixed(2)} ${f_label} | V: ${altV.toFixed(2)} ${v_label}`;
+        const opLine1 = isCompactNomo
+            ? (isPipe
+                ? `${isManualPipe ? 'Man' : 'Act'} DN${activeStdItem.dn}: ${displayF >= 10 ? displayF.toFixed(0) : displayF.toFixed(1)} ${f_label} | ${currV.toFixed(1)} ${v_label}`
+                : `OP: ${displayF.toFixed(2)} ${f_label} | ${currV.toFixed(1)} ${v_label}`)
+            : (isPipe
+                ? `${isManualPipe ? 'Manual' : 'Active'} DN${activeStdItem.dn} (ID ${(D_m * 1000).toFixed(1)}mm): ${displayF >= 10 ? displayF.toFixed(0) : displayF.toFixed(1)} ${f_label} | V: ${currV.toFixed(2)} ${v_label}`
+                : `Exact OP: ${displayF.toFixed(2)} ${f_label} | V: ${currV.toFixed(2)} ${v_label}`);
+        const opLine2 = isCompactNomo
+            ? (isPipe
+                ? ((isManualPipe && autoRecItem && autoRecItem.dn !== activeStdItem.dn)
+                    ? `Rec DN${autoRecItem.dn}: ${altF_disp >= 10 ? altF_disp.toFixed(0) : altF_disp.toFixed(1)} ${f_label}`
+                    : `Req ID: ${(exactReqD_m * 1000).toFixed(1)}mm @ ${altF_disp >= 10 ? altF_disp.toFixed(0) : altF_disp.toFixed(1)}`)
+                : `Std Ø${recStdMm}mm: ${altF_disp.toFixed(2)} ${f_label} | ${altV.toFixed(1)} ${v_label}`)
+            : (isPipe
+                ? ((isManualPipe && autoRecItem && autoRecItem.dn !== activeStdItem.dn)
+                    ? `Auto Rec DN${autoRecItem.dn}: ${altF_disp >= 10 ? altF_disp.toFixed(0) : altF_disp.toFixed(1)} ${f_label} | V: ${altV.toFixed(2)} ${v_label}`
+                    : `Min Req ID: ${(exactReqD_m * 1000).toFixed(1)}mm @ Limit: ${altF_disp >= 10 ? altF_disp.toFixed(0) : altF_disp.toFixed(1)} ${f_label}`)
+                : `Std Ø${recStdMm}mm: ${altF_disp.toFixed(2)} ${f_label} | V: ${altV.toFixed(2)} ${v_label}`);
 
-        ctx.font = 'bold 11px Inter, sans-serif';
-        const bw = Math.max(ctx.measureText(opLine1).width, ctx.measureText(opLine2).width) + 18;
-        const bh = 38;
+        ctx.font = isCompactNomo ? 'bold 9.5px Inter, sans-serif' : 'bold 11px Inter, sans-serif';
+        const maxBoxW = Math.max(100, chartW - 8);
+        const bw = Math.min(maxBoxW, Math.max(ctx.measureText(opLine1).width, ctx.measureText(opLine2).width) + 18);
+        const bh = isCompactNomo ? 34 : 38;
         let bx = currentX + 12;
-        if (bx + bw > width - margins.right) bx = currentX - bw - 12;
+        if (bx + bw > width - margins.right - 4) bx = currentX - bw - 12;
+        bx = Math.max(margins.left + 4, Math.min(width - margins.right - bw - 4, bx));
 
         let by = currentY - bh - 10;
         const hitsFricLine = (boxY) => Math.abs(boxY + bh / 2 - yMaxFric) < (bh / 2 + 8);
@@ -1563,9 +1649,9 @@ function drawLogLogNomogram(canvasId, inputFlow, flowUnit, Q_m3s, D_m, rho, mu, 
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
         ctx.fillStyle = ct.textStrong;
-        ctx.fillText(opLine1, bx + 9, by + 5);
+        ctx.fillText(opLine1, bx + 8, by + 4, bw - 16);
         ctx.fillStyle = '#10b981';
-        ctx.fillText(opLine2, bx + 9, by + 20);
+        ctx.fillText(opLine2, bx + 8, by + (isCompactNomo ? 18 : 20), bw - 16);
     } else {
         ctx.restore();
         ctx.fillStyle = ct.textMuted;
@@ -1668,14 +1754,11 @@ function drawCtChart(canvasId, data, currentCoc, currentM) {
     bindCanvasTouchBridge(canvas);
 
     // High-DPI responsive canvas sizing (prevents oval stretching & blurry text)
-    const rect = canvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    const width = rect.width > 120 ? rect.width : 640;
-    const height = rect.height > 120 ? rect.height : 350;
-    if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
-        canvas.width = Math.round(width * dpr);
-        canvas.height = Math.round(height * dpr);
-    }
+    const dims = getResponsiveCanvasDims(canvas, 640, 350, { top: 24, bottom: 44, left: 74, right: 20 });
+    const width = dims.width;
+    const height = dims.height;
+    const dpr = dims.dpr;
+    const margins = dims.margins;
 
     const ctx = canvas.getContext('2d');
     ctx.save();
@@ -1701,7 +1784,6 @@ function drawCtChart(canvasId, data, currentCoc, currentM) {
     };
 
     const isDark = ct.isDark;
-    const margins = { top: 24, bottom: 44, left: 74, right: 20 };
     const chartW = width - margins.left - margins.right;
     const chartH = height - margins.top - margins.bottom;
 
@@ -1726,12 +1808,13 @@ function drawCtChart(canvasId, data, currentCoc, currentM) {
             const r = canvas.getBoundingClientRect();
             const mx = evt.clientX - r.left;
             const my = evt.clientY - r.top;
-            const cw = r.width - margins.left - margins.right;
-            const ch = r.height - margins.top - margins.bottom;
-            if (mx < margins.left - 8 || mx > r.width - margins.right + 8 || my < margins.top - 8 || my > r.height - margins.bottom + 8) {
+            const m = canvas._magicMargins || margins;
+            const cw = r.width - m.left - m.right;
+            const ch = r.height - m.top - m.bottom;
+            if (mx < m.left - 8 || mx > r.width - m.right + 8 || my < m.top - 8 || my > r.height - m.bottom + 8) {
                 return null;
             }
-            let rawCoc = minCoc + ((mx - margins.left) / cw) * (maxCoc - minCoc);
+            let rawCoc = minCoc + ((mx - m.left) / cw) * (maxCoc - minCoc);
             rawCoc = Math.max(1.5, Math.min(10.0, rawCoc));
             // Snap to standard COC tiers or active COC when cursor is within 0.14 COC
             const snapTargets = [1.5, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, window._ctChartState?.currentCoc || 4.0];
@@ -2047,14 +2130,11 @@ function drawRoiChart(canvasId, cA, cB, oA, oB, curr) {
     if (!isCanvasVisible(canvas)) return;
     bindCanvasTouchBridge(canvas);
 
-    const rect = canvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    const width = rect.width > 120 ? rect.width : 800;
-    const height = rect.height > 120 ? rect.height : 300;
-    if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
-        canvas.width = Math.round(width * dpr);
-        canvas.height = Math.round(height * dpr);
-    }
+    const dims = getResponsiveCanvasDims(canvas, 800, 300, { top: 42, bottom: 34, left: 76, right: 26 });
+    const width = dims.width;
+    const height = dims.height;
+    const dpr = dims.dpr;
+    const margins = dims.margins;
 
     window._roiChartState = { cA, cB, oA, oB, curr, hoverYr: window._roiChartState?.hoverYr ?? null };
 
@@ -2064,7 +2144,6 @@ function drawRoiChart(canvasId, cA, cB, oA, oB, curr) {
     const ct = beginThemedChart(ctx, width, height);
 
     const isDark = ct.isDark;
-    const margins = { top: 42, bottom: 34, left: 76, right: 26 };
     const chartW = width - margins.left - margins.right;
     const chartH = height - margins.top - margins.bottom;
 
@@ -2081,8 +2160,9 @@ function drawRoiChart(canvasId, cA, cB, oA, oB, curr) {
             const r = canvas.getBoundingClientRect();
             const mx = e.clientX - r.left;
             const my = e.clientY - r.top;
-            const cw = r.width - margins.left - margins.right;
-            if (mx < margins.left - 8 || mx > r.width - margins.right + 8 || my < margins.top - 8 || my > r.height - margins.bottom + 8) {
+            const m = canvas._magicMargins || margins;
+            const cw = r.width - m.left - m.right;
+            if (mx < m.left - 8 || mx > r.width - m.right + 8 || my < m.top - 8 || my > r.height - m.bottom + 8) {
                 if (window._roiChartState.hoverYr !== null) {
                     window._roiChartState.hoverYr = null;
                     const s = window._roiChartState;
@@ -2090,7 +2170,7 @@ function drawRoiChart(canvasId, cA, cB, oA, oB, curr) {
                 }
                 return;
             }
-            let yr = Math.max(0, Math.min(years, ((mx - margins.left) / cw) * years));
+            let yr = Math.max(0, Math.min(years, ((mx - m.left) / cw) * years));
             if (Math.abs(yr - Math.round(yr)) < 0.18) yr = Math.round(yr);
             else yr = Math.round(yr * 10) / 10;
             if (window._roiChartState.hoverYr !== yr) {
@@ -2279,14 +2359,11 @@ function drawWsfuChart(totalWsfu, currentGpm, activeCurve, extraPoints = null) {
     if (!isCanvasVisible(canvas)) return;
     bindCanvasTouchBridge(canvas);
 
-    const rect = canvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    const logicalW = rect.width > 100 ? rect.width : 700;
-    const logicalH = rect.height > 100 ? rect.height : 340;
-    if (canvas.width !== Math.round(logicalW * dpr) || canvas.height !== Math.round(logicalH * dpr)) {
-        canvas.width = Math.round(logicalW * dpr);
-        canvas.height = Math.round(logicalH * dpr);
-    }
+    const dims = getResponsiveCanvasDims(canvas, 700, 340, { left: 62, right: 56, top: 30, bottom: 44 });
+    const logicalW = dims.width;
+    const logicalH = dims.height;
+    const dpr = dims.dpr;
+    const margins = dims.margins;
 
     const ctx = canvas.getContext('2d');
     ctx.save();
@@ -2295,7 +2372,6 @@ function drawWsfuChart(totalWsfu, currentGpm, activeCurve, extraPoints = null) {
     const ct = beginThemedChart(ctx, logicalW, logicalH);
     const isDark = ct.isDark;
 
-    const margins = { left: 62, right: 56, top: 30, bottom: 44 };
     const w = logicalW - margins.left - margins.right;
     const h = logicalH - margins.top - margins.bottom;
 
@@ -2389,17 +2465,18 @@ function drawWsfuChart(totalWsfu, currentGpm, activeCurve, extraPoints = null) {
             const r = canvas.getBoundingClientRect();
             const mx = e.clientX - r.left;
             const my = e.clientY - r.top;
-            const cw = r.width - margins.left - margins.right;
+            const m = canvas._magicMargins || margins;
+            const cw = r.width - m.left - m.right;
             const s = window._wsfuChartState;
             if (!s) return;
-            if (mx < margins.left || mx > r.width - margins.right || my < margins.top || my > r.height - margins.bottom) {
+            if (mx < m.left || mx > r.width - m.right || my < m.top || my > r.height - m.bottom) {
                 if (s.hoverU !== null) {
                     s.hoverU = null;
                     drawWsfuChart(s.totalWsfu, s.currentGpm, s.activeCurve, s.extraPoints);
                 }
                 return;
             }
-            const u = Math.max(0, Math.min(s.maxW, Math.round(((mx - margins.left) / cw) * s.maxW)));
+            const u = Math.max(0, Math.min(s.maxW, Math.round(((mx - m.left) / cw) * s.maxW)));
             if (s.hoverU !== u) {
                 s.hoverU = u;
                 drawWsfuChart(s.totalWsfu, s.currentGpm, s.activeCurve, s.extraPoints);
@@ -2455,13 +2532,35 @@ function drawWsfuChart(totalWsfu, currentGpm, activeCurve, extraPoints = null) {
         ctx.stroke();
         ctx.restore();
 
-        if (extraPoints && extraPoints.hwWsfu > 0) {
-            drawMarker(extraPoints.hwWsfu, extraPoints.hwGpm, '#f97316', `HW ${extraPoints.hwGpm.toFixed(1)} GPM`, 16);
-        }
+        const placedMarkers = [];
+        const placeMarkerOffset = (wsfuVal, gpmVal, preferredOff) => {
+            const mx = getX(wsfuVal);
+            const my = getY(gpmVal);
+            const candidates = [preferredOff, 18, -18, 36, -36];
+            for (const off of candidates) {
+                const cy = Math.max(margins.top + 10, Math.min(margins.top + h - 10, my + off));
+                const hits = placedMarkers.some(pm => Math.abs(pm.x - mx) < 105 && Math.abs(pm.y - cy) < 19);
+                if (!hits) {
+                    placedMarkers.push({ x: mx, y: cy });
+                    return off;
+                }
+            }
+            const fallback = preferredOff + placedMarkers.length * 18;
+            placedMarkers.push({ x: mx, y: my + fallback });
+            return fallback;
+        };
+
+        const totOff = placeMarkerOffset(totalWsfu, currentGpm, -16);
+        drawMarker(totalWsfu, currentGpm, activeCurve === 'A' ? '#ef4444' : '#06b6d4', `Total ${currentGpm.toFixed(1)} GPM`, totOff);
+
         if (extraPoints && extraPoints.cwWsfu > 0 && Math.abs(extraPoints.cwWsfu - totalWsfu) > 2) {
-            drawMarker(extraPoints.cwWsfu, extraPoints.cwGpm, '#3b82f6', `CW ${extraPoints.cwGpm.toFixed(1)} GPM`, -14);
+            const cwOff = placeMarkerOffset(extraPoints.cwWsfu, extraPoints.cwGpm, 18);
+            drawMarker(extraPoints.cwWsfu, extraPoints.cwGpm, '#3b82f6', `CW ${extraPoints.cwGpm.toFixed(1)} GPM`, cwOff);
         }
-        drawMarker(totalWsfu, currentGpm, activeCurve === 'A' ? '#ef4444' : '#06b6d4', `Total ${currentGpm.toFixed(1)} GPM`, -14);
+        if (extraPoints && extraPoints.hwWsfu > 0) {
+            const hwOff = placeMarkerOffset(extraPoints.hwWsfu, extraPoints.hwGpm, 18);
+            drawMarker(extraPoints.hwWsfu, extraPoints.hwGpm, '#f97316', `HW ${extraPoints.hwGpm.toFixed(1)} GPM`, hwOff);
+        }
     }
 
     const hU = window._wsfuChartState?.hoverU;
@@ -2528,14 +2627,11 @@ function drawFireWaterChart(duration, volSprM3, volHoseM3, volSpM3, volMarginM3,
     if (!isCanvasVisible(canvas)) return;
     bindCanvasTouchBridge(canvas);
 
-    const rect = canvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    const logicalW = rect.width > 100 ? rect.width : 760;
-    const logicalH = rect.height > 100 ? rect.height : 320;
-    if (canvas.width !== Math.round(logicalW * dpr) || canvas.height !== Math.round(logicalH * dpr)) {
-        canvas.width = Math.round(logicalW * dpr);
-        canvas.height = Math.round(logicalH * dpr);
-    }
+    const dims = getResponsiveCanvasDims(canvas, 760, 320, { left: 64, right: 70, top: 32, bottom: 44 });
+    const logicalW = dims.width;
+    const logicalH = dims.height;
+    const dpr = dims.dpr;
+    const margins = dims.margins;
 
     const ctx = canvas.getContext('2d');
     ctx.save();
@@ -2544,7 +2640,6 @@ function drawFireWaterChart(duration, volSprM3, volHoseM3, volSpM3, volMarginM3,
     const ct = beginThemedChart(ctx, logicalW, logicalH);
     const isDark = ct.isDark;
 
-    const margins = { left: 64, right: 70, top: 32, bottom: 44 };
     const w = logicalW - margins.left - margins.right;
     const h = logicalH - margins.top - margins.bottom;
 
@@ -2618,15 +2713,17 @@ function drawFireWaterChart(duration, volSprM3, volHoseM3, volSpM3, volMarginM3,
     ctx.fillText('Fire Duration Time (minutes)', margins.left + w / 2, margins.top + h + 36);
 
     // Left Y-Axis (m³) & Right Y-Axis (US Gallons)
-    ctx.font = '600 11px Inter, sans-serif';
+    const isCompactFw = logicalW < 480;
+    ctx.font = isCompactFw ? '600 9.5px Inter, sans-serif' : '600 11px Inter, sans-serif';
     for (let i = 0; i <= yTicks; i++) {
         const vM3 = (maxV / yTicks) * i;
-        const vGal = vM3 / 0.00378541178;
+        const vGal = Math.round((vM3 / 0.00378541178) / 100) * 100;
         const y = getY(vM3);
         ctx.textAlign = 'right';
-        ctx.fillText(`${vM3.toFixed(0)} m³`, margins.left - 8, y + 4);
+        ctx.fillText(`${vM3.toFixed(0)} m³`, margins.left - 6, y + 4, margins.left - 8);
         ctx.textAlign = 'left';
-        ctx.fillText(`${Math.round(vGal / 100) * 100} gal`, margins.left + w + 8, y + 4);
+        const galLabel = (isCompactFw && vGal >= 1000) ? `${(vGal / 1000).toFixed(1)}k` : `${vGal} gal`;
+        ctx.fillText(galLabel, margins.left + w + 6, y + 4, Math.max(24, margins.right - 8));
     }
 
     // Final Total Endpoint Marker
@@ -2641,10 +2738,12 @@ function drawFireWaterChart(duration, volSprM3, volHoseM3, volSpM3, volMarginM3,
     ctx.stroke();
 
     // Callout badge
-    const badgeText = `Required Tank: ${volTotalM3.toFixed(1)} m³ (${Math.round(volTotalGal).toLocaleString()} gal)`;
-    ctx.font = 'bold 11px Inter, sans-serif';
-    const bw = ctx.measureText(badgeText).width + 16;
-    const bx = endX - bw - 12;
+    const badgeText = isCompactFw
+        ? `Tank: ${volTotalM3.toFixed(1)} m³ (${(volTotalGal / 1000).toFixed(1)}k gal)`
+        : `Required Tank: ${volTotalM3.toFixed(1)} m³ (${Math.round(volTotalGal).toLocaleString()} gal)`;
+    ctx.font = isCompactFw ? 'bold 9.5px Inter, sans-serif' : 'bold 11px Inter, sans-serif';
+    const bw = Math.min(Math.max(100, w - 12), ctx.measureText(badgeText).width + 16);
+    const bx = Math.max(margins.left + 4, Math.min(margins.left + w - bw - 4, endX - bw - 12));
     const by = Math.max(margins.top + 8, endY - 12);
     ctx.fillStyle = ct.tooltipBg;
     ctx.strokeStyle = '#10b981';
@@ -2655,7 +2754,7 @@ function drawFireWaterChart(duration, volSprM3, volHoseM3, volSpM3, volMarginM3,
     ctx.stroke();
     ctx.fillStyle = ct.textStrong;
     ctx.textAlign = 'left';
-    ctx.fillText(badgeText, bx + 8, by + 15);
+    ctx.fillText(badgeText, bx + 8, by + 15, bw - 14);
 
     window._fwChartState = { duration, volSprM3, volHoseM3, volSpM3, volMarginM3, volTotalM3, volTotalGal, hoverT: window._fwChartState?.hoverT ?? null };
     if (!canvas.dataset.hoverBound) {
@@ -2665,8 +2764,9 @@ function drawFireWaterChart(duration, volSprM3, volHoseM3, volSpM3, volMarginM3,
             const r = canvas.getBoundingClientRect();
             const mx = e.clientX - r.left;
             const my = e.clientY - r.top;
-            const cw = r.width - margins.left - margins.right;
-            if (mx < margins.left || mx > r.width - margins.right || my < margins.top || my > r.height - margins.bottom) {
+            const m = canvas._magicMargins || margins;
+            const cw = r.width - m.left - m.right;
+            if (mx < m.left || mx > r.width - m.right || my < m.top || my > r.height - m.bottom) {
                 if (window._fwChartState?.hoverT !== null) {
                     window._fwChartState.hoverT = null;
                     const s = window._fwChartState;
@@ -2676,7 +2776,7 @@ function drawFireWaterChart(duration, volSprM3, volHoseM3, volSpM3, volMarginM3,
             }
             const s = window._fwChartState;
             const curMaxT = Math.max(30, s.duration);
-            const t = Math.max(0, Math.min(curMaxT, Math.round(((mx - margins.left) / cw) * curMaxT)));
+            const t = Math.max(0, Math.min(curMaxT, Math.round(((mx - m.left) / cw) * curMaxT)));
             if (s.hoverT !== t) {
                 s.hoverT = t;
                 drawFireWaterChart(s.duration, s.volSprM3, s.volHoseM3, s.volSpM3, s.volMarginM3, s.volTotalM3, s.volTotalGal);
@@ -2750,14 +2850,17 @@ function drawPueChart(canvasId, curvePoints, activePoint) {
     if (!isCanvasVisible(canvas) || !Array.isArray(curvePoints) || curvePoints.length === 0) return;
     bindCanvasTouchBridge(canvas);
 
-    const rect = canvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    const logicalW = rect.width > 100 ? rect.width : 1000;
-    const logicalH = rect.height > 100 ? rect.height : 380;
-    if (canvas.width !== Math.round(logicalW * dpr) || canvas.height !== Math.round(logicalH * dpr)) {
-        canvas.width = Math.round(logicalW * dpr);
-        canvas.height = Math.round(logicalH * dpr);
-    }
+    const dims = getResponsiveCanvasDims(
+        canvas,
+        1000,
+        380,
+        { top: 34, right: 64, bottom: 48, left: 68 },
+        { desktopAspect: 0.38 }
+    );
+    const logicalW = dims.width;
+    const logicalH = dims.height;
+    const dpr = dims.dpr;
+    const margins = dims.margins;
 
     const ctx = canvas.getContext('2d');
     let ct;
@@ -2767,7 +2870,6 @@ function drawPueChart(canvasId, curvePoints, activePoint) {
     ct = beginThemedChart(ctx, logicalW, logicalH);
     const isDark = ct.isDark;
 
-    const margins = { top: 34, right: 64, bottom: 48, left: 68 };
     const w = logicalW - margins.left - margins.right;
     const h = logicalH - margins.top - margins.bottom;
 
@@ -2926,12 +3028,15 @@ function drawPueChart(canvasId, curvePoints, activePoint) {
         ctx.strokeStyle = ct.textStrong;
         ctx.stroke();
 
-        const callout = `Operating Point: ${activePoint.lfPct.toFixed(0)}% Load → PUE ${activePoint.pue.toFixed(2)} (pPUE ${activePoint.pPUE.toFixed(2)})`;
-        ctx.font = 'bold 11px Inter, sans-serif';
-        const cw = ctx.measureText(callout).width + 16;
+        const isCompactPue = logicalW < 480;
+        const callout = isCompactPue
+            ? `OP: ${activePoint.lfPct.toFixed(0)}% → PUE ${activePoint.pue.toFixed(2)}`
+            : `Operating Point: ${activePoint.lfPct.toFixed(0)}% Load → PUE ${activePoint.pue.toFixed(2)} (pPUE ${activePoint.pue !== undefined ? activePoint.pPUE.toFixed(2) : ''})`;
+        ctx.font = isCompactPue ? 'bold 9.5px Inter, sans-serif' : 'bold 11px Inter, sans-serif';
+        const cw = Math.min(Math.max(100, w - 12), ctx.measureText(callout).width + 16);
         let cx = ax + 12;
-        if (cx + cw > margins.left + w - 6) cx = ax - cw - 12;
-        cx = Math.max(margins.left + 6, Math.min(margins.left + w - cw - 6, cx));
+        if (cx + cw > margins.left + w - 4) cx = ax - cw - 12;
+        cx = Math.max(margins.left + 4, Math.min(margins.left + w - cw - 4, cx));
         const cy = Math.max(margins.top + 8, ay - 28);
 
         ctx.fillStyle = ct.tooltipBg;
@@ -2944,7 +3049,7 @@ function drawPueChart(canvasId, curvePoints, activePoint) {
 
         ctx.fillStyle = ct.textStrong;
         ctx.textAlign = 'left';
-        ctx.fillText(callout, cx + 8, cy + 15);
+        ctx.fillText(callout, cx + 8, cy + 15, cw - 14);
     }
 
     // 6. Interactive Hover & Click-to-Select Load Factor
@@ -2962,15 +3067,16 @@ function drawPueChart(canvasId, curvePoints, activePoint) {
             const r = canvas.getBoundingClientRect();
             const mx = e.clientX - r.left;
             const my = e.clientY - r.top;
-            const cw = r.width - margins.left - margins.right;
-            if (mx < margins.left || mx > r.width - margins.right || my < margins.top || my > r.height - margins.bottom) {
+            const m = canvas._magicMargins || margins;
+            const cw = r.width - m.left - m.right;
+            if (mx < m.left || mx > r.width - m.right || my < m.top || my > r.height - m.bottom) {
                 if (window._pueChartState?.hoverLf !== null) {
                     window._pueChartState.hoverLf = null;
                     drawPueChart(canvasId, window._pueChartState.curvePoints, window._pueChartState.activePoint);
                 }
                 return;
             }
-            const rawLf = minX + ((mx - margins.left) / cw) * (maxX - minX);
+            const rawLf = minX + ((mx - m.left) / cw) * (maxX - minX);
             const snappedLf = Math.max(10, Math.min(100, Math.round(rawLf / 2) * 2));
             if (window._pueChartState.hoverLf !== snappedLf) {
                 window._pueChartState.hoverLf = snappedLf;
@@ -3052,14 +3158,17 @@ function drawWueChart(canvasId, curvePoints, activePoint) {
     if (!isCanvasVisible(canvas) || !Array.isArray(curvePoints) || curvePoints.length === 0) return;
     bindCanvasTouchBridge(canvas);
 
-    const rect = canvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    const logicalW = rect.width > 100 ? rect.width : 1000;
-    const logicalH = rect.height > 100 ? rect.height : 380;
-    if (canvas.width !== Math.round(logicalW * dpr) || canvas.height !== Math.round(logicalH * dpr)) {
-        canvas.width = Math.round(logicalW * dpr);
-        canvas.height = Math.round(logicalH * dpr);
-    }
+    const dims = getResponsiveCanvasDims(
+        canvas,
+        1000,
+        380,
+        { top: 34, right: 68, bottom: 48, left: 68 },
+        { desktopAspect: 0.38 }
+    );
+    const logicalW = dims.width;
+    const logicalH = dims.height;
+    const dpr = dims.dpr;
+    const margins = dims.margins;
 
     const ctx = canvas.getContext('2d');
     let ct;
@@ -3069,7 +3178,6 @@ function drawWueChart(canvasId, curvePoints, activePoint) {
     ct = beginThemedChart(ctx, logicalW, logicalH);
     const isDark = ct.isDark;
 
-    const margins = { top: 34, right: 68, bottom: 48, left: 68 };
     const w = logicalW - margins.left - margins.right;
     const h = logicalH - margins.top - margins.bottom;
 
@@ -3147,10 +3255,16 @@ function drawWueChart(canvasId, curvePoints, activePoint) {
     }
 
     // Axis Titles
-    ctx.font = 'bold 12px Inter, sans-serif';
+    const isCompactWue = logicalW < 480;
+    ctx.font = isCompactWue ? 'bold 10px Inter, sans-serif' : 'bold 12px Inter, sans-serif';
     ctx.fillStyle = ct.textStrong;
     ctx.textAlign = 'center';
-    ctx.fillText('Water-Cooled Share of Room Load (% — Remainder is Air-Cooled)', margins.left + w / 2, margins.top + h + 38);
+    ctx.fillText(
+        isCompactWue ? 'Water-Cooled Share (% — Remainder Air)' : 'Water-Cooled Share of Room Load (% — Remainder is Air-Cooled)',
+        margins.left + w / 2,
+        margins.top + h + (isCompactWue ? 34 : 38),
+        Math.max(140, logicalW - 16)
+    );
 
     ctx.save();
     ctx.translate(18, margins.top + h / 2);
@@ -3284,15 +3398,16 @@ function drawWueChart(canvasId, curvePoints, activePoint) {
             const r = canvas.getBoundingClientRect();
             const mx = e.clientX - r.left;
             const my = e.clientY - r.top;
-            const cw = r.width - margins.left - margins.right;
-            if (mx < margins.left || mx > r.width - margins.right || my < margins.top || my > r.height - margins.bottom) {
+            const m = canvas._magicMargins || margins;
+            const cw = r.width - m.left - m.right;
+            if (mx < m.left || mx > r.width - m.right || my < m.top || my > r.height - m.bottom) {
                 if (window._wueChartState?.hoverShare !== null) {
                     window._wueChartState.hoverShare = null;
                     drawWueChart(canvasId, window._wueChartState.curvePoints, window._wueChartState.activePoint);
                 }
                 return;
             }
-            const rawShare = minX + ((mx - margins.left) / cw) * (maxX - minX);
+            const rawShare = minX + ((mx - m.left) / cw) * (maxX - minX);
             const snapped = Math.max(0, Math.min(100, Math.round(rawShare / 5) * 5));
             if (window._wueChartState.hoverShare !== snapped) {
                 window._wueChartState.hoverShare = snapped;
@@ -3374,14 +3489,11 @@ function drawFirePumpCurve(canvasId, res) {
     if (!canvas || !res || !isCanvasVisible(canvas)) return;
     bindCanvasTouchBridge(canvas);
 
-    const rect = canvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    const width = rect.width > 120 ? rect.width : 680;
-    const height = rect.height > 120 ? rect.height : 330;
-    if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
-        canvas.width = Math.round(width * dpr);
-        canvas.height = Math.round(height * dpr);
-    }
+    const dims = getResponsiveCanvasDims(canvas, 680, 330, { left: 66, right: 24, top: 28, bottom: 48 });
+    const width = dims.width;
+    const height = dims.height;
+    const dpr = dims.dpr;
+    const margins = dims.margins;
 
     const ctx = canvas.getContext('2d');
     ctx.save();
@@ -3389,7 +3501,6 @@ function drawFirePumpCurve(canvasId, res) {
     const ct = beginThemedChart(ctx, width, height);
 
     const isDark = ct.isDark;
-    const margins = { left: 66, right: 24, top: 28, bottom: 48 };
     const w = width - margins.left - margins.right;
     const h = height - margins.top - margins.bottom;
 
@@ -3471,11 +3582,16 @@ function drawFirePumpCurve(canvasId, res) {
     ctx.lineTo(margins.left + w, churnLimY);
     ctx.stroke();
     ctx.restore();
+    const isCompactPump = width < 480;
     ctx.fillStyle = '#f59e0b';
-    ctx.font = 'bold 10px Inter, sans-serif';
+    ctx.font = isCompactPump ? 'bold 9.5px Inter, sans-serif' : 'bold 10px Inter, sans-serif';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'bottom';
-    ctx.fillText(`NFPA 20 Max 140% Churn (${Math.round(res.pump.maxChurnLimitPsi)} psi)`, margins.left + w - 6, churnLimY - 3);
+    ctx.fillText(
+        isCompactPump ? `Max 140% Churn (${Math.round(res.pump.maxChurnLimitPsi)} psi)` : `NFPA 20 Max 140% Churn (${Math.round(res.pump.maxChurnLimitPsi)} psi)`,
+        margins.left + w - 6,
+        Math.max(margins.top + 12, churnLimY - 3)
+    );
 
     // 3. System Resistance Curve
     ctx.beginPath();
@@ -3506,7 +3622,8 @@ function drawFirePumpCurve(canvasId, res) {
     }
     ctx.stroke();
 
-    // 5. Key Markers (100% Rated, 150% Peak, Required Demand Point)
+    // 5. Key Markers (100% Rated, 150% Peak, Required Demand Point) with collision-avoidance
+    const placedPumpLabels = [];
     const drawDot = (q, p, color, label, alignRight = false) => {
         const x = getX(q);
         const y = getY(p);
@@ -3518,17 +3635,38 @@ function drawFirePumpCurve(canvasId, res) {
         ctx.strokeStyle = ct.textStrong;
         ctx.stroke();
 
-        ctx.font = 'bold 10px Inter, sans-serif';
+        ctx.font = isCompactPump ? 'bold 9.5px Inter, sans-serif' : 'bold 10px Inter, sans-serif';
+        const tw = Math.min(w - 12, ctx.measureText(label).width);
+        const lh = 13;
+        let lx = alignRight ? (x - 8 - tw) : (x + 8);
+        if (lx + tw > margins.left + w - 4) lx = x - 8 - tw;
+        lx = Math.max(margins.left + 4, Math.min(margins.left + w - tw - 4, lx));
+
+        const yOffsets = [-18, 8, -32, 22, -46];
+        let ly = Math.max(margins.top + 4, y - 18);
+        for (const dy of yOffsets) {
+            const candY = Math.max(margins.top + 4, Math.min(margins.top + h - lh - 2, y + dy));
+            const overlaps = placedPumpLabels.some(r =>
+                Math.min(lx + tw, r.x + r.w) - Math.max(lx, r.x) > 2 &&
+                Math.min(candY + lh, r.y + r.h) - Math.max(candY, r.y) > 2
+            );
+            if (!overlaps) {
+                ly = candY;
+                break;
+            }
+        }
+        placedPumpLabels.push({ x: lx, y: ly, w: tw, h: lh });
+
         ctx.fillStyle = ct.textStrong;
-        ctx.textAlign = alignRight ? 'right' : 'left';
-        ctx.textBaseline = 'bottom';
-        ctx.fillText(label, Math.max(margins.left + 6, Math.min(margins.left + w - 6, x + (alignRight ? -8 : 8))), Math.max(margins.top + 14, y - 6));
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText(label, lx, ly, w - 12);
     };
 
     drawDot(0, pChurn, '#ef4444', `Churn ${Math.round(pChurn)} psi`);
-    drawDot(qRated, pRated, '#ef4444', `100% Rated: ${qRated} GPM @ ${pRated} psi`);
-    drawDot(qRated * 1.5, p150, '#ef4444', `150%: ${Math.round(qRated * 1.5)} GPM @ ${Math.round(p150)} psi`, true);
-    drawDot(qReq, pReq, '#0ea5e9', `Req: ${Math.round(qReq)} GPM @ ${Math.round(pReq)} psi`);
+    drawDot(qRated, pRated, '#ef4444', isCompactPump ? `Rated: ${qRated} GPM @ ${pRated}` : `100% Rated: ${qRated} GPM @ ${pRated} psi`, isCompactPump);
+    drawDot(qRated * 1.5, p150, '#ef4444', isCompactPump ? `150%: ${Math.round(qRated * 1.5)} @ ${Math.round(p150)}` : `150%: ${Math.round(qRated * 1.5)} GPM @ ${Math.round(p150)} psi`, true);
+    drawDot(qReq, pReq, '#0ea5e9', isCompactPump ? `Req: ${Math.round(qReq)} @ ${Math.round(pReq)} psi` : `Req: ${Math.round(qReq)} GPM @ ${Math.round(pReq)} psi`);
 
     // 6. Interactive Hover State
     window._sprinklerPumpChartState = {
@@ -3615,14 +3753,11 @@ function drawOpenChannelChart(canvasId, res) {
     if (!canvas || !res || !isCanvasVisible(canvas)) return;
     bindCanvasTouchBridge(canvas);
 
-    const rect = canvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    const width = rect.width > 120 ? rect.width : 680;
-    const height = rect.height > 120 ? rect.height : 330;
-    if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
-        canvas.width = Math.round(width * dpr);
-        canvas.height = Math.round(height * dpr);
-    }
+    const dims = getResponsiveCanvasDims(canvas, 680, 330, { left: 66, right: 60, top: 30, bottom: 48 });
+    const width = dims.width;
+    const height = dims.height;
+    const dpr = dims.dpr;
+    const margins = dims.margins;
 
     const ctx = canvas.getContext('2d');
     ctx.save();
@@ -3630,7 +3765,6 @@ function drawOpenChannelChart(canvasId, res) {
     const ct = beginThemedChart(ctx, width, height);
 
     const isDark = ct.isDark;
-    const margins = { left: 66, right: 60, top: 30, bottom: 48 };
     const w = width - margins.left - margins.right;
     const h = height - margins.top - margins.bottom;
 
@@ -3886,5 +4020,553 @@ function drawOpenChannelChart(canvasId, res) {
 
     ctx.restore();
 }
+
+function drawPumpPowerChart(canvasId, sol) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas || !sol || !isCanvasVisible(canvas)) return;
+    bindCanvasTouchBridge(canvas);
+
+    const dims = getResponsiveCanvasDims(canvas, 760, 320, { left: 58, right: 24, top: 28, bottom: 44 });
+    const width = dims.width;
+    const height = dims.height;
+    const dpr = dims.dpr;
+    const margins = dims.margins;
+    const isCompact = dims.isCompact;
+
+    const ctx = canvas.getContext('2d');
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    const ct = beginThemedChart(ctx, width, height);
+    const isDark = ct.isDark;
+
+    const w = width - margins.left - margins.right;
+    const h = height - margins.top - margins.bottom;
+
+    const qBase = Math.max(0.5, sol.qLps || 25);
+    const maxQ = qBase * 1.40;
+    const maxP = Math.max(2, (sol.recMotor?.kw || 15) * 1.18, (sol.brakeKw || 10) * 1.45);
+
+    const getX = (q) => margins.left + (q / maxQ) * w;
+    const getY = (p) => margins.top + h - (p / maxP) * h;
+
+    // 1. Gridlines & Ticks
+    ctx.strokeStyle = ct.grid;
+    ctx.lineWidth = 1;
+    ctx.font = isCompact ? '600 9.5px Inter, sans-serif' : '600 11px Inter, sans-serif';
+    ctx.fillStyle = ct.textMuted;
+
+    const yTicks = 5;
+    for (let i = 0; i <= yTicks; i++) {
+        const pv = (maxP / yTicks) * i;
+        const y = getY(pv);
+        ctx.beginPath();
+        ctx.moveTo(margins.left, y);
+        ctx.lineTo(margins.left + w, y);
+        ctx.stroke();
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(pv >= 10 ? pv.toFixed(0) : pv.toFixed(1), margins.left - 6, y);
+    }
+
+    const xTicks = isCompact ? 4 : 6;
+    for (let i = 0; i <= xTicks; i++) {
+        const qv = (maxQ / xTicks) * i;
+        const x = getX(qv);
+        ctx.beginPath();
+        ctx.moveTo(x, margins.top);
+        ctx.lineTo(x, margins.top + h);
+        ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText(qv >= 10 ? qv.toFixed(0) : qv.toFixed(1), x, margins.top + h + 8);
+    }
+
+    ctx.font = isCompact ? 'bold 10px Inter, sans-serif' : 'bold 11.5px Inter, sans-serif';
+    ctx.fillStyle = ct.textStrong;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText('Pump Flow Rate Q (L/s)', margins.left + w / 2, margins.top + h + (isCompact ? 24 : 26));
+
+    ctx.save();
+    ctx.translate(14, margins.top + h / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText('Power (kW)', 0, 0);
+    ctx.restore();
+
+    // 2. Installed Motor Ceiling Line
+    const mKw = sol.recMotor?.kw || 15;
+    const yMot = getY(mKw);
+    ctx.save();
+    ctx.setLineDash([6, 4]);
+    ctx.strokeStyle = '#10b981';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(margins.left, yMot);
+    ctx.lineTo(margins.left + w, yMot);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.font = isCompact ? 'bold 9.5px Inter, sans-serif' : 'bold 10.5px Inter, sans-serif';
+    ctx.fillStyle = isDark ? '#34d399' : '#047857';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(
+        isCompact ? `Motor: ${mKw} kW` : `Installed Motor: ${mKw} kW (${sol.recMotor?.hp || '--'} HP)`,
+        margins.left + w - 6,
+        Math.max(margins.top + 12, yMot - 3),
+        w - 12
+    );
+
+    // 3. Hydraulic Power (WHP/kW) & Shaft Brake Power Curves vs Flow Ratio
+    const steps = 40;
+    const plotPowerCurve = (baseP, stroke, fillAlpha) => {
+        if (fillAlpha) {
+            ctx.beginPath();
+            for (let i = 0; i <= steps; i++) {
+                const frac = (1.40 * i) / steps;
+                const q = qBase * frac;
+                const p = Math.min(maxP, baseP * Math.pow(frac, 1.35));
+                if (i === 0) ctx.moveTo(getX(q), getY(p));
+                else ctx.lineTo(getX(q), getY(p));
+            }
+            ctx.lineTo(getX(maxQ), margins.top + h);
+            ctx.lineTo(margins.left, margins.top + h);
+            ctx.closePath();
+            ctx.fillStyle = fillAlpha;
+            ctx.fill();
+        }
+        ctx.beginPath();
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 2.6;
+        for (let i = 0; i <= steps; i++) {
+            const frac = (1.40 * i) / steps;
+            const q = qBase * frac;
+            const p = Math.min(maxP, baseP * Math.pow(frac, 1.35));
+            if (i === 0) ctx.moveTo(getX(q), getY(p));
+            else ctx.lineTo(getX(q), getY(p));
+        }
+        ctx.stroke();
+    };
+
+    plotPowerCurve(sol.brakeKw || 0, '#f59e0b', 'rgba(245, 158, 11, 0.14)');
+    plotPowerCurve(sol.waterKw || 0, '#0284c7', 'rgba(2, 132, 199, 0.16)');
+
+    // 4. Design Duty Point Marker
+    const dx = getX(qBase);
+    const dyBhp = getY(sol.brakeKw || 0);
+    const dyWhp = getY(sol.waterKw || 0);
+
+    [
+        { y: dyBhp, c: '#f59e0b', txt: isCompact ? `BHP: ${sol.bhp.toFixed(1)}` : `Brake: ${sol.brakeKw.toFixed(2)} kW (${sol.bhp.toFixed(2)} BHP)` },
+        { y: dyWhp, c: '#0284c7', txt: isCompact ? `WHP: ${sol.whp.toFixed(1)}` : `Water: ${sol.waterKw.toFixed(2)} kW (${sol.whp.toFixed(2)} WHP)` }
+    ].forEach((pt, idx) => {
+        ctx.beginPath();
+        ctx.arc(dx, pt.y, 5.5, 0, 2 * Math.PI);
+        ctx.fillStyle = pt.c;
+        ctx.fill();
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = ct.textStrong;
+        ctx.stroke();
+
+        ctx.font = isCompact ? 'bold 9.5px Inter, sans-serif' : 'bold 10.5px Inter, sans-serif';
+        const tw = Math.min(w - 12, ctx.measureText(pt.txt).width + 12);
+        const bx = Math.max(margins.left + 4, Math.min(margins.left + w - tw - 4, dx - tw - 10));
+        const by = idx === 0
+            ? Math.max(margins.top + 4, Math.min(dyWhp - 22, pt.y - 16))
+            : Math.min(margins.top + h - 22, Math.max(margins.top + 26, pt.y + 6));
+        ctx.fillStyle = ct.tooltipBg;
+        ctx.strokeStyle = pt.c;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, tw, 18, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = ct.textStrong;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(pt.txt, bx + 6, by + 9, tw - 10);
+    });
+
+    ctx.restore();
+}
+window.drawPumpPowerChart = drawPumpPowerChart;
+
+function drawAffinityChart(canvasId, sol) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas || !sol || !isCanvasVisible(canvas)) return;
+    bindCanvasTouchBridge(canvas);
+
+    const dims = getResponsiveCanvasDims(canvas, 760, 320, { left: 58, right: 24, top: 28, bottom: 44 });
+    const width = dims.width;
+    const height = dims.height;
+    const dpr = dims.dpr;
+    const margins = dims.margins;
+    const isCompact = dims.isCompact;
+
+    const ctx = canvas.getContext('2d');
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    const ct = beginThemedChart(ctx, width, height);
+
+    const w = width - margins.left - margins.right;
+    const h = height - margins.top - margins.bottom;
+
+    const q1 = Math.max(1, sol.q1 || 25);
+    const h1 = Math.max(1, sol.h1 || 35);
+    const r = Math.max(0.1, sol.r || 0.8);
+    const shutoff1 = h1 * 1.28;
+    const qMax1 = q1 * 1.55;
+    const maxQ = Math.max(q1, sol.q2 || q1) * 1.55;
+    const maxH = Math.max(shutoff1, (sol.h2 || h1) * 1.35, shutoff1 * r * r * 1.05);
+
+    const getX = (q) => margins.left + (q / maxQ) * w;
+    const getY = (hv) => margins.top + h - (hv / maxH) * h;
+
+    // 1. Gridlines
+    ctx.strokeStyle = ct.grid;
+    ctx.lineWidth = 1;
+    ctx.font = isCompact ? '600 9.5px Inter, sans-serif' : '600 11px Inter, sans-serif';
+    ctx.fillStyle = ct.textMuted;
+
+    for (let i = 0; i <= 5; i++) {
+        const hv = (maxH / 5) * i;
+        const y = getY(hv);
+        ctx.beginPath();
+        ctx.moveTo(margins.left, y);
+        ctx.lineTo(margins.left + w, y);
+        ctx.stroke();
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(hv >= 10 ? hv.toFixed(0) : hv.toFixed(1), margins.left - 6, y);
+    }
+
+    const xTicks = isCompact ? 4 : 6;
+    for (let i = 0; i <= xTicks; i++) {
+        const qv = (maxQ / xTicks) * i;
+        const x = getX(qv);
+        ctx.beginPath();
+        ctx.moveTo(x, margins.top);
+        ctx.lineTo(x, margins.top + h);
+        ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText(qv >= 10 ? qv.toFixed(0) : qv.toFixed(1), x, margins.top + h + 8);
+    }
+
+    ctx.font = isCompact ? 'bold 10px Inter, sans-serif' : 'bold 11.5px Inter, sans-serif';
+    ctx.fillStyle = ct.textStrong;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText(`Flow (${sol.qUnit || 'L/s'})`, margins.left + w / 2, margins.top + h + (isCompact ? 24 : 26));
+
+    ctx.save();
+    ctx.translate(14, margins.top + h / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText(`Head / Pressure (${sol.hUnit || 'm'})`, 0, 0);
+    ctx.restore();
+
+    // 2. Parabolic H-Q Curves: H(q) = shutoff * r^2 - k*(q)^2 passing through (q1*r, h1*r^2)
+    const kPump = (shutoff1 - h1) / (q1 * q1);
+    const drawHqCurve = (scaleR, stroke, dashed) => {
+        ctx.save();
+        if (dashed) ctx.setLineDash([6, 4]);
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = dashed ? 2.0 : 2.8;
+        ctx.beginPath();
+        const qEnd = Math.min(maxQ, qMax1 * scaleR);
+        for (let i = 0; i <= 40; i++) {
+            const q = (qEnd * i) / 40;
+            const hv = Math.max(0, shutoff1 * scaleR * scaleR - kPump * q * q);
+            if (i === 0) ctx.moveTo(getX(q), getY(hv));
+            else ctx.lineTo(getX(q), getY(hv));
+        }
+        ctx.stroke();
+        ctx.restore();
+    };
+
+    drawHqCurve(1.0, '#64748b', true);   // Baseline 100% Curve
+    drawHqCurve(r, '#06b6d4', false);    // Scaled Affinity Curve
+
+    // 3. System Resistance Curve: Hs + k_sys * Q^2 passing through Operating Point 1 (q1, h1)
+    const hs = Math.min(h1 * 0.9, sol.staticHead || 0);
+    const kSys = (h1 - hs) / (q1 * q1);
+    ctx.beginPath();
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 2.0;
+    for (let i = 0; i <= 40; i++) {
+        const q = (maxQ * 0.88 * i) / 40;
+        const hv = hs + kSys * q * q;
+        if (hv > maxH) break;
+        if (i === 0) ctx.moveTo(getX(q), getY(hv));
+        else ctx.lineTo(getX(q), getY(hv));
+    }
+    ctx.stroke();
+
+    // 4. Operating Points OP1 -> OP2 with Callout Tag
+    const x1 = getX(q1), y1 = getY(h1);
+    const x2 = getX(sol.q2), y2 = getY(sol.h2);
+
+    ctx.beginPath();
+    ctx.arc(x1, y1, 5, 0, 2 * Math.PI);
+    ctx.fillStyle = '#64748b';
+    ctx.fill();
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = ct.textStrong;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(x2, y2, 6, 0, 2 * Math.PI);
+    ctx.fillStyle = '#06b6d4';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = ct.textStrong;
+    ctx.stroke();
+
+    const pTag = isCompact
+        ? `OP2: ${sol.p2Kw.toFixed(1)}kW (${(-sol.powerChangePct).toFixed(0)}%)`
+        : `OP2 (${(r * 100).toFixed(0)}%): ${sol.q2.toFixed(1)} ${sol.qUnit} • ${sol.p2Kw.toFixed(2)} kW (${sol.powerChangePct > 0 ? '+' : ''}${sol.powerChangePct.toFixed(1)}%)`;
+    ctx.font = isCompact ? 'bold 9.5px Inter, sans-serif' : 'bold 10.5px Inter, sans-serif';
+    const bw = Math.min(w - 12, ctx.measureText(pTag).width + 14);
+    const bx = Math.max(margins.left + 4, Math.min(margins.left + w - bw - 4, x2 - bw / 2));
+    const by = Math.max(margins.top + 6, Math.min(margins.top + h - 24, margins.top + 8));
+    ctx.fillStyle = ct.tooltipBg;
+    ctx.strokeStyle = '#06b6d4';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, 20, 5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = ct.textStrong;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(pTag, bx + 7, by + 10, bw - 12);
+
+    ctx.restore();
+}
+window.drawAffinityChart = drawAffinityChart;
+
+// ============================================================================
+// Fire Zone Summary Stacked Differential Pressure & Flow Comparison Chart
+// ============================================================================
+function drawFireZoneChart(canvasId, summary) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas || !summary || !isCanvasVisible(canvas)) return;
+    bindCanvasTouchBridge(canvas);
+
+    const zones = (summary.zones || []).slice().sort((a, b) => b.pReqPsi - a.pReqPsi).slice(0, 12);
+    const dims = getResponsiveCanvasDims(canvas, 760, Math.max(260, Math.min(440, 76 + zones.length * 32)), { left: 168, right: 86, top: 38, bottom: 38 });
+    const width = dims.width;
+    const height = dims.height;
+    const dpr = dims.dpr;
+    const margins = dims.margins;
+    const isCompact = width < 520;
+    if (isCompact) {
+        margins.left = 108;
+        margins.right = 58;
+    }
+    const w = Math.max(120, width - margins.left - margins.right);
+    const h = Math.max(120, height - margins.top - margins.bottom);
+
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const ct = getMagicChartTheme();
+    ctx.fillStyle = ct.surface;
+    ctx.fillRect(0, 0, width, height);
+
+    if (!zones.length) {
+        ctx.fillStyle = ct.textMuted;
+        ctx.font = '600 12px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('No active fire zones to display', width / 2, height / 2);
+        return;
+    }
+
+    const unitMode = (summary.config && summary.config.unitMode) || 'DUAL';
+    const isSi = unitMode === 'SI';
+    const pFactor = isSi ? 0.0689476 : 1;
+    const pUnit = isSi ? 'bar' : 'psi';
+    const maxRawP = Math.max(...zones.map(z => z.pReqPsi * pFactor), isSi ? 8 : 100);
+    const maxP = isSi
+        ? Math.max(8, Math.ceil((maxRawP * 1.15) / 2) * 2)
+        : Math.max(100, Math.ceil((maxRawP * 1.15) / 25) * 25);
+    const toX = (pDisp) => margins.left + (Math.max(0, Math.min(maxP, pDisp)) / maxP) * w;
+
+    // Gridlines
+    ctx.strokeStyle = ct.grid;
+    ctx.lineWidth = 1;
+    const ticks = 5;
+    for (let i = 0; i <= ticks; i++) {
+        const pv = (maxP * i) / ticks;
+        const x = toX(pv);
+        ctx.beginPath();
+        ctx.moveTo(x, margins.top);
+        ctx.lineTo(x, margins.top + h);
+        ctx.stroke();
+        ctx.fillStyle = ct.textMuted;
+        ctx.font = isCompact ? '600 9px Inter, sans-serif' : '600 10px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText(isSi ? `${pv.toFixed(1)} bar` : `${Math.round(pv)} psi`, x, margins.top + h + 6);
+    }
+
+    // 175 psi (12.1 bar) NFPA 13 §7.1.2 working pressure reference line
+    const limitVal = isSi ? 12.1 : 175;
+    if (maxP >= limitVal * 0.9) {
+        const xLim = toX(Math.min(maxP, limitVal));
+        ctx.save();
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(xLim, margins.top);
+        ctx.lineTo(xLim, margins.top + h);
+        ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = '#ef4444';
+        ctx.font = '700 9.5px Inter, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText(isSi ? '12.1 bar Rating' : '175 psi Rating', xLim - 3, margins.top - 4);
+    }
+
+    // Legend
+    const legendItems = [
+        { lbl: 'P_end (Head)', col: '#3b82f6' },
+        { lbl: 'ΔP Pipe/Valve', col: '#f59e0b' },
+        { lbl: 'ΔP Elevation', col: '#e11d48' }
+    ];
+    let lx = margins.left;
+    ctx.font = '600 10px Inter, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    legendItems.forEach(it => {
+        ctx.fillStyle = it.col;
+        ctx.fillRect(lx, 12, 10, 10);
+        ctx.fillStyle = ct.textStrong;
+        ctx.fillText(it.lbl, lx + 14, 17);
+        lx += ctx.measureText(it.lbl).width + 28;
+    });
+
+    // Draw stacked horizontal bars
+    const rowStep = h / zones.length;
+    const barH = Math.max(10, Math.min(22, rowStep * 0.62));
+    const barRects = [];
+
+    zones.forEach((z, idx) => {
+        const cy = margins.top + (idx + 0.5) * rowStep;
+        const y0 = cy - barH / 2;
+
+        // Zone label
+        const rawLbl = z.zoneName.length > (isCompact ? 15 : 23) ? z.zoneName.slice(0, isCompact ? 14 : 22) + '…' : z.zoneName;
+        ctx.fillStyle = z.isGoverning ? '#ef4444' : ct.textStrong;
+        ctx.font = z.isGoverning ? '700 10px Inter, sans-serif' : '600 10px Inter, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(rawLbl, margins.left - 8, cy);
+
+        // Segment 1: End-Head P
+        const w1 = Math.max(0, toX(z.pEndHeadPsi * pFactor) - margins.left);
+        ctx.fillStyle = '#3b82f6';
+        ctx.fillRect(margins.left, y0, w1, barH);
+
+        // Segment 2: Pipe + Valve/Safety ΔP
+        const pMid = (z.pEndHeadPsi + z.dpPipePsi + z.dpValveSafetyPsi) * pFactor;
+        const w2 = Math.max(0, toX(pMid) - (margins.left + w1));
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(margins.left + w1, y0, w2, barH);
+
+        // Segment 3: Elevation ΔP
+        const w3 = Math.max(0, toX(z.pReqPsi * pFactor) - (margins.left + w1 + w2));
+        ctx.fillStyle = '#e11d48';
+        ctx.fillRect(margins.left + w1 + w2, y0, w3, barH);
+
+        // Right-side Flow & Total P callout
+        const xEnd = margins.left + w1 + w2 + w3;
+        ctx.fillStyle = ct.textStrong;
+        ctx.font = '700 9.5px Inter, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        const tag = isSi
+            ? (isCompact ? `${(z.pReqPsi * pFactor).toFixed(1)}b` : `${(z.pReqPsi * pFactor).toFixed(1)} bar • ${Math.round(z.flowZoneLpm)} LPM`)
+            : (isCompact ? `${Math.round(z.pReqPsi)}p` : `${z.pReqPsi.toFixed(0)} psi • ${Math.round(z.flowZoneGpm)} GPM`);
+        ctx.fillText(tag, Math.min(margins.left + w + 4, xEnd + 5), cy);
+
+        barRects.push({ y0, y1: y0 + barH, z, xEnd });
+    });
+
+    // Axis title
+    ctx.fillStyle = ct.textMuted;
+    ctx.font = '700 10px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(`Required Base Pressure Breakdown (${pUnit})`, margins.left + w / 2, height - 4);
+
+    // Interactive Hover Tooltip
+    window._fireZoneChartState = { summary, barRects, hoverIdx: window._fireZoneChartState?.hoverIdx ?? -1 };
+    if (!canvas.dataset.fzsBound) {
+        canvas.dataset.fzsBound = '1';
+        canvas.addEventListener('mousemove', (e) => {
+            const st = window._fireZoneChartState;
+            if (!st) return;
+            const r = canvas.getBoundingClientRect();
+            const my = e.clientY - r.top;
+            const hit = st.barRects.findIndex(b => my >= b.y0 - 3 && my <= b.y1 + 3);
+            if (hit !== st.hoverIdx) {
+                st.hoverIdx = hit;
+                drawFireZoneChart(canvasId, st.summary);
+            }
+        });
+        canvas.addEventListener('mouseleave', () => {
+            const st = window._fireZoneChartState;
+            if (st && st.hoverIdx !== -1) {
+                st.hoverIdx = -1;
+                drawFireZoneChart(canvasId, st.summary);
+            }
+        });
+    }
+
+    const hIdx = window._fireZoneChartState?.hoverIdx ?? -1;
+    if (hIdx >= 0 && barRects[hIdx]) {
+        const b = barRects[hIdx];
+        const z = b.z;
+        const l1 = `${z.zoneName} [${z.zcvTag || 'ZCV'}] (${z.source} • ${z.floor})`;
+        const l2 = isSi
+            ? `P_end ${(z.pEndHeadPsi * pFactor).toFixed(2)} + Pipe/Val ${((z.dpPipePsi + z.dpValveSafetyPsi) * pFactor).toFixed(2)} + Elev ${(z.dpElevPsi * pFactor).toFixed(2)} = ${(z.pReqPsi * pFactor).toFixed(2)} bar`
+            : `P_end ${z.pEndHeadPsi.toFixed(1)} + Pipe/Val ${(z.dpPipePsi + z.dpValveSafetyPsi).toFixed(1)} + Elev ${z.dpElevPsi.toFixed(1)} = ${z.pReqPsi.toFixed(1)} psi`;
+        const qActStr = z.flowActualGpm !== undefined ? ` | Q_act: ${isSi ? Math.round(z.flowActualLpm) + ' LPM' : Math.round(z.flowActualGpm) + ' GPM'} (+${Math.round(z.overDischargePct || 0)}%)` : '';
+        const l3 = isSi
+            ? `Q_req: ${Math.round(z.flowZoneLpm)} LPM${qActStr}`
+            : `Q_req: ${Math.round(z.flowZoneGpm)} GPM${qActStr}`;
+        ctx.font = '600 10px Inter, sans-serif';
+        const bw = Math.max(ctx.measureText(l1).width, ctx.measureText(l2).width, ctx.measureText(l3).width) + 16;
+        const bh = 48;
+        const bx = Math.max(margins.left + 4, Math.min(width - bw - 6, margins.left + w / 2 - bw / 2));
+        const by = Math.max(margins.top + 4, Math.min(margins.top + h - bh - 4, b.y0 > margins.top + h / 2 ? b.y0 - bh - 6 : b.y1 + 6));
+        ctx.fillStyle = ct.tooltipBg;
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, bw, bh, 6);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = ct.textStrong;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText(l1, bx + 8, by + 6);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillText(l2, bx + 8, by + 20);
+        ctx.fillStyle = '#3b82f6';
+        ctx.fillText(l3, bx + 8, by + 34);
+    }
+}
+window.drawFireZoneChart = drawFireZoneChart;
 
 

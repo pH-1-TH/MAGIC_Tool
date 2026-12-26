@@ -63,6 +63,18 @@
         openChannelSizeText: '300×200 mm',
         openChannelVelMs: 0.95,
         openChannelFillPct: 58,
+        pumpFlowLps: 25.0,
+        pumpHeadM: 35.0,
+        pumpBhp: 16.44,
+        pumpBrakeKw: 12.26,
+        pumpMotorKw: 15,
+        pumpMotorHp: 20,
+        pumpElecKw: 13.33,
+        affinityRatio: 0.80,
+        affinityFlow2: 20.0,
+        affinityHead2: 22.4,
+        affinityPower2Kw: 6.28,
+        affinitySavingsPct: 48.8,
 
         // Fire Protection shared outputs
         sprinklerHeadGpm: 14.8,
@@ -81,6 +93,10 @@
         warehouseInRackHeads: 0,
         fireWaterTotalGpm: 475.0,
         fireWaterPumpGpm: 500,
+        fireZoneCount: 0,
+        fireZoneTotalHeads: 0,
+        fireZoneGovFlowGpm: 0,
+        fireZoneGovPressurePsi: 0,
         fireWaterTankM3: 118.7,
 
         // Metadata on last updated source
@@ -411,6 +427,59 @@
                     }
                 }
             ],
+            pumpPowerPage: [
+                {
+                    label: "Pull Peak Flow from Water Demand Sizer",
+                    getDesc: () => `${(state.waterPeakGpm || 28).toFixed(1)} GPM`,
+                    apply: () => {
+                        const fEl = document.getElementById('pp_flow');
+                        const uEl = document.getElementById('pp_flow_unit');
+                        if (fEl && uEl) {
+                            uEl.value = 'GPM';
+                            fEl.value = (state.waterPeakGpm || 28).toFixed(1);
+                            if (typeof calcPumpPower === 'function') calcPumpPower();
+                        }
+                    }
+                },
+                {
+                    label: "Pull Flow from Pipe Sizer",
+                    getDesc: () => `${(state.pipeFlowLpm || 287).toFixed(0)} LPM`,
+                    apply: () => {
+                        const fEl = document.getElementById('pp_flow');
+                        const uEl = document.getElementById('pp_flow_unit');
+                        if (fEl && uEl) {
+                            uEl.value = 'LPM';
+                            fEl.value = (state.pipeFlowLpm || 287).toFixed(0);
+                            if (typeof calcPumpPower === 'function') calcPumpPower();
+                        }
+                    }
+                }
+            ],
+            motorSizerPage: [
+                {
+                    label: "Pull Pump Motor from Pump Power Sizer",
+                    getDesc: () => `${state.pumpMotorKw || 15} kW (${state.pumpMotorHp || 20} HP)`,
+                    apply: () => {
+                        const uEl = document.getElementById('motor_power_unit');
+                        const pEl = document.getElementById('motor_power');
+                        if (uEl && pEl) {
+                            uEl.value = 'kW';
+                            pEl.value = state.pumpMotorKw || 15;
+                            if (typeof syncMotorCatalogFromInput === 'function') syncMotorCatalogFromInput('motor');
+                            if (typeof calcMotor === 'function') calcMotor();
+                        }
+                    }
+                }
+            ],
+            affinityLawPage: [
+                {
+                    label: "Pull Duty & Brake Power from Pump Power",
+                    getDesc: () => `${(state.pumpFlowLps || 25).toFixed(1)} L/s • ${(state.pumpBrakeKw || 12.3).toFixed(1)} kW`,
+                    apply: () => {
+                        if (typeof pullPumpPowerToAffinity === 'function') pullPumpPowerToAffinity();
+                    }
+                }
+            ],
             fireWaterPage: [
                 {
                     label: "Pull Area & Density from Sprinkler Hydraulic Calculator",
@@ -432,6 +501,15 @@
                     getDesc: () => `${state.warehouseTotalGpm || 1150} GPM (${(state.warehouseTankM3 || 300).toFixed(1)} m³)`,
                     apply: () => {
                         if (typeof syncWarehouseToFireWater === 'function') syncWarehouseToFireWater(false);
+                    }
+                }
+            ],
+            fireZoneSummaryPage: [
+                {
+                    label: "Refresh All Building & Warehouse Zones",
+                    getDesc: () => `${state.fireZoneCount || 0} Zones • ${state.fireZoneTotalHeads || 0} Hds`,
+                    apply: () => {
+                        if (typeof calcFireZoneSummary === 'function') calcFireZoneSummary();
                     }
                 }
             ]

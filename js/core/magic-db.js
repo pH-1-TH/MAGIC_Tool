@@ -412,20 +412,20 @@ const magicKnowledgeBase = {
         ]
     },
     sprinklerPage: {
-        title: "Building Sprinkler Hydraulic Designer (EIT 3002-51 & NFPA 13/14/20/22)",
-        standard: "EIT 3002-51 (Thailand) / NFPA 13, 14, 20, 22",
-        summary: "Guided 5-step building sprinkler layout, scaled SVG room blueprint, 3-segment Hazen-Williams hydraulics, side-by-side EIT vs. NFPA conflict comparison, NFPA 20 fire pump & jockey sizing, water storage tank capacity, and storage time (hr) with room-by-room schedules.",
+        title: "Building Sprinkler Hydraulic Designer (EIT 3002-51, NFPA 13 & FM DS 2-0)",
+        standard: "EIT 3002-51 (Thailand) / NFPA 13 (2022) Tables 7.2.2.1, 7.2.4.1(a), 10.2.4.2.1, 19.2.3.1.1/2, 28.2.4.8.1 / NFPA 14, 20 (§6.2), 22 / FM Global DS 2-0 (Rev. Apr 2026)",
+        summary: "Guided 5-step building sprinkler layout (Central, Side Central, Central End, Side End Feed), scaled SVG blueprint, 3-segment Hazen-Williams hydraulics, side-by-side EIT vs. NFPA vs. FM Global DS 2-0 comparison, embedded NFPA 13 (2022) & FM DS 2-0 reference tables in UI/PDF/XLSX reports, NFPA 20 §6.2 fire pump & jockey sizing, and storage tank capacity.",
         formulas: [
-            "S_x, S_y ≤ S_max (4.6 m LH/OH, 3.7 m EH), A_head = S_x·S_y ≤ A_max (18.6/12.1/9.3 m²)",
-            "q = max(K·√7, d · A_head), ΔP_psi/ft = 4.52 · Q^1.85 / (C^1.85 · d^4.87)",
+            "S_x, S_y ≤ S_max (FM DS 2-0: 4.6 m HC-1/HC-2, 3.7 m HC-3), A_head = S_x·S_y ≤ A_max (20.9/12.1/9.3 m²)",
+            "q = max(K·√P_min, d · A_head), ΔP_psi/ft = 4.52 · Q^1.85 / (C^1.85 · d^4.87)",
             "P_req = P_head + ΔP_pipe + 0.0981·H_elev + P_valve + P_safety",
             "V_tank,m³ = Q_total(GPM) × t_min × 0.0037854 × (1 + m_tank), t_hr = t_min / 60"
         ]
     },
     warehouseSprinklerPage: {
         title: "Warehouse & In-Rack (IRAS) Sprinkler Hydraulic Designer",
-        standard: "EIT 3002-51 / NFPA 13 (Ch. 20–25) / FM Global DS 8-9",
-        summary: "Selects ESFR, CMDA, CMSA ceiling protection and multi-level In-Rack Sprinklers (IRAS) with horizontal barriers, flue/clearance/slope eligibility checks, riser pressure balancing, NFPA 20 fire pump & tank sizing, and EIT vs. NFPA 13 vs. FM DS 8-9 comparison.",
+        standard: "EIT 3002-51 / NFPA 13 (2022) Tables 14.2.8.2.1, 20.15.2.6, 23.3.1, 25.3.1.1 / FM Global DS 8-9 (Rev. Oct 2026) & DS 2-0",
+        summary: "Selects ESFR, CMDA, CMSA ceiling protection and multi-level In-Rack Sprinklers (IRAS) using NFPA 13 (2022) Tables 14.2.8.2.1, 20.15.2.6, 23.3.1, 25.3.1.1 and FM Global DS 8-9 Tables 1–14 & 17b, flue/clearance/slope eligibility checks, riser pressure balancing, NFPA 20 §6.2 fire pump & tank sizing, and full reference tables in UI/PDF/XLSX reports.",
         formulas: [
             "Q_head = K · √P,  Q_IRAS,bal = Q_IRAS · √(P_riser / P_IRAS,req)",
             "Q_combined = Q_ceil·(1 + m) + Q_IRAS,bal + Q_hose,  V_tank = Q_total · t_min · 0.0037854 · (1 + m_tank)"
@@ -437,6 +437,16 @@ const magicKnowledgeBase = {
         summary: "Computes total fire protection flow rate (Sprinkler + Inside/Outside Hose Stream + Standpipe), selects standard NFPA 20 fire pump rating, and sizes NFPA 22 effective fire water storage tank.",
         formulas: [
             "Q_total = Q_sprinkler·(1 + m_hyd) + Q_hose + Q_standpipe, V_tank = Q_total × t_duration × (1 + m_tank)"
+        ]
+    },
+    fireZoneSummaryPage: {
+        title: "Fire Zone Summary & Riser Schedule",
+        standard: "NFPA 13 (2022) Tables 7.2.2.1, 7.2.4.1(a), 10.2.4.2.1, 14.2.8.2.1, 19.2.3.1.1/2, 20.15.2.6, 23.3.1, 25.3.1.1, 28.2.4.8.1 / NFPA 14, 20 (§6.2), 22 / EIT 3002-51 / FM DS 2-0 & 8-9",
+        summary: "Consolidates all Building, Warehouse, In-Rack (IRAS), and Custom fire protection zones into one sortable schedule with sprinkler types, head counts, differential pressures (P_end, ΔP_hyd, ΔP vs governing), flowrates, reference design criteria, table citations, BOM spare head stocking (§16.2.7.5), and automated engineering advisories.",
+        formulas: [
+            "ΔP_hyd = ΔP_pipe + ΔP_elev + ΔP_valve/safety,  P_req = P_end + ΔP_hyd",
+            "ΔP_diff = P_gov − P_req,  P_churn,zone = 1.20·H_rated − ΔP_elev",
+            "Spare Heads (§16.2.7.5): 6 (<300), 12 (300–1000), 24 (>1000), min 2 per type/temp"
         ]
     },
     fuelTankPage: {
@@ -465,6 +475,26 @@ const magicKnowledgeBase = {
             "WUE_site = Annual Site Water (L) / Annual IT Energy (kWh)  [L/kWh_IT]",
             "WUE_source = WUE_site + PUE_est × EWIF  [L/kWh_IT]",
             "E_tower = (Q_rej × 3600 × f_evap) / 2425,  M_tower = E + D + max(0, E/(COC-1) - D)"
+        ]
+    },
+    pumpPowerPage: {
+        title: "Pump Power & Installed Motor Sizer",
+        standard: "Hydraulic Institute (HI 9.6.3 / 14.3) / ISO 9906 / ASHRAE Ch. 44 / IEC 60034",
+        summary: "Calculates Hydraulic Water Power (WHP / kW), Shaft Brake Horsepower (BHP / kW) accounting for pump & drive efficiencies and fluid SG, and selects the non-overloading IEC/NEMA Installed Motor Power (kW & HP), electrical input power, and running/rated FLC.",
+        formulas: [
+            "P_water (kW) = SG × 9.80665 × Q(m³/s) × H(m),   WHP = (Q_GPM × H_ft × SG) / 3960",
+            "BHP = (P_water / (η_pump × η_drive)) / 0.7457,   P_brake (kW) = P_water / (η_pump × η_drive)",
+            "P_motor_req = P_brake × (1 + SF_HI),   I_FLC = P_elec / (√3 × V × PF)"
+        ]
+    },
+    affinityLawPage: {
+        title: "Pump & Fan Affinity Laws Simulator",
+        standard: "Hydraulic Institute (HI 14.3) / ASHRAE Ch. 44 Turbomachinery Laws",
+        summary: "Predicts centrifugal pump and fan performance across VFD frequency/speed changes (N2/N1), impeller diameter trims (D2/D1), or reverse Target-Flow sizing using cubic affinity scaling, including static head deadhead limit checks and annual energy savings.",
+        formulas: [
+            "Q2 = Q1 × (N2/N1) × (D2/D1)",
+            "H2 = H1 × [(N2/N1) × (D2/D1)]²",
+            "P2 = P1 × [(N2/N1) × (D2/D1)]³,   Savings(%) = [1 - (Q2/Q1)³] × 100%"
         ]
     }
 };
