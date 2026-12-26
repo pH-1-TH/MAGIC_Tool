@@ -1211,6 +1211,60 @@ function printFireZonePlacards() {
     }, 100);
 }
 
+const fzsExpandedZoneIds = new Set();
+
+function summarizeCriteriaShort(str) {
+    const raw = String(str || '').trim();
+    if (!raw) return '—';
+    const cut = raw.replace(/\s*[•·]\s*S\s*=\s*.*$/i, '').trim();
+    return cut.length > 56 ? cut.slice(0, 53).trim() + '…' : cut;
+}
+
+function parseTableRefChips(str) {
+    const raw = String(str || '').trim();
+    if (!raw) return { primaryChip: 'NFPA 13', extraCount: 0, chips: [] };
+    const chips = raw
+        .split(/\s*[•·]\s*|\s*,\s*(?=(?:T\.|Table|Ch\.|§))/i)
+        .map(s => s.trim())
+        .filter(Boolean);
+    const primaryChip = chips[0] || raw;
+    return {
+        primaryChip: primaryChip.length > 26 ? primaryChip.slice(0, 24).trim() + '…' : primaryChip,
+        extraCount: Math.max(0, chips.length - 1),
+        chips
+    };
+}
+
+function bulbDotColor(bulbColor) {
+    const c = String(bulbColor || '').toLowerCase();
+    if (c.includes('red')) return 'bg-red-500';
+    if (c.includes('orange')) return 'bg-orange-400';
+    if (c.includes('yellow')) return 'bg-yellow-400';
+    if (c.includes('green')) return 'bg-emerald-500';
+    if (c.includes('blue')) return 'bg-blue-500';
+    if (c.includes('purple') || c.includes('mauve')) return 'bg-purple-500';
+    return 'bg-slate-400';
+}
+
+function toggleFireZoneRowDetails(zoneId) {
+    if (!zoneId) return;
+    if (fzsExpandedZoneIds.has(zoneId)) fzsExpandedZoneIds.delete(zoneId);
+    else fzsExpandedZoneIds.add(zoneId);
+    renderFireZoneSummary();
+}
+window.toggleFireZoneRowDetails = toggleFireZoneRowDetails;
+
+function toggleAllFireZoneDetails() {
+    const s = window._lastFireZoneSummary || buildFireZoneSummary();
+    const ids = (s.filteredZones || []).map(z => z.id);
+    if (ids.length === 0) return;
+    const allOpen = ids.every(id => fzsExpandedZoneIds.has(id));
+    if (allOpen) ids.forEach(id => fzsExpandedZoneIds.delete(id));
+    else ids.forEach(id => fzsExpandedZoneIds.add(id));
+    renderFireZoneSummary();
+}
+window.toggleAllFireZoneDetails = toggleAllFireZoneDetails;
+
 function renderFireZoneSummary() {
     const summary = buildFireZoneSummary();
     window._lastFireZoneSummary = summary;
@@ -1253,87 +1307,196 @@ function renderFireZoneSummary() {
         setTxt('fzs_kpi_pump', kPumpQ.primary);
         setTxt('fzs_kpi_pump_sub', `@ ${kPumpP.primary} • Tank ${fmtFzsVol(summary.totals.tankGrossM3, mode === 'IP' ? 'IP' : 'SI')}`);
 
-        // Master Table
+        // Table count pill & Expand/Collapse All button
+        setTxt('fzs_table_count_pill', `${summary.filteredZones.length} of ${summary.totals.zoneCount} Zones`);
+        const expandAllBtn = document.getElementById('fzs_toggle_all_details_btn');
+        if (expandAllBtn) {
+            const allOpen = summary.filteredZones.length > 0 && summary.filteredZones.every(z => fzsExpandedZoneIds.has(z.id));
+            expandAllBtn.innerText = allOpen ? 'Collapse All Details' : 'Expand All Details';
+        }
+
+        // Master Table (Clean 7-column layout + expandable detail rows)
         const tbody = document.getElementById('fzs_table_body');
         if (tbody) {
             if (summary.filteredZones.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="13" class="p-6 text-center text-slate-500 dark:text-slate-400">No fire zones match your current filters.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-slate-500 dark:text-slate-400">No fire zones match your current filters.</td></tr>`;
             } else {
                 const srcBadge = (src) => {
-                    if (src === 'Building') return 'bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/30';
-                    if (src === 'Warehouse') return 'bg-orange-500/10 text-orange-700 dark:text-orange-300 border-orange-500/30';
-                    if (src === 'In-Rack') return 'bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/30';
-                    return 'bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/30';
+                    if (src === 'Building') return 'bg-blue-500/12 text-blue-700 dark:text-blue-300 border-blue-500/30';
+                    if (src === 'Warehouse') return 'bg-orange-500/12 text-orange-700 dark:text-orange-300 border-orange-500/30';
+                    if (src === 'In-Rack') return 'bg-amber-500/12 text-amber-800 dark:text-amber-300 border-amber-500/30';
+                    return 'bg-purple-500/12 text-purple-700 dark:text-purple-300 border-purple-500/30';
                 };
+                const hazBadge = 'bg-slate-200/75 dark:bg-slate-700/80 text-slate-700 dark:text-slate-200 border-slate-300/70 dark:border-slate-600';
+
                 tbody.innerHTML = summary.filteredZones.map(z => {
-                    const rowCls = z.isGoverning
-                        ? 'bg-red-500/5 border-b border-slate-200 dark:border-slate-700/70'
-                        : 'border-b border-slate-100 dark:border-slate-700/60 hover:bg-slate-50 dark:hover:bg-slate-800/70';
-                    const dpTagCls = z.dpVsGovPsi > 40 ? 'text-amber-700 dark:text-amber-400 font-bold' : 'text-slate-600 dark:text-slate-300';
+                    const isOpen = fzsExpandedZoneIds.has(z.id);
+                    const rowCls = (z.isGoverning || z.isGovPressure)
+                        ? 'bg-red-500/5 hover:bg-red-500/10 border-b border-slate-200 dark:border-slate-700/80'
+                        : 'border-b border-slate-200/80 dark:border-slate-700/70 hover:bg-slate-50/90 dark:hover:bg-slate-700/30';
+
                     const pEndF = fmtFzsPress(z.pEndHeadPsi, mode);
+                    const pPipeF = fmtFzsPress(z.dpPipePsi, mode);
+                    const pElevF = fmtFzsPress(z.dpElevPsi, mode);
+                    const pValveF = fmtFzsPress(z.dpValveSafetyPsi, mode);
                     const pHydF = fmtFzsPress(z.dpHydPsi, mode);
                     const pReqF = fmtFzsPress(z.pReqPsi, mode);
                     const pDiffF = fmtFzsPress(z.dpVsGovPsi, mode);
+                    const pChurnF = fmtFzsPress(z.estChurnAtZonePsi, mode);
+
                     const qReqF = fmtFzsFlow(z.flowZoneGpm, mode);
                     const qActF = fmtFzsFlow(z.flowActualGpm, mode);
+                    const qCombF = fmtFzsFlow(z.flowCombinedGpm, mode);
                     const hF = fmtFzsFlow(z.hoseGpm, mode);
 
-                    const statusBadge = z.isGoverning
-                        ? '<span class="px-1.5 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold">GOV</span>'
-                        : (z.estChurnAtZonePsi > 175 ? '<span class="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold">PRV REQ</span>'
-                        : (z.overDischargePct > 25 ? '<span class="px-1.5 py-0.5 rounded bg-amber-600 text-white text-[10px] font-bold">PRV REC</span>'
-                        : (z.statusText === 'CHECK' ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-800 dark:text-amber-300 text-[10px] font-bold">CHECK</span>'
-                        : '<span class="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">PASS</span>')));
-                    return `
-                        <tr class="${rowCls}">
-                            <td class="py-2 px-2 whitespace-nowrap"><span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${srcBadge(z.source)}">${esc(z.source)}</span></td>
-                            <td class="py-2 px-1.5 whitespace-nowrap">
-                                <input type="text" value="${esc(z.zcvTag)}" onchange="updateFireZoneZcvTag('${esc(z.id)}', this.value)"
-                                    title="Edit Riser / ZCV Tag (groups zones for NFPA 13 §4.5.1 check & placards)"
-                                    class="w-20 px-1.5 py-0.5 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 font-mono text-[10px] font-bold text-red-700 dark:text-red-300 outline-none focus:ring-1 focus:ring-red-500">
+                    const refInfo = parseTableRefChips(z.tableRef);
+                    const shortCrit = summarizeCriteriaShort(z.designCriteria);
+
+                    // Distinct governing & PRV badges
+                    const badges = [];
+                    if (z.isGoverning && z.isGovPressure) {
+                        badges.push('<span class="inline-block px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-extrabold tracking-wide whitespace-nowrap">GOVERNING</span>');
+                    } else if (z.isGoverning) {
+                        badges.push('<span class="inline-block px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-extrabold tracking-wide whitespace-nowrap">GOV FLOW</span>');
+                    } else if (z.isGovPressure) {
+                        badges.push('<span class="inline-block px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-extrabold tracking-wide whitespace-nowrap">GOV PRESS</span>');
+                    }
+
+                    if (z.estChurnAtZonePsi > 175) {
+                        badges.push('<span class="inline-block px-2 py-0.5 rounded bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/40 text-[10px] font-bold whitespace-nowrap" title="Estimated churn pressure exceeds 175 psi">PRV REQ</span>');
+                    } else if (z.overDischargePct > 25) {
+                        badges.push('<span class="inline-block px-2 py-0.5 rounded bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/40 text-[10px] font-bold whitespace-nowrap" title="Unthrottled flow exceeds required by >25%">PRV REC</span>');
+                    } else if (z.statusText === 'CHECK') {
+                        badges.push('<span class="inline-block px-2 py-0.5 rounded bg-amber-500/20 text-amber-800 dark:text-amber-300 text-[10px] font-bold whitespace-nowrap">CHECK</span>');
+                    } else if (badges.length === 0) {
+                        badges.push('<span class="inline-block px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 text-[10px] font-bold whitespace-nowrap">PASS</span>');
+                    }
+
+                    const mainRow = `
+                        <tr class="${rowCls} align-top transition-colors">
+                            <!-- 1. Zone & Riser -->
+                            <td class="py-3 px-3">
+                                <div class="text-[13px] font-bold text-slate-900 dark:text-white leading-snug">${esc(z.zoneName)}</div>
+                                <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                    <span class="px-1.5 py-0.5 rounded border text-[10px] font-bold whitespace-nowrap ${srcBadge(z.source)}">${esc(z.source)}</span>
+                                    <input type="text" value="${esc(z.zcvTag)}" onchange="updateFireZoneZcvTag('${esc(z.id)}', this.value)"
+                                        title="Edit Riser / ZCV Tag (groups zones for NFPA 13 §4.5.1 check & placards)"
+                                        class="w-[84px] px-1.5 py-0.5 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 font-mono text-[10.5px] font-bold text-red-700 dark:text-red-300 outline-none focus:ring-1 focus:ring-red-500">
+                                    <span class="px-1.5 py-0.5 rounded border text-[10px] font-mono font-bold whitespace-nowrap ${hazBadge}">${esc(z.hazardLabel)}</span>
+                                </div>
+                                <div class="mt-1 text-[11px] text-slate-500 dark:text-slate-400 font-mono">${esc(z.floor)} &bull; ${fmtFzsArea(z.areaM2, mode)} &bull; ${esc(z.systemType)}</div>
                             </td>
-                            <td class="py-2 px-2 min-w-[155px]">
-                                <div class="font-bold text-slate-900 dark:text-white leading-snug">${esc(z.zoneName)}</div>
-                                <div class="text-[10px] text-slate-500 dark:text-slate-400 font-mono">${esc(z.floor)} &bull; ${fmtFzsArea(z.areaM2, mode)} &bull; ${esc(z.systemType)}</div>
+
+                            <!-- 2. Sprinkler Head -->
+                            <td class="py-3 px-3">
+                                <div class="flex items-start gap-2">
+                                    <span class="mt-1 w-2.5 h-2.5 rounded-full shrink-0 ${bulbDotColor(z.bulbColor)}" title="Bulb color: ${esc(z.bulbColor || 'Standard')}"></span>
+                                    <div class="min-w-0">
+                                        <div class="text-xs font-semibold text-slate-900 dark:text-slate-100 leading-snug">${esc(z.sprinklerType)}</div>
+                                        <div class="mt-1 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                                            <strong class="text-slate-800 dark:text-slate-200">${z.totalHeads.toLocaleString()}</strong> heads <span class="opacity-80">(${z.activeHeads} active)</span>
+                                        </div>
+                                    </div>
+                                </div>
                             </td>
-                            <td class="py-2 px-2 font-mono font-bold text-center whitespace-nowrap">${esc(z.hazardLabel)}</td>
-                            <td class="py-2 px-2 min-w-[160px] text-[11px] leading-snug">${esc(z.sprinklerType)}</td>
-                            <td class="py-2 px-2 font-mono text-right whitespace-nowrap">
-                                <div class="font-bold">${z.totalHeads.toLocaleString()}</div>
-                                <div class="text-[10px] text-slate-500 dark:text-slate-400">${z.activeHeads} act.</div>
+
+                            <!-- 3. Req. Pressure -->
+                            <td class="py-3 px-3 text-right font-mono whitespace-nowrap">
+                                <div class="text-[13px] font-black text-red-700 dark:text-red-400">${pReqF.primary}</div>
+                                ${pReqF.sub ? `<div class="text-[10.5px] text-slate-500 dark:text-slate-400">${pReqF.sub}</div>` : ''}
+                                <div class="mt-1 text-[10.5px] text-slate-500 dark:text-slate-400">End ${pEndF.primary} + &Delta;P ${pHydF.primary}</div>
                             </td>
-                            <td class="py-2 px-2 font-mono text-right whitespace-nowrap">
-                                <div class="font-semibold">${pEndF.primary}</div>
-                                ${pEndF.sub ? `<div class="text-[10px] text-slate-500 dark:text-slate-400">${pEndF.sub}</div>` : ''}
+
+                            <!-- 4. Flow Demand -->
+                            <td class="py-3 px-3 text-right font-mono whitespace-nowrap">
+                                <div class="text-[13px] font-black text-blue-700 dark:text-blue-400">${qReqF.primary}</div>
+                                ${qReqF.sub ? `<div class="text-[10.5px] text-slate-500 dark:text-slate-400">${qReqF.sub}</div>` : ''}
+                                ${z.hoseGpm > 0 ? `<div class="mt-0.5 text-[10.5px] text-slate-500 dark:text-slate-400">+${hF.primary} hose</div>` : ''}
+                                ${z.overDischargePct > 25
+                                    ? `<div class="mt-1"><span class="inline-block px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 text-[10px] font-bold" title="Unthrottled actual flow: ${esc(qActF.primary)}">Unthrottled +${Math.round(z.overDischargePct)}%</span></div>`
+                                    : ''}
                             </td>
-                            <td class="py-2 px-2 font-mono text-right whitespace-nowrap">
-                                <div class="font-semibold text-amber-700 dark:text-amber-400">&Delta; ${pHydF.primary}</div>
-                                <div class="text-[10px] text-slate-500 dark:text-slate-400">P:${mode === 'SI' ? (z.dpPipePsi * 0.06895).toFixed(1) : z.dpPipePsi.toFixed(0)} E:${mode === 'SI' ? (z.dpElevPsi * 0.06895).toFixed(1) : z.dpElevPsi.toFixed(0)} V:${mode === 'SI' ? (z.dpValveSafetyPsi * 0.06895).toFixed(1) : z.dpValveSafetyPsi.toFixed(0)}</div>
-                                <div class="text-[10px] ${dpTagCls}">vs Gov: -${pDiffF.primary}</div>
+
+                            <!-- 5. Criteria & Code -->
+                            <td class="py-3 px-3">
+                                <div class="text-[11.5px] text-slate-700 dark:text-slate-200 leading-snug" title="${esc(z.designCriteria)}">${esc(shortCrit)}</div>
+                                <div class="mt-1.5 flex flex-wrap items-center gap-1">
+                                    <span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-900 border border-slate-300/80 dark:border-slate-700 font-mono text-[10px] text-slate-700 dark:text-slate-300 whitespace-nowrap">${esc(refInfo.primaryChip)}</span>
+                                    ${refInfo.extraCount > 0
+                                        ? `<button type="button" onclick="toggleFireZoneRowDetails('${esc(z.id)}')" class="px-1.5 py-0.5 rounded bg-blue-500/10 hover:bg-blue-500/20 text-blue-700 dark:text-blue-300 border border-blue-500/25 text-[10px] font-bold whitespace-nowrap cursor-pointer">+${refInfo.extraCount} refs</button>`
+                                        : ''}
+                                </div>
                             </td>
-                            <td class="py-2 px-2 font-mono text-right whitespace-nowrap">
-                                <div class="font-black text-red-700 dark:text-red-400">${pReqF.primary}</div>
-                                ${pReqF.sub ? `<div class="text-[10px] text-slate-500 dark:text-slate-400">${pReqF.sub}</div>` : ''}
+
+                            <!-- 6. Status -->
+                            <td class="py-3 px-3 text-center">
+                                <div class="flex flex-col items-center gap-1">${badges.join('')}</div>
                             </td>
-                            <td class="py-2 px-2 font-mono text-right whitespace-nowrap">
-                                <div class="font-bold text-blue-700 dark:text-blue-400">${qReqF.primary}</div>
-                                ${qReqF.sub ? `<div class="text-[10px] text-slate-500 dark:text-slate-400">${qReqF.sub}</div>` : ''}
-                                <div class="text-[10px] ${z.overDischargePct > 25 ? 'text-amber-700 dark:text-amber-400 font-bold' : 'text-slate-500 dark:text-slate-400'}">Act: ${qActF.primary} (+${Math.round(z.overDischargePct)}%)</div>
-                                <div class="text-[10px] text-slate-500 dark:text-slate-400">+${hF.primary} hose</div>
-                            </td>
-                            <td class="py-2 px-2 min-w-[165px] text-[10.5px] leading-snug text-slate-700 dark:text-slate-200">${esc(z.designCriteria)}</td>
-                            <td class="py-2 px-2 min-w-[180px] text-[10px] leading-snug font-mono text-slate-600 dark:text-slate-300">${esc(z.tableRef)}</td>
-                            <td class="py-2 px-2 text-center whitespace-nowrap">
-                                <div class="flex flex-col items-center gap-1">
-                                    ${statusBadge}
-                                    <div class="flex items-center gap-1">
-                                        <button type="button" onclick="jumpToFireZoneSource('${esc(z.source)}','${esc(z.sourceId)}')" class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700 hover:bg-blue-600 hover:text-white text-[10px] font-semibold cursor-pointer">${z.source === 'Custom' ? 'Edit' : 'Open'}</button>
-                                        ${z.source === 'Custom' ? `<button type="button" onclick="deleteCustomFireZone('${esc(z.sourceId)}')" class="px-1.5 py-0.5 rounded text-rose-500 hover:bg-rose-500/10 text-[10px] font-bold cursor-pointer">&times;</button>` : ''}
+
+                            <!-- 7. Action -->
+                            <td class="py-3 px-3 text-center whitespace-nowrap">
+                                <div class="flex flex-col items-center gap-1.5">
+                                    <button type="button" onclick="toggleFireZoneRowDetails('${esc(z.id)}')"
+                                        class="w-full px-2 py-1 rounded-md border text-[10.5px] font-bold transition cursor-pointer ${isOpen
+                                            ? 'bg-blue-600 text-white border-blue-600'
+                                            : 'bg-white dark:bg-slate-900/70 hover:bg-blue-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600'}">
+                                        ${isOpen ? 'Hide ▴' : 'Details ▾'}
+                                    </button>
+                                    <div class="flex items-center gap-1 w-full justify-center">
+                                        <button type="button" onclick="jumpToFireZoneSource('${esc(z.source)}','${esc(z.sourceId)}')"
+                                            class="flex-1 px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-700 hover:bg-blue-600 hover:text-white text-[10.5px] font-semibold cursor-pointer">${z.source === 'Custom' ? 'Edit' : 'Open'}</button>
+                                        ${z.source === 'Custom'
+                                            ? `<button type="button" onclick="deleteCustomFireZone('${esc(z.sourceId)}')" title="Delete custom zone" class="px-1.5 py-0.5 rounded text-rose-500 hover:bg-rose-500/10 text-[11px] font-bold cursor-pointer">&times;</button>`
+                                            : ''}
                                     </div>
                                 </div>
                             </td>
                         </tr>
                     `;
+
+                    if (!isOpen) return mainRow;
+
+                    const detailRow = `
+                        <tr class="bg-slate-50/90 dark:bg-slate-900/75 border-b border-slate-200 dark:border-slate-700">
+                            <td colspan="7" class="p-3.5">
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-[11px]">
+                                    <!-- Card 1: Pressure Breakdown -->
+                                    <div class="rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-3 space-y-1.5">
+                                        <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-700 pb-1">Hydraulic Pressure Breakdown</div>
+                                        <div class="flex justify-between gap-2"><span class="text-slate-600 dark:text-slate-300">End-Head Pressure (P<sub>end</sub>)</span><span class="font-mono font-semibold text-slate-900 dark:text-white">${pEndF.primary}${pEndF.sub ? ` <span class="text-slate-400">(${pEndF.sub})</span>` : ''}</span></div>
+                                        <div class="flex justify-between gap-2"><span class="text-slate-600 dark:text-slate-300">Pipe Friction Loss (&Delta;P<sub>pipe</sub>)</span><span class="font-mono font-semibold text-slate-900 dark:text-white">${pPipeF.primary}</span></div>
+                                        <div class="flex justify-between gap-2"><span class="text-slate-600 dark:text-slate-300">Elevation Lift (&Delta;P<sub>elev</sub>)</span><span class="font-mono font-semibold text-slate-900 dark:text-white">${pElevF.primary}</span></div>
+                                        <div class="flex justify-between gap-2"><span class="text-slate-600 dark:text-slate-300">Valve &amp; Safety Cushion (&Delta;P<sub>valve</sub>)</span><span class="font-mono font-semibold text-slate-900 dark:text-white">${pValveF.primary}</span></div>
+                                        <div class="flex justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-700 font-bold"><span class="text-slate-800 dark:text-slate-100">Total Required (P<sub>req</sub>)</span><span class="font-mono text-red-700 dark:text-red-400">${pReqF.primary}</span></div>
+                                        <div class="flex justify-between gap-2"><span class="text-slate-600 dark:text-slate-300">Margin vs Gov. Pressure</span><span class="font-mono font-bold ${z.dpVsGovPsi > 40 ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'}">${z.isGovPressure ? '0 (Governing)' : `-${pDiffF.primary}`}</span></div>
+                                        <div class="flex justify-between gap-2"><span class="text-slate-600 dark:text-slate-300">Est. Churn at Zone (120% P<sub>pump</sub>)</span><span class="font-mono font-bold ${z.estChurnAtZonePsi > 175 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-800 dark:text-slate-200'}">${pChurnF.primary}${z.estChurnAtZonePsi > 175 ? ' (&gt;175 psi!)' : ''}</span></div>
+                                    </div>
+
+                                    <!-- Card 2: Flow & Tank Impact -->
+                                    <div class="rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-3 space-y-1.5">
+                                        <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-700 pb-1">Flow &amp; Tank Impact</div>
+                                        <div class="flex justify-between gap-2"><span class="text-slate-600 dark:text-slate-300">Required Sprinkler Flow (Q<sub>req</sub>)</span><span class="font-mono font-bold text-blue-700 dark:text-blue-400">${qReqF.primary}${qReqF.sub ? ` <span class="text-slate-400 font-normal">(${qReqF.sub})</span>` : ''}</span></div>
+                                        <div class="flex justify-between gap-2"><span class="text-slate-600 dark:text-slate-300">Hose Stream Allowance</span><span class="font-mono font-semibold text-slate-900 dark:text-white">+${hF.primary}</span></div>
+                                        <div class="flex justify-between gap-2"><span class="text-slate-600 dark:text-slate-300">Combined Zone Demand</span><span class="font-mono font-bold text-slate-900 dark:text-white">${qCombF.primary}</span></div>
+                                        <div class="flex justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-700"><span class="text-slate-600 dark:text-slate-300">Unthrottled Actual (Q<sub>act</sub>)</span><span class="font-mono font-bold ${z.overDischargePct > 25 ? 'text-amber-700 dark:text-amber-400' : 'text-slate-800 dark:text-slate-200'}">${qActF.primary} (+${Math.round(z.overDischargePct)}%)</span></div>
+                                        <div class="flex justify-between gap-2"><span class="text-slate-600 dark:text-slate-300">Extra Tank Penalty (No PRV)</span><span class="font-mono font-semibold ${z.extraTankM3 > 5 ? 'text-amber-700 dark:text-amber-400' : 'text-slate-800 dark:text-slate-200'}">+${fmtFzsVol(z.extraTankM3, mode === 'IP' ? 'IP' : 'SI')}</span></div>
+                                        <div class="flex justify-between gap-2"><span class="text-slate-600 dark:text-slate-300">Required Duration</span><span class="font-mono font-semibold text-slate-900 dark:text-white">${z.durationMin || 60} min</span></div>
+                                    </div>
+
+                                    <!-- Card 3: Full Design Criteria & Code Citations -->
+                                    <div class="rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-3 space-y-2">
+                                        <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-700 pb-1">Design Criteria &amp; Standard References</div>
+                                        <div class="text-slate-800 dark:text-slate-100 leading-snug"><strong class="text-slate-500 dark:text-slate-400">Criteria:</strong> ${esc(z.designCriteria)}</div>
+                                        <div class="text-slate-700 dark:text-slate-300 leading-snug"><strong class="text-slate-500 dark:text-slate-400">Head:</strong> ${esc(z.sprinklerType)}</div>
+                                        <div class="flex flex-wrap gap-1 pt-1">
+                                            ${refInfo.chips.map(ch => `<span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-900 border border-slate-300/80 dark:border-slate-700 font-mono text-[10px] text-slate-700 dark:text-slate-200">${esc(ch)}</span>`).join('')}
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                    return mainRow + detailRow;
                 }).join('');
             }
         }
@@ -1341,16 +1504,22 @@ function renderFireZoneSummary() {
         const tfoot = document.getElementById('fzs_table_foot');
         if (tfoot) {
             tfoot.innerHTML = `
-                <tr class="border-t-2 border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900/70 font-bold text-xs">
-                    <td colspan="3" class="py-2.5 px-2">CONSOLIDATED SYSTEM TOTAL / GOVERNING</td>
-                    <td class="py-2.5 px-2 text-center font-mono">${summary.totals.zoneCount}Z / ${summary.totals.riserCount} ZCV</td>
-                    <td class="py-2.5 px-2 text-[11px] font-normal text-slate-600 dark:text-slate-300">${summary.bom.length} head type(s)</td>
-                    <td class="py-2.5 px-2 text-right font-mono text-red-700 dark:text-red-400">${summary.totals.totalHeads.toLocaleString()}</td>
-                    <td class="py-2.5 px-2 text-right font-mono">—</td>
-                    <td class="py-2.5 px-2 text-right font-mono">—</td>
-                    <td class="py-2.5 px-2 text-right font-mono text-red-700 dark:text-red-400">${kPress.primary} max</td>
-                    <td class="py-2.5 px-2 text-right font-mono text-blue-700 dark:text-blue-400">${kFlow.primary} peak</td>
-                    <td colspan="3" class="py-2.5 px-2 text-right font-mono text-[11px]">Pump: ${kPumpQ.primary} @ ${kPumpP.primary} &bull; Tank: ${fmtFzsVol(summary.totals.tankGrossM3, mode)} (${summary.totals.maxDurMin}m)</td>
+                <tr class="border-t-2 border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900/80">
+                    <td colspan="7" class="px-4 py-3">
+                        <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs">
+                            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono">
+                                <span class="font-extrabold uppercase tracking-wider text-slate-800 dark:text-slate-100 font-sans">Totals</span>
+                                <span class="text-slate-600 dark:text-slate-300"><strong class="text-slate-900 dark:text-white">${summary.totals.zoneCount}</strong> Zones &bull; <strong class="text-slate-900 dark:text-white">${summary.totals.riserCount}</strong> ZCV</span>
+                                <span class="text-slate-600 dark:text-slate-300"><strong class="text-red-700 dark:text-red-400">${summary.totals.totalHeads.toLocaleString()}</strong> Heads (${summary.bom.length} types)</span>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono">
+                                <span class="text-slate-600 dark:text-slate-300">Max P: <strong class="text-red-700 dark:text-red-400">${kPress.primary}</strong></span>
+                                <span class="text-slate-600 dark:text-slate-300">Peak Q: <strong class="text-blue-700 dark:text-blue-400">${kFlow.primary}</strong></span>
+                                <span class="text-slate-600 dark:text-slate-300">Pump: <strong class="text-slate-900 dark:text-white">${kPumpQ.primary} @ ${kPumpP.primary}</strong></span>
+                                <span class="text-slate-600 dark:text-slate-300">Tank: <strong class="text-slate-900 dark:text-white">${fmtFzsVol(summary.totals.tankGrossM3, mode)}</strong> (${summary.totals.maxDurMin}m)</span>
+                            </div>
+                        </div>
+                    </td>
                 </tr>
             `;
         }
